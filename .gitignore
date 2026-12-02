@@ -1,0 +1,8 @@
+build/
+build-*/
+external/_deps/
+.DS_Store
+*.xcuserstate
+compile_commands.json
+.cache/
+/renders/

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "uuid": "93ae4044-fbf9-5ec4-9bbd-a01fac699078",
+  "kind": "motion",
+  "name": "Ocean",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Two slow waves out of phase: level, brightness and side-to-side.",
+  "tags": {
+    "Ocean": 90,
+    "Flowing": 70,
+    "Wide": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 0,
+      "mod.lfo1.mode": 2,
+      "mod.lfo1.scope": 0,
+      "mod.lfo1.rate": 0.07,
+      "mod.lfo2.shape": 1,
+      "mod.lfo2.mode": 2,
+      "mod.lfo2.scope": 0,
+      "mod.lfo2.rate": 0.11
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.level",
+        "amount": 0.064,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo2",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.128,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.a.pan",
+        "amount": 0.224,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo2",
+        "destination": "layer.b.pan",
+        "amount": -0.224,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良い感じ（ヘッドフォン、1.6x、Oceanは浅くした後）",
+      "action": "status -> listened"
+    }
+  ]
+}

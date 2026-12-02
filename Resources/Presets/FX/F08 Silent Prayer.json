@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "uuid": "2fcc9555-b033-587f-991f-76cf737ff31d",
+  "kind": "fx",
+  "name": "Silent Prayer",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Still and reverent: a quiet stone space a little away, no movement.",
+  "tags": {
+    "Calm": 85,
+    "Sacred": 75,
+    "Still": 70,
+    "Intimate": 40
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 14,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.75,
+      "fx.sendA.1.p2": 0.682326,
+      "fx.sendA.1.p3": 0.175,
+      "fx.sendA.1.p4": 0.4,
+      "fx.sendA.1.p5": 0.7,
+      "fx.sendA.1.p6": 0.245342,
+      "fx.sendA.1.p7": 0.15,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 0,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 9,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 100,
+      "fx.master.1.p1": 0.458333,
+      "fx.master.1.p2": 0.54508,
+      "fx.master.2.type": 53,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 100,
+      "fx.master.2.p1": 0.65,
+      "fx.master.2.p2": 0.55,
+      "fx.master.2.p3": 0.6,
+      "fx.master.2.p4": 0.45,
+      "fx.master.3.type": 12,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.525,
+      "fx.master.3.p2": 1.0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 30,
+      "fx.sendA.fromB": 30,
+      "fx.sendA.fromC": 30,
+      "fx.sendA.fromD": 30,
+      "fx.sendB.fromA": 0,
+      "fx.sendB.fromB": 0,
+      "fx.sendB.fromC": 0,
+      "fx.sendB.fromD": 0
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.4",
+        "destination": "fx.master.2.p1",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.3.p1",
+        "amount": 0.15,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-30",
+      "by": "user",
+      "comment": "問題なし（スタンドアロン、Warm Linen、SimpleのFXプリセットで「Sound's own FX」と比較）",
+      "action": "status -> listened"
+    }
+  ]
+}

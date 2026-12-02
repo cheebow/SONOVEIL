@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "uuid": "4c1bd2a6-fe62-512b-b1f3-7e86cda14e09",
+  "kind": "motion",
+  "name": "Orbit",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Layers A and B circle each other in the stereo field (5 s).",
+  "tags": {
+    "Orbit": 90,
+    "Wide": 70,
+    "Swirling": 70
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 0,
+      "mod.lfo1.mode": 2,
+      "mod.lfo1.scope": 0,
+      "mod.lfo1.rate": 0.2,
+      "mod.lfo2.shape": 0,
+      "mod.lfo2.mode": 2,
+      "mod.lfo2.scope": 0,
+      "mod.lfo2.rate": 0.2,
+      "mod.lfo2.phase": 25
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.pan",
+        "amount": 0.512,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo2",
+        "destination": "layer.b.pan",
+        "amount": -0.512,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.096,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.096,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "問題なし",
+      "action": "status -> listened"
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "uuid": "3733239b-72ec-51f0-8762-d522a3762444",
+  "kind": "fx",
+  "name": "Crystal Garden",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Sparkling: bright edges, a light shimmer and scattered echoes left and right.",
+  "tags": {
+    "Sparkle": 85,
+    "Glassy": 75,
+    "Bright": 70,
+    "Shimmer": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 16,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.6,
+      "fx.sendA.1.p2": 0.601807,
+      "fx.sendA.1.p3": 0.125,
+      "fx.sendA.1.p4": 0.7,
+      "fx.sendA.1.p5": 0.35,
+      "fx.sendA.1.p6": 0.0,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 24,
+      "fx.sendB.1.on": 1,
+      "fx.sendB.1.mix": 100,
+      "fx.sendB.1.p1": 0.46771,
+      "fx.sendB.1.p2": 0.6,
+      "fx.sendB.1.p3": 0.15,
+      "fx.sendB.1.p4": 0.602722,
+      "fx.sendB.1.p5": 0.45,
+      "fx.sendB.1.p6": 0.85,
+      "fx.sendB.1.p7": 0.277778,
+      "fx.sendB.1.p8": 0.598832,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 37,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 100,
+      "fx.master.1.p1": 0.762709,
+      "fx.master.1.p2": 0.22,
+      "fx.master.1.p3": 0.0,
+      "fx.master.2.type": 6,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 25,
+      "fx.master.2.p1": 0.479428,
+      "fx.master.2.p2": 0.35,
+      "fx.master.2.p3": 1.0,
+      "fx.master.3.type": 12,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.625,
+      "fx.master.3.p2": 1.0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 24,
+      "fx.sendA.fromB": 24,
+      "fx.sendA.fromC": 24,
+      "fx.sendA.fromD": 24,
+      "fx.sendB.fromA": 12,
+      "fx.sendB.fromB": 12,
+      "fx.sendB.fromC": 12,
+      "fx.sendB.fromD": 12
+    },
+    "routes": [
+      {
+        "source": "macro.fx.2",
+        "destination": "fx.sendA.1.p5",
+        "amount": 0.4,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-30",
+      "by": "user",
+      "comment": "問題なし（スタンドアロン、Warm Linen、SimpleのFXプリセットで「Sound's own FX」と比較）",
+      "action": "status -> listened"
+    }
+  ]
+}

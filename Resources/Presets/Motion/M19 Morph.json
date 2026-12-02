@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "uuid": "f0edc8ee-0173-559e-9731-cd99f2df1f24",
+  "kind": "motion",
+  "name": "Morph",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A slow morph of the oscillator shapes: VA mix, wavetable position and FM colour.",
+  "tags": {
+    "Morph": 90,
+    "Evolving": 80,
+    "Character": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 1,
+      "mod.lfo1.mode": 2,
+      "mod.lfo1.scope": 0,
+      "mod.lfo1.rate": 0.08
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.va.mix",
+        "amount": 0.704,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.va.mix",
+        "amount": 0.704,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.a.wt.position",
+        "amount": 0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.wt.position",
+        "amount": 0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.c.wt.position",
+        "amount": 0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "問題なし",
+      "action": "status -> listened"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "uuid": "c7968e53-88d7-569d-bd74-a6731403033a",
+  "kind": "fxChain",
+  "name": "Dissolve",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "The chord melts into a soft, diffuse haze; changes blur into each other.",
+  "tags": {
+    "Dissolve": 90,
+    "Hazy": 80,
+    "Dreamy": 70,
+    "Soft": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.master.1.type": 55,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 30,
+      "fx.master.1.p1": 0.6,
+      "fx.master.1.p2": 0.45,
+      "fx.master.1.p3": 0.7,
+      "fx.master.1.p4": 0.5,
+      "fx.master.1.out": -2.5,
+      "fx.master.2.type": 21,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 16,
+      "fx.master.2.p1": 0.542539,
+      "fx.master.2.p2": 0.602722,
+      "fx.master.2.p3": 0.0,
+      "fx.master.2.p4": 0.421053,
+      "fx.master.2.p5": 0.8,
+      "fx.master.2.p6": 0.5,
+      "fx.master.2.p7": 0.5,
+      "fx.master.2.p8": 0.2,
+      "fx.master.3.type": 17,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 20,
+      "fx.master.3.p1": 0.8,
+      "fx.master.3.p2": 0.728785,
+      "fx.master.3.p3": 0.05,
+      "fx.master.3.p4": 0.45,
+      "fx.master.3.p5": 0.85,
+      "fx.master.3.p6": 0.5,
+      "fx.master.3.p7": 0.5
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.master.3.mix",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.6",
+        "destination": "fx.master.1.p2",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-27",
+      "by": "user",
+      "comment": "良いと思います（1回目、Open HorizonのMaster）",
+      "action": "status -> listened"
+    }
+  ]
+}

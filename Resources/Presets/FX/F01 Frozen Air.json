@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "uuid": "423ed62d-973b-59e8-b760-ef796cc86147",
+  "kind": "fx",
+  "name": "Frozen Air",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Cold, clear air: an octave shimmer far behind and a glassy sheen.",
+  "tags": {
+    "Cold": 85,
+    "Airy": 80,
+    "Glassy": 70,
+    "Shimmer": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 16,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.75,
+      "fx.sendA.1.p2": 0.682326,
+      "fx.sendA.1.p3": 0.2,
+      "fx.sendA.1.p4": 0.6,
+      "fx.sendA.1.p5": 0.25,
+      "fx.sendA.1.p6": 0.0,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 0,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 37,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 100,
+      "fx.master.1.p1": 0.647102,
+      "fx.master.1.p2": 0.15,
+      "fx.master.1.p3": 0.0,
+      "fx.master.2.type": 7,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 30,
+      "fx.master.2.p1": 0.469844,
+      "fx.master.2.p2": 0.4,
+      "fx.master.2.p3": 1.0,
+      "fx.master.3.type": 12,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.625,
+      "fx.master.3.p2": 1.0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 30,
+      "fx.sendA.fromB": 30,
+      "fx.sendA.fromC": 30,
+      "fx.sendA.fromD": 30,
+      "fx.sendB.fromA": 0,
+      "fx.sendB.fromB": 0,
+      "fx.sendB.fromC": 0,
+      "fx.sendB.fromD": 0
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.2",
+        "destination": "fx.sendA.1.p5",
+        "amount": 0.4,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.3.p1",
+        "amount": 0.2,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-27",
+      "by": "user",
+      "comment": "良いと思います（1回目、Open Horizon）",
+      "action": "status -> listened"
+    }
+  ]
+}

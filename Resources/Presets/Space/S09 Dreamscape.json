@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "uuid": "55a72ac3-4fdb-5df2-be1b-0b763d437934",
+  "kind": "space",
+  "name": "Dreamscape",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Airy, diffuse and drifting: for bridges and intros.",
+  "tags": {
+    "Dreamy": 90,
+    "Evolving": 70,
+    "Airy": 70,
+    "Bridge": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.elevation": 85,
+      "space.diffusion": 75,
+      "space.motion": 75,
+      "space.depth": 70,
+      "space.size": 90,
+      "space.width": 105,
+      "space.lowMono": 60
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います（2回目）",
+      "action": "status -> listened"
+    }
+  ]
+}

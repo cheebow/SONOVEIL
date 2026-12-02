@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "uuid": "4b01c6b4-2501-5845-b8b6-f5401147c60e",
+  "kind": "motion",
+  "name": "Bloom",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Every note opens slowly over four seconds and keeps the glow.",
+  "tags": {
+    "Bloom": 90,
+    "Evolving": 70,
+    "Soft": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.mseg1.time": 4.0,
+      "mod.mseg1.mode": 1,
+      "mod.mseg1.scope": 1
+    },
+    "routes": [
+      {
+        "source": "mseg1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.384,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "mseg1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.384,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "mseg1",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ],
+    "modData": {
+      "msegs": [
+        {
+          "index": 1,
+          "points": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0.75,
+              1,
+              -0.4,
+              0
+            ],
+            [
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "loop": "off",
+          "loopStart": 0,
+          "loopEnd": 0,
+          "sustain": -1
+        }
+      ]
+    }
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います",
+      "action": "status -> listened"
+    }
+  ]
+}

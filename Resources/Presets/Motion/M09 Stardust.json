@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "uuid": "c9827a2f-c0e6-56dc-a65d-36fd018b62e1",
+  "kind": "motion",
+  "name": "Stardust",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Small random sparkles per note on the 16th grid: brightness, level and position.",
+  "tags": {
+    "Stardust": 90,
+    "Sparkle": 75,
+    "Rhythmic": 40
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.random1.type": 0,
+      "mod.random1.mode": 1,
+      "mod.random1.scope": 1,
+      "mod.random1.sync": 1,
+      "mod.random1.division": 0,
+      "mod.random1.smooth": 20,
+      "mod.random1.seed": 4301
+    },
+    "routes": [
+      {
+        "source": "random1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.a.level",
+        "amount": 0.16,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.level",
+        "amount": 0.16,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.a.pan",
+        "amount": 0.64,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.pan",
+        "amount": 0.64,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.192,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いです（2回目、明るさを追加）",
+      "action": "status -> listened"
+    }
+  ]
+}

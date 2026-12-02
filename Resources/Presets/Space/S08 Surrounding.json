@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "uuid": "4fef7ef3-f10c-552d-860e-16932e51db0c",
+  "kind": "space",
+  "name": "Surrounding",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "As wide as the stereo field allows, mono-safe lows.",
+  "tags": {
+    "Wide": 95,
+    "Open": 75,
+    "Swirling": 50,
+    "Cinematic": 55
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.width": 135,
+      "space.diffusion": 45,
+      "space.motion": 80,
+      "space.lowMono": 100,
+      "space.band4.width": 125
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います（2回目）",
+      "action": "status -> listened"
+    }
+  ]
+}

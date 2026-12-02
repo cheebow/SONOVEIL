@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "uuid": "4007946d-48a0-558a-aba0-811136e01d88",
+  "kind": "motion",
+  "name": "Aurora",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Slow colour changes: VA pulse width and mix, wavetable position, FM shimmer and a slight drift in width.",
+  "tags": {
+    "Aurora": 90,
+    "Evolving": 75,
+    "Airy": 55
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 1,
+      "mod.lfo1.mode": 2,
+      "mod.lfo1.scope": 0,
+      "mod.lfo1.rate": 0.05,
+      "mod.random1.type": 1,
+      "mod.random1.mode": 0,
+      "mod.random1.scope": 0,
+      "mod.random1.rate": 0.18,
+      "mod.random1.seed": 4201
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.wt.position",
+        "amount": 0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.wt.position",
+        "amount": 0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.c.wt.position",
+        "amount": 0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.16,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.a.pan",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.a.va.osc2.pw",
+        "amount": 0.8,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.va.osc2.pw",
+        "amount": 0.8,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.a.va.mix",
+        "amount": 0.32,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.va.mix",
+        "amount": 0.32,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.192,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.192,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います（3回目、VA PWM・明るさを追加）",
+      "action": "status -> listened"
+    }
+  ]
+}

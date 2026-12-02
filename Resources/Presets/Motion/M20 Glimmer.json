@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "uuid": "5ee0f232-7227-5009-996a-3bbc4d302e6f",
+  "kind": "motion",
+  "name": "Glimmer",
+  "author": "SONOVEIL Factory",
+  "status": "candidate",
+  "description": "Only the shine moves: each note's upper layer glints softly and out of step; the body stays still.",
+  "tags": {
+    "Glimmer": 90,
+    "Sparkling": 70,
+    "Gentle": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.random1.type": 1,
+      "mod.random1.mode": 1,
+      "mod.random1.scope": 1,
+      "mod.random1.rate": 0.35,
+      "mod.random1.seed": 7201,
+      "mod.random2.type": 1,
+      "mod.random2.mode": 1,
+      "mod.random2.scope": 1,
+      "mod.random2.rate": 0.22,
+      "mod.random2.seed": 7202
+    },
+    "routes": [
+      {
+        "source": "random1",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random2",
+        "destination": "layer.b.level",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.32,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  }
+}

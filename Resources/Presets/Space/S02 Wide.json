@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "uuid": "f776b53a-fe16-5a7e-a3ae-8b226ed11fe6",
+  "kind": "space",
+  "name": "Wide",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Wider image with mono lows: opens the chorus without losing the centre.",
+  "tags": {
+    "Wide": 90,
+    "Open": 75,
+    "Chorus": 70
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.width": 130,
+      "space.diffusion": 20,
+      "space.lowMono": 80,
+      "space.band1.width": 60,
+      "space.band3.width": 120,
+      "space.band4.width": 125
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "OK",
+      "action": "status -> listened"
+    }
+  ]
+}

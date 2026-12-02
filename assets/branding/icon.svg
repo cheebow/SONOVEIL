@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- SONOVEIL app icon. macOS grid: 824px rounded square on a 1024px canvas (same tile as POLYBRISK / FMLUME).
+       Three soft veil curves in rose quartz -> lilac, as drawLogoMark in Source/UI/Common/Theme.cpp. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2d4a"/>
+      <stop offset="1" stop-color="#0d0e17"/>
+    </linearGradient>
+    <linearGradient id="veil" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#eba2b8"/>
+      <stop offset="1" stop-color="#c9a6e6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.6">
+      <stop offset="0" stop-color="#eba2b8" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#eba2b8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#glow)"/>
+  <rect x="103" y="103" width="818" height="818" rx="183" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="6"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M240.1 356.4 C403.2 405.8 620.8 405.8 783.9 356.4" stroke="url(#veil)" stroke-opacity="1.00" stroke-width="41.2"/>
+    <path d="M240.1 486.9 C403.2 577.5 620.8 577.5 783.9 486.9" stroke="url(#veil)" stroke-opacity="0.75" stroke-width="41.2"/>
+    <path d="M240.1 617.4 C403.2 749.2 620.8 749.2 783.9 617.4" stroke="url(#veil)" stroke-opacity="0.50" stroke-width="41.2"/>
+  </g>
+</svg>

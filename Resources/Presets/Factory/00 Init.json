@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "uuid": "0b502673-1cbe-5e97-b5c8-fd2bb30904ad",
+  "kind": "fullSound",
+  "name": "Init",
+  "author": "SONOVEIL Factory",
+  "status": "candidate",
+  "description": "Default sound: one saw layer, filter open.",
+  "tags": {
+    "Neutral": 60
+  },
+  "familyId": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {},
+    "routes": [
+      {
+        "source": "macro.sound.1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.2",
+        "destination": "layer.a.amp.attack",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.3",
+        "destination": "layer.a.amp.release",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.4",
+        "destination": "layer.a.va.detune",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.a.level",
+        "amount": 0.08,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.a.amp.attack",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "fx.sendA.fromA",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "fx.sendA.fromB",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.6",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.8",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.8",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.8",
+        "destination": "fx.master.2.p1",
+        "amount": 0.15,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.2.p1",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.5",
+        "destination": "fx.master.1.mix",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.4",
+        "destination": "fx.sendA.1.p2",
+        "amount": 0.15,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.4",
+        "destination": "fx.sendA.1.p4",
+        "amount": -0.2,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.1.x",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.1.y",
+        "destination": "layer.a.va.detune",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.x",
+        "destination": "fx.master.2.p1",
+        "amount": 0.4,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.x",
+        "destination": "space.width",
+        "amount": 0.4,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.5,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.5,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "space.depth",
+        "amount": 0.5,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "fx.sendA.1.p4",
+        "amount": -0.2,
+        "polarity": "bipolar",
+        "curve": "linear"
+      }
+    ],
+    "xyNames": [
+      "Brightness",
+      "Character",
+      "Width",
+      "Distance"
+    ]
+  }
+}

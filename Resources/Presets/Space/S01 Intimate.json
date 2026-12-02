@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "uuid": "a57dbc9e-1354-5eb0-a715-40c75e8163fa",
+  "kind": "space",
+  "name": "Intimate",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Close and narrow, a little dry: the pad sits right behind the vocal.",
+  "tags": {
+    "Intimate": 90,
+    "Near": 85,
+    "Narrow": 70,
+    "Verse": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.width": 55,
+      "space.depth": -90,
+      "space.elevation": -10,
+      "space.lowMono": 60,
+      "space.band4.width": 90
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "OK（2回目、Width 55・Depth -90に強めた後）",
+      "action": "status -> listened"
+    }
+  ]
+}

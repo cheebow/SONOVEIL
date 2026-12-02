@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "uuid": "7caf0dbb-2494-53a8-bb34-23af6356fc03",
+  "kind": "motion",
+  "name": "Drift",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Each note wanders a few cents and a little sideways, never in step.",
+  "tags": {
+    "Drift": 90,
+    "Analog": 60,
+    "Warm": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.random1.type": 1,
+      "mod.random1.mode": 1,
+      "mod.random1.scope": 1,
+      "mod.random1.rate": 0.15,
+      "mod.random1.seed": 4101,
+      "mod.random2.type": 1,
+      "mod.random2.mode": 1,
+      "mod.random2.scope": 1,
+      "mod.random2.rate": 0.09,
+      "mod.random2.seed": 4102
+    },
+    "routes": [
+      {
+        "source": "random1",
+        "destination": "layer.a.fine",
+        "amount": 0.096,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.fine",
+        "amount": 0.096,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random2",
+        "destination": "layer.a.pan",
+        "amount": 0.192,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random2",
+        "destination": "layer.b.pan",
+        "amount": 0.192,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良い感じ（ヘッドフォン、1.6x、Oceanは浅くした後）",
+      "action": "status -> listened"
+    }
+  ]
+}

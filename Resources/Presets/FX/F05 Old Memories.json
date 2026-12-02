@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "uuid": "87eaafd0-20de-5c14-abbb-219f8c232982",
+  "kind": "fx",
+  "name": "Old Memories",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A worn tape: soft wobble, faint hiss, a warm tape echo and a small dark room.",
+  "tags": {
+    "Nostalgic": 85,
+    "Lo-Fi": 80,
+    "Warm": 60,
+    "Vintage": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 2,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.45,
+      "fx.sendA.1.p2": 0.334206,
+      "fx.sendA.1.p3": 0.05,
+      "fx.sendA.1.p4": 0.35,
+      "fx.sendA.1.p5": 0.5,
+      "fx.sendA.1.p6": 0.454832,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 20,
+      "fx.sendB.1.on": 1,
+      "fx.sendB.1.mix": 100,
+      "fx.sendB.1.p1": 0.565499,
+      "fx.sendB.1.p2": 0.628213,
+      "fx.sendB.1.p3": 0.0,
+      "fx.sendB.1.p4": 0.368421,
+      "fx.sendB.1.p5": 0.450435,
+      "fx.sendB.1.p6": 0.35,
+      "fx.sendB.1.p7": 0.2,
+      "fx.sendB.1.p8": 0.3,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 39,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 100,
+      "fx.master.1.p1": 0.554154,
+      "fx.master.1.p2": 0.25,
+      "fx.master.1.p3": 0.06,
+      "fx.master.1.p4": 0.04,
+      "fx.master.2.type": 35,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 100,
+      "fx.master.2.p1": 0.208333,
+      "fx.master.2.p2": 0.595444,
+      "fx.master.2.p3": 0.25,
+      "fx.master.3.type": 12,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.475,
+      "fx.master.3.p2": 1.0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 22,
+      "fx.sendA.fromB": 22,
+      "fx.sendA.fromC": 22,
+      "fx.sendA.fromD": 22,
+      "fx.sendB.fromA": 12,
+      "fx.sendB.fromB": 12,
+      "fx.sendB.fromC": 12,
+      "fx.sendB.fromD": 12
+    },
+    "routes": [
+      {
+        "source": "macro.fx.6",
+        "destination": "fx.master.1.p2",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-27",
+      "by": "user",
+      "comment": "良いです（2回目、Open Horizon）",
+      "action": "status -> listened"
+    }
+  ]
+}

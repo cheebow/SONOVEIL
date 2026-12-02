@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "uuid": "c0ab0f5b-2d7c-5e41-9880-9ff90c2ac9bb",
+  "kind": "space",
+  "name": "Floating",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Lighter lows, more air and wider highs: an airy, weightless impression (not a height position).",
+  "tags": {
+    "Floating": 90,
+    "Airy": 80,
+    "Light": 70,
+    "Ethereal": 55
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.elevation": 90,
+      "space.width": 120,
+      "space.diffusion": 35,
+      "space.motion": 25,
+      "space.lowMono": 60,
+      "space.band1.gain": 2,
+      "space.band2.gain": 2,
+      "space.band3.gain": 2,
+      "space.band4.gain": 2
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良い感じ（2回目、D-035の後）",
+      "action": "status -> listened"
+    }
+  ]
+}

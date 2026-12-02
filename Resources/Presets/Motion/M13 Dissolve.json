@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "uuid": "f6836667-b1a0-5216-a1b2-25df56590b9d",
+  "kind": "motion",
+  "name": "Dissolve",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Each note darkens as it is held (about four seconds), while drifting sideways.",
+  "tags": {
+    "Dissolve": 90,
+    "Fading": 75,
+    "Soft": 55
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.mseg1.time": 4.0,
+      "mod.mseg1.mode": 1,
+      "mod.mseg1.scope": 1,
+      "mod.random1.type": 1,
+      "mod.random1.mode": 0,
+      "mod.random1.scope": 0,
+      "mod.random1.rate": 0.12,
+      "mod.random1.seed": 4501
+    },
+    "routes": [
+      {
+        "source": "mseg1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": -0.448,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "mseg1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": -0.448,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.a.pan",
+        "amount": 0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.pan",
+        "amount": -0.48,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ],
+    "modData": {
+      "msegs": [
+        {
+          "index": 1,
+          "points": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              1,
+              -0.3,
+              0
+            ]
+          ],
+          "loop": "off",
+          "loopStart": 0,
+          "loopEnd": 0,
+          "sustain": -1
+        }
+      ]
+    }
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良い感じ！（2回目、時間を短く・深くした後）",
+      "action": "status -> listened"
+    }
+  ]
+}

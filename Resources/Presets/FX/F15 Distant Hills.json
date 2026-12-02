@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "uuid": "28f909ea-6933-5fa5-bd28-fcc37cfca546",
+  "kind": "fx",
+  "name": "Distant Hills",
+  "author": "SONOVEIL Factory",
+  "status": "candidate",
+  "description": "Far away and calm: the pad steps back behind a long, soft hall; lows stay centred.",
+  "tags": {
+    "Distant": 85,
+    "Deep": 75,
+    "Calm": 65,
+    "Floating": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 1,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.85,
+      "fx.sendA.1.p2": 0.706143,
+      "fx.sendA.1.p3": 0.25,
+      "fx.sendA.1.p4": 0.4,
+      "fx.sendA.1.p5": 0.7,
+      "fx.sendA.1.p6": 0.417526,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 0,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 53,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 100,
+      "fx.master.1.p1": 0.8,
+      "fx.master.1.p2": 0.7,
+      "fx.master.1.p3": 0.7,
+      "fx.master.1.p4": 0.6,
+      "fx.master.2.type": 51,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 100,
+      "fx.master.2.p1": 0.5,
+      "fx.master.2.p2": 0.0,
+      "fx.master.3.type": 12,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.575,
+      "fx.master.3.p2": 1.0,
+      "fx.master.3.out": 1.5,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 32,
+      "fx.sendA.fromB": 32,
+      "fx.sendA.fromC": 32,
+      "fx.sendA.fromD": 32,
+      "fx.sendB.fromA": 0,
+      "fx.sendB.fromB": 0,
+      "fx.sendB.fromC": 0,
+      "fx.sendB.fromD": 0
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.4",
+        "destination": "fx.master.1.p1",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.3.p1",
+        "amount": 0.2,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  }
+}

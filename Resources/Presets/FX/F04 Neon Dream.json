@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "uuid": "0791da2d-105c-5cc6-93f3-9d6e2f6d8374",
+  "kind": "fx",
+  "name": "Neon Dream",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "City-night gloss: bright chorus, a short plate and a ping-pong echo on the eighths.",
+  "tags": {
+    "Bright": 80,
+    "Retro": 70,
+    "Glossy": 70,
+    "Wide": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 3,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.55,
+      "fx.sendA.1.p2": 0.457886,
+      "fx.sendA.1.p3": 0.075,
+      "fx.sendA.1.p4": 0.65,
+      "fx.sendA.1.p5": 0.6,
+      "fx.sendA.1.p6": 0.517483,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 5,
+      "fx.sendB.1.on": 1,
+      "fx.sendB.1.mix": 100,
+      "fx.sendB.1.p1": 0.542539,
+      "fx.sendB.1.p2": 0.602722,
+      "fx.sendB.1.p3": 0.583333,
+      "fx.sendB.1.p4": 0.315789,
+      "fx.sendB.1.p5": 0.568116,
+      "fx.sendB.1.p6": 0.55218,
+      "fx.sendB.1.p7": 0.5,
+      "fx.sendB.1.p8": 0.1,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 6,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 45,
+      "fx.master.1.p1": 0.456481,
+      "fx.master.1.p2": 0.55,
+      "fx.master.1.p3": 1.0,
+      "fx.master.2.type": 37,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 100,
+      "fx.master.2.p1": 0.5,
+      "fx.master.2.p2": 0.18,
+      "fx.master.2.p3": 0.0,
+      "fx.master.3.type": 12,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.6,
+      "fx.master.3.p2": 1.0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 25,
+      "fx.sendA.fromB": 25,
+      "fx.sendA.fromC": 25,
+      "fx.sendA.fromD": 25,
+      "fx.sendB.fromA": 14,
+      "fx.sendB.fromB": 14,
+      "fx.sendB.fromC": 14,
+      "fx.sendB.fromD": 14
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.5",
+        "destination": "fx.master.1.mix",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-27",
+      "by": "user",
+      "comment": "良いです（2回目、Open Horizon）",
+      "action": "status -> listened"
+    }
+  ]
+}

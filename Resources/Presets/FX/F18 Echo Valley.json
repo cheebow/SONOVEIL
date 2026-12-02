@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "uuid": "9fad2bd4-962b-572d-9c16-62726514993b",
+  "kind": "fx",
+  "name": "Echo Valley",
+  "author": "SONOVEIL Factory",
+  "status": "candidate",
+  "description": "Open and wide: a dotted-eighth ping-pong echo floating over a hall.",
+  "tags": {
+    "Echo": 85,
+    "Open": 70,
+    "Wide": 60,
+    "Chorus": 45
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 1,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.7,
+      "fx.sendA.1.p2": 0.57094,
+      "fx.sendA.1.p3": 0.1,
+      "fx.sendA.1.p4": 0.5,
+      "fx.sendA.1.p5": 0.6,
+      "fx.sendA.1.p6": 0.454832,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 5,
+      "fx.sendB.1.on": 1,
+      "fx.sendB.1.mix": 100,
+      "fx.sendB.1.p1": 0.542539,
+      "fx.sendB.1.p2": 0.602722,
+      "fx.sendB.1.p3": 0.583333,
+      "fx.sendB.1.p4": 0.315789,
+      "fx.sendB.1.p5": 0.568116,
+      "fx.sendB.1.p6": 0.5,
+      "fx.sendB.1.p7": 0.464965,
+      "fx.sendB.1.p8": 0.15,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 12,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 100,
+      "fx.master.1.p1": 0.6,
+      "fx.master.1.p2": 1.0,
+      "fx.master.2.type": 0,
+      "fx.master.3.type": 0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 24,
+      "fx.sendA.fromB": 24,
+      "fx.sendA.fromC": 24,
+      "fx.sendA.fromD": 24,
+      "fx.sendB.fromA": 16,
+      "fx.sendB.fromB": 16,
+      "fx.sendB.fromC": 16,
+      "fx.sendB.fromD": 16
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.1.p1",
+        "amount": 0.2,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  }
+}

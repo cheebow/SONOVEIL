@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "uuid": "6ef2682b-684e-5dfa-927e-3229ee104314",
+  "kind": "fx",
+  "name": "Small Room",
+  "author": "SONOVEIL Factory",
+  "status": "candidate",
+  "description": "Close and intimate: a short room just around the sound, slightly narrower.",
+  "tags": {
+    "Intimate": 85,
+    "Near": 80,
+    "Dry": 60,
+    "Verse": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 2,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.35,
+      "fx.sendA.1.p2": 0.242741,
+      "fx.sendA.1.p3": 0.025,
+      "fx.sendA.1.p4": 0.5,
+      "fx.sendA.1.p5": 0.6,
+      "fx.sendA.1.p6": 0.454832,
+      "fx.sendA.1.p7": 0.3,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 0,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 53,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 100,
+      "fx.master.1.p1": 0.35,
+      "fx.master.1.p2": 0.3,
+      "fx.master.1.p3": 0.5,
+      "fx.master.1.p4": 0.4,
+      "fx.master.2.type": 12,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 100,
+      "fx.master.2.p1": 0.475,
+      "fx.master.2.p2": 1.0,
+      "fx.master.3.type": 0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 18,
+      "fx.sendA.fromB": 18,
+      "fx.sendA.fromC": 18,
+      "fx.sendA.fromD": 18,
+      "fx.sendB.fromA": 0,
+      "fx.sendB.fromB": 0,
+      "fx.sendB.fromC": 0,
+      "fx.sendB.fromD": 0
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.4",
+        "destination": "fx.master.1.p1",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.2.p1",
+        "amount": 0.2,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  }
+}

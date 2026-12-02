@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "uuid": "94dca066-bacb-50de-96d4-6e8eb7b23192",
+  "kind": "motion",
+  "name": "Storm",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Restless brightness and level on a random walk: darker, more turbulent.",
+  "tags": {
+    "Storm": 90,
+    "Dark": 60,
+    "Tension": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.random1.type": 2,
+      "mod.random1.mode": 0,
+      "mod.random1.scope": 0,
+      "mod.random1.rate": 0.8,
+      "mod.random1.seed": 4401,
+      "mod.lfo2.shape": 0,
+      "mod.lfo2.mode": 2,
+      "mod.lfo2.scope": 0,
+      "mod.lfo2.rate": 0.31
+    },
+    "routes": [
+      {
+        "source": "random1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.384,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.384,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo2",
+        "destination": "layer.a.level",
+        "amount": 0.128,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo2",
+        "destination": "layer.b.level",
+        "amount": 0.128,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いです",
+      "action": "status -> listened"
+    }
+  ]
+}

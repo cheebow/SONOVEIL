@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "uuid": "bfa1d9dc-43dc-567a-92e4-4ae8df88fefe",
+  "kind": "motion",
+  "name": "Tide",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "An eight-step quarter-note pattern with glide on brightness and level.",
+  "tags": {
+    "Tide": 90,
+    "Rhythmic": 65,
+    "Flowing": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.seq2.rate": 0,
+      "mod.seq2.length": 8,
+      "mod.seq2.glide": 60,
+      "mod.seq2.mode": 2,
+      "mod.seq2.scope": 0
+    },
+    "routes": [
+      {
+        "source": "seq2",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "seq2",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "seq2",
+        "destination": "layer.a.level",
+        "amount": 0.096,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "seq2",
+        "destination": "layer.b.level",
+        "amount": 0.096,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ],
+    "modData": {
+      "seqs": [
+        {
+          "index": 2,
+          "steps": [
+            [
+              0.6,
+              1,
+              0
+            ],
+            [
+              -0.2,
+              1,
+              0
+            ],
+            [
+              0.9,
+              1,
+              0
+            ],
+            [
+              0.1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              1,
+              0
+            ],
+            [
+              -0.6,
+              1,
+              0
+            ],
+            [
+              0.3,
+              1,
+              0
+            ],
+            [
+              -0.9,
+              1,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います",
+      "action": "status -> listened"
+    }
+  ]
+}

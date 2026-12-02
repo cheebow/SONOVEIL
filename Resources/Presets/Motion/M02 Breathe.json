@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "uuid": "4f5f5aff-f2c3-5ae9-ae89-025b84fedbed",
+  "kind": "motion",
+  "name": "Breathe",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A slow swell of brightness and level, like breathing (about 8 s).",
+  "tags": {
+    "Breathe": 90,
+    "Calm": 70,
+    "Soft": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 0,
+      "mod.lfo1.mode": 2,
+      "mod.lfo1.scope": 0,
+      "mod.lfo1.rate": 0.12
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.16,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.16,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.a.level",
+        "amount": 0.08,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.level",
+        "amount": 0.08,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良い感じ（ヘッドフォン、1.6x、Oceanは浅くした後）",
+      "action": "status -> listened"
+    }
+  ]
+}

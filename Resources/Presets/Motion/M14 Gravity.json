@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "uuid": "2e4bdb70-acea-503d-a541-f981f5093409",
+  "kind": "motion",
+  "name": "Gravity",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Notes settle downwards: a brief brightness at the start falls into weight.",
+  "tags": {
+    "Gravity": 90,
+    "Weight": 70,
+    "Grounded": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.mseg1.time": 1.5,
+      "mod.mseg1.mode": 1,
+      "mod.mseg1.scope": 1
+    },
+    "routes": [
+      {
+        "source": "mseg1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.64,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "mseg1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.64,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "mseg1",
+        "destination": "layer.a.level",
+        "amount": 0.096,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "mseg1",
+        "destination": "layer.b.level",
+        "amount": 0.096,
+        "via": "macro.sound.7",
+        "polarity": "unipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ],
+    "modData": {
+      "msegs": [
+        {
+          "index": 1,
+          "points": [
+            [
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              -0.6,
+              0
+            ]
+          ],
+          "loop": "off",
+          "loopStart": 0,
+          "loopEnd": 0,
+          "sustain": -1
+        }
+      ]
+    }
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良い感じ！（2回目、時間を短く・深くした後）",
+      "action": "status -> listened"
+    }
+  ]
+}

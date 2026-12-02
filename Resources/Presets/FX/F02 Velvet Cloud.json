@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "uuid": "503a9467-7830-56d2-afa1-a816f1931104",
+  "kind": "fx",
+  "name": "Velvet Cloud",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Soft and warm: rounded highs, gentle chorus and a dense, dark cloud.",
+  "tags": {
+    "Warm": 85,
+    "Soft": 80,
+    "Hazy": 60,
+    "Dreamy": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 17,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.8,
+      "fx.sendA.1.p2": 0.682326,
+      "fx.sendA.1.p3": 0.075,
+      "fx.sendA.1.p4": 0.35,
+      "fx.sendA.1.p5": 0.85,
+      "fx.sendA.1.p6": 0.454832,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 0,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 35,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 100,
+      "fx.master.1.p1": 0.166667,
+      "fx.master.1.p2": 0.638192,
+      "fx.master.1.p3": 0.166667,
+      "fx.master.2.type": 6,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 35,
+      "fx.master.2.p1": 0.430363,
+      "fx.master.2.p2": 0.4,
+      "fx.master.2.p3": 1.0,
+      "fx.master.3.type": 9,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.4375,
+      "fx.master.3.p2": 0.5,
+      "fx.master.4.type": 12,
+      "fx.master.4.on": 1,
+      "fx.master.4.mix": 100,
+      "fx.master.4.p1": 0.55,
+      "fx.master.4.p2": 1.0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 32,
+      "fx.sendA.fromB": 32,
+      "fx.sendA.fromC": 32,
+      "fx.sendA.fromD": 32,
+      "fx.sendB.fromA": 0,
+      "fx.sendB.fromB": 0,
+      "fx.sendB.fromC": 0,
+      "fx.sendB.fromD": 0
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.7",
+        "destination": "fx.master.3.p1",
+        "amount": -0.15,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.5",
+        "destination": "fx.master.2.mix",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-27",
+      "by": "user",
+      "comment": "良いと思います（1回目、Open Horizon）",
+      "action": "status -> listened"
+    }
+  ]
+}

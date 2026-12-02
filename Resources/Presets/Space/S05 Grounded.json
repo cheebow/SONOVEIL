@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "uuid": "78a33b3b-001d-54d5-b76a-2f546e1a618b",
+  "kind": "space",
+  "name": "Grounded",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "More weight, less air, steady centre.",
+  "tags": {
+    "Grounded": 90,
+    "Warm": 65,
+    "Full": 60,
+    "Near": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.elevation": -90,
+      "space.width": 75,
+      "space.lowMono": 100,
+      "space.depth": -30,
+      "space.band1.gain": 2.5,
+      "space.band2.gain": 2.5,
+      "space.band3.gain": 2.5,
+      "space.band4.gain": 2.5
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良い感じ（2回目、D-035の後）",
+      "action": "status -> listened"
+    }
+  ]
+}

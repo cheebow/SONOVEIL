@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "uuid": "6c74c44e-de0e-55da-be16-abcba119788e",
+  "kind": "space",
+  "name": "Mix Ready",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Mono lows, a little less low-mid and top: leaves room for vocal and bass.",
+  "tags": {
+    "Background": 85,
+    "Support": 80,
+    "Clear": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.width": 90,
+      "space.lowMono": 100,
+      "space.xover1": 150,
+      "space.xover2": 500,
+      "space.xover3": 4000,
+      "space.depth": -35,
+      "space.band1.gain": -4,
+      "space.band2.gain": -5,
+      "space.band4.gain": -4
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います（3回目）",
+      "action": "status -> listened"
+    }
+  ]
+}

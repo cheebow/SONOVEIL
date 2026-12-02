@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "uuid": "be1ba111-0530-589d-8b93-0bdec3592f1a",
+  "kind": "space",
+  "name": "Cloud",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Diffuse and soft-edged, slowly moving.",
+  "tags": {
+    "Dreamy": 85,
+    "Hazy": 80,
+    "Soft": 70,
+    "Floating": 55
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.diffusion": 90,
+      "space.width": 88,
+      "space.depth": 75,
+      "space.motion": 90,
+      "space.size": 100,
+      "space.elevation": 10,
+      "space.lowMono": 60,
+      "space.band1.gain": -1,
+      "space.band2.gain": -1,
+      "space.band3.gain": -1,
+      "space.band4.gain": -1
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良い感じ（3回目、D-036の後）",
+      "action": "status -> listened"
+    }
+  ]
+}

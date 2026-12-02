@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "uuid": "de721e6a-b5f5-595c-9419-7500aedbe727",
+  "kind": "fx",
+  "name": "Endless Sky",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Vast and open: a long cathedral and a diffuse echo that keep going.",
+  "tags": {
+    "Wide": 85,
+    "Endless": 80,
+    "Open": 70,
+    "Floating": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 14,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.85,
+      "fx.sendA.1.p2": 0.810101,
+      "fx.sendA.1.p3": 0.3,
+      "fx.sendA.1.p4": 0.45,
+      "fx.sendA.1.p5": 0.6,
+      "fx.sendA.1.p6": 0.454832,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 21,
+      "fx.sendB.1.on": 1,
+      "fx.sendB.1.mix": 100,
+      "fx.sendB.1.p1": 0.602722,
+      "fx.sendB.1.p2": 0.69898,
+      "fx.sendB.1.p3": 0.833333,
+      "fx.sendB.1.p4": 0.473684,
+      "fx.sendB.1.p5": 0.8,
+      "fx.sendB.1.p6": 0.536713,
+      "fx.sendB.1.p7": 0.5,
+      "fx.sendB.1.p8": 0.25,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 7,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 30,
+      "fx.master.1.p1": 0.436517,
+      "fx.master.1.p2": 0.4,
+      "fx.master.1.p3": 1.0,
+      "fx.master.2.type": 12,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 100,
+      "fx.master.2.p1": 0.65,
+      "fx.master.2.p2": 1.0,
+      "fx.master.3.type": 0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 30,
+      "fx.sendA.fromB": 30,
+      "fx.sendA.fromC": 30,
+      "fx.sendA.fromD": 30,
+      "fx.sendB.fromA": 14,
+      "fx.sendB.fromB": 14,
+      "fx.sendB.fromC": 14,
+      "fx.sendB.fromD": 14
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.8",
+        "destination": "fx.sendB.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.2.p1",
+        "amount": 0.2,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-27",
+      "by": "user",
+      "comment": "良いと思います（1回目、Open Horizon）",
+      "action": "status -> listened"
+    }
+  ]
+}

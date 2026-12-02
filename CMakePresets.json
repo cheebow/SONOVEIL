@@ -1,0 +1,19 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    { "name": "debug", "displayName": "Debug (Unix Makefiles, arm64)", "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/Debug", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "release", "displayName": "Release (Unix Makefiles, arm64)", "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/Release", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
+    { "name": "xcode", "displayName": "Xcode project", "generator": "Xcode", "binaryDir": "${sourceDir}/build/Xcode" }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug", "jobs": 10 },
+    { "name": "release", "configurePreset": "release", "jobs": 10 }
+  ],
+  "testPresets": [
+    { "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true } },
+    { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } }
+  ]
+}

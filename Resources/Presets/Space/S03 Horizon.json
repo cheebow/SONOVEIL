@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "uuid": "1867fb26-98d3-53ac-a71a-712460e40143",
+  "kind": "space",
+  "name": "Horizon",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Wide and a little distant, like a far landscape.",
+  "tags": {
+    "Wide": 80,
+    "Distant": 70,
+    "Cinematic": 60,
+    "Open": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.width": 110,
+      "space.depth": 85,
+      "space.elevation": 45,
+      "space.diffusion": 30,
+      "space.size": 100,
+      "space.lowMono": 70
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います（3回目）",
+      "action": "status -> listened"
+    }
+  ]
+}

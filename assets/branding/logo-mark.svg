@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450">
+  <!-- SONOVEIL symbol: the three veil curves of the app icon without the tile. -->
+  <defs>
+    <linearGradient id="veil" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#eba2b8"/>
+      <stop offset="1" stop-color="#c9a6e6"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <path d="M30.0 48.8 C192.0 98.2 408.0 98.2 570.0 48.8" stroke="url(#veil)" stroke-opacity="1.00" stroke-width="42.0"/>
+    <path d="M30.0 183.2 C192.0 273.8 408.0 273.8 570.0 183.2" stroke="url(#veil)" stroke-opacity="0.75" stroke-width="42.0"/>
+    <path d="M30.0 317.6 C192.0 449.4 408.0 449.4 570.0 317.6" stroke="url(#veil)" stroke-opacity="0.50" stroke-width="42.0"/>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "uuid": "b1692e05-8a22-5b97-af37-28f8c1e2df96",
+  "kind": "motion",
+  "name": "Still",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "No movement: the sound stands still (macros and XY still work).",
+  "tags": {
+    "Still": 95,
+    "Calm": 70,
+    "Background": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {},
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "問題なし（全バッチの比較基準）",
+      "action": "status -> listened"
+    }
+  ]
+}

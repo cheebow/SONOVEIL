@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "uuid": "c63994a6-789e-57de-951e-eb17b04cb07e",
+  "kind": "motion",
+  "name": "Seasons",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A very long cycle (32 bars) that brightens and darkens the sound across a song section.",
+  "tags": {
+    "Seasons": 90,
+    "Evolving": 80,
+    "Slow": 70
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 0,
+      "mod.lfo1.mode": 2,
+      "mod.lfo1.scope": 0,
+      "mod.lfo1.sync": 1,
+      "mod.lfo1.division": 17
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.32,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.32,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.a.level",
+        "amount": 0.064,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.level",
+        "amount": 0.064,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います（4小節周期の試聴版）",
+      "action": "status -> listened"
+    }
+  ]
+}

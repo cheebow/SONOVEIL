@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "uuid": "d5915070-aa70-55dd-b6f6-81c795aaaecf",
+  "kind": "motion",
+  "name": "Flutter",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A light vibrato that fades in after the attack, per note.",
+  "tags": {
+    "Flutter": 90,
+    "Vibrato": 80,
+    "Lead": 40
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 0,
+      "mod.lfo1.mode": 1,
+      "mod.lfo1.scope": 1,
+      "mod.lfo1.rate": 5.2,
+      "mod.lfo1.delay": 0.5,
+      "mod.lfo1.fade": 1.5,
+      "mod.lfo1.voicePhase": 60
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.fine",
+        "amount": 0.192,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.fine",
+        "amount": 0.192,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います（3回目、約±19 ct）",
+      "action": "status -> listened"
+    }
+  ]
+}

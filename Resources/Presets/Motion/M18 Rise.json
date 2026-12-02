@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "uuid": "3366b5ae-aab2-5625-8a4a-0f41c3708ed7",
+  "kind": "motion",
+  "name": "Rise",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A rising sweep every four bars, locked to the tempo.",
+  "tags": {
+    "Rise": 90,
+    "Build": 70,
+    "Rhythmic": 40
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 2,
+      "mod.lfo1.mode": 2,
+      "mod.lfo1.scope": 0,
+      "mod.lfo1.sync": 1,
+      "mod.lfo1.division": 6
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.32,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.32,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いと思います",
+      "action": "status -> listened"
+    }
+  ]
+}

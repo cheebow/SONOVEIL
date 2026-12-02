@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "uuid": "ffb27077-de93-5bec-a502-a56309a754f6",
+  "kind": "motion",
+  "name": "Pulse",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A soft quarter-note pulse in the level, locked to the tempo.",
+  "tags": {
+    "Pulse": 90,
+    "Rhythmic": 70,
+    "Driving": 50
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.lfo1.shape": 0,
+      "mod.lfo1.mode": 2,
+      "mod.lfo1.scope": 0,
+      "mod.lfo1.sync": 1,
+      "mod.lfo1.division": 2
+    },
+    "routes": [
+      {
+        "source": "lfo1",
+        "destination": "layer.a.level",
+        "amount": 0.08,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "lfo1",
+        "destination": "layer.b.level",
+        "amount": 0.08,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "良いです（2回目、浅くした後）",
+      "action": "status -> listened"
+    }
+  ]
+}

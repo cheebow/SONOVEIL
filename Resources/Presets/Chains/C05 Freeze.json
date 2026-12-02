@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "uuid": "47a5e4f1-dd00-5e52-bf11-be81224e93c7",
+  "kind": "fxChain",
+  "name": "Freeze",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A long held wash under the chord; press Freeze on the reverb to hold it.",
+  "tags": {
+    "Freeze": 90,
+    "Ambient": 70,
+    "Endless": 60,
+    "Dark": 30
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.master.1.type": 19,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 20,
+      "fx.master.1.p1": 0.8,
+      "fx.master.1.p2": 0.81528,
+      "fx.master.1.p3": 0.45,
+      "fx.master.1.p4": 0.0,
+      "fx.master.1.p5": 0.5,
+      "fx.master.2.type": 7,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 25,
+      "fx.master.2.p1": 0.436517,
+      "fx.master.2.p2": 0.3,
+      "fx.master.2.p3": 1.0,
+      "fx.master.2.out": -1.5,
+      "fx.master.3.type": 12,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.575,
+      "fx.master.3.p2": 1.0
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.master.1.mix",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.4",
+        "destination": "fx.master.1.p2",
+        "amount": 0.2,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-27",
+      "by": "user",
+      "comment": "良いと思います（2回目、Open HorizonのMaster、Freezeボタンはオフ）",
+      "action": "status -> listened"
+    }
+  ]
+}

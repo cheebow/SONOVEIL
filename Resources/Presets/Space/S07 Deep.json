@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "uuid": "cfc07ad1-c966-5355-8f3a-6a9777b8cb17",
+  "kind": "space",
+  "name": "Deep",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Far behind the mix: darker, with early reflections and more Hall.",
+  "tags": {
+    "Deep": 90,
+    "Distant": 85,
+    "Dark": 55,
+    "Background": 70
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "space.depth": 80,
+      "space.size": 85,
+      "space.width": 110,
+      "space.elevation": -15,
+      "space.diffusion": 30
+    },
+    "routes": []
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "OK",
+      "action": "status -> listened"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "uuid": "1fd7512b-6de1-538b-b71f-cbba33ba7da6",
+  "kind": "motion",
+  "name": "Chaos",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "Organic, unpredictable movement of brightness, position and overtones (still pad-friendly).",
+  "tags": {
+    "Chaos": 90,
+    "Organic": 75,
+    "Experimental": 60
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "mod.random1.type": 3,
+      "mod.random1.mode": 0,
+      "mod.random1.scope": 0,
+      "mod.random1.rate": 0.5,
+      "mod.random1.seed": 4601,
+      "mod.random2.type": 0,
+      "mod.random2.mode": 0,
+      "mod.random2.scope": 0,
+      "mod.random2.sync": 1,
+      "mod.random2.division": 1,
+      "mod.random2.smooth": 30,
+      "mod.random2.seed": 4602
+    },
+    "routes": [
+      {
+        "source": "random1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.256,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.a.pan",
+        "amount": 0.384,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.pan",
+        "amount": 0.384,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random1",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.192,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random2",
+        "destination": "layer.a.level",
+        "amount": 0.08,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "random2",
+        "destination": "layer.b.level",
+        "amount": 0.08,
+        "via": "macro.sound.7",
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-26",
+      "by": "user",
+      "comment": "問題なし",
+      "action": "status -> listened"
+    }
+  ]
+}

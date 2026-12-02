@@ -1,0 +1,444 @@
+{
+  "schemaVersion": 1,
+  "uuid": "9511bc83-fbb8-547d-b494-d87615195e5c",
+  "kind": "fullSound",
+  "name": "Valley Fog",
+  "author": "SONOVEIL Factory",
+  "status": "candidate",
+  "description": "A dark, vowel-like wavetable in the low range and soft FM bells above it, behind a veil of noise.",
+  "category": "lyrical",
+  "tags": {
+    "Sad": 70,
+    "Hazy": 80,
+    "Distant": 70,
+    "Melancholic": 75,
+    "Gentle": 65,
+    "Bridge": 60
+  },
+  "familyId": null,
+  "variantRole": null,
+  "familyName": null,
+  "payload": {
+    "parameters": {
+      "layer.a.engine": 2,
+      "layer.a.level": -4.3,
+      "layer.a.keyHigh": 65,
+      "layer.a.wt.table": 2,
+      "layer.a.wt.position": 20,
+      "layer.a.wt.unison": 2,
+      "layer.a.wt.detune": 8,
+      "layer.a.wt.spread": 55,
+      "layer.a.filter.type": 1,
+      "layer.a.filter.cutoff": 1000,
+      "layer.a.filter.keytrack": 40,
+      "layer.a.amp.attack": 1.0,
+      "layer.a.amp.decay": 2,
+      "layer.a.amp.sustain": 100,
+      "layer.a.amp.release": 2.8,
+      "layer.a.amp.velocity": 35,
+      "layer.a.depth": 35,
+      "layer.b.engine": 1,
+      "layer.b.level": -7.3,
+      "layer.b.keyLow": 60,
+      "layer.b.fm.algorithm": 0,
+      "layer.b.fm.unison": 2,
+      "layer.b.fm.detune": 7,
+      "layer.b.fm.spread": 75,
+      "layer.b.filter.type": 0,
+      "layer.b.filter.cutoff": 2800,
+      "layer.b.filter.keytrack": 40,
+      "layer.b.amp.attack": 0.4,
+      "layer.b.amp.decay": 4,
+      "layer.b.amp.sustain": 75,
+      "layer.b.amp.release": 3.0,
+      "layer.b.amp.velocity": 45,
+      "layer.b.depth": 45,
+      "layer.b.fm.op1.ratio": 1,
+      "layer.b.fm.op1.level": 100,
+      "layer.b.fm.op2.ratio": 3,
+      "layer.b.fm.op2.index": 0.55,
+      "layer.b.fm.op2.decay": 3,
+      "layer.b.fm.op2.sustain": 25,
+      "layer.c.engine": 3,
+      "layer.c.level": -28.3,
+      "layer.c.noise.type": 1,
+      "layer.c.noise.color": -20,
+      "layer.c.noise.variation": 35,
+      "layer.c.noise.variationRate": 0.4,
+      "layer.c.amp.attack": 1.5,
+      "layer.c.amp.release": 3.0,
+      "layer.c.amp.velocity": 30,
+      "layer.b.enabled": 1,
+      "layer.c.enabled": 1,
+      "fx.sendA.1.type": 1,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.78,
+      "fx.sendA.1.p2": 0.682326,
+      "fx.sendA.1.p3": 0.175,
+      "fx.sendA.1.p4": 0.4,
+      "fx.sendA.1.p5": 0.5,
+      "fx.sendA.1.p6": 0.5,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.fromA": 36,
+      "fx.sendA.fromB": 36,
+      "fx.sendA.fromC": 36,
+      "fx.sendA.fromD": 36,
+      "fx.master.1.type": 7,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 0,
+      "fx.master.1.p1": 0.5,
+      "fx.master.1.p2": 0.5,
+      "fx.master.1.p3": 1.0,
+      "fx.master.2.type": 12,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 100,
+      "fx.master.2.p1": 0.55,
+      "fx.master.2.p2": 1.0
+    },
+    "routes": [
+      {
+        "source": "macro.sound.1",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.2",
+        "destination": "layer.a.amp.attack",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.3",
+        "destination": "layer.a.amp.release",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.1",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.2",
+        "destination": "layer.b.amp.attack",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.3",
+        "destination": "layer.b.amp.release",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.1",
+        "destination": "layer.c.filter.cutoff",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.2",
+        "destination": "layer.c.amp.attack",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.3",
+        "destination": "layer.c.amp.release",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.4",
+        "destination": "layer.a.wt.position",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.4",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.15,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.4",
+        "destination": "layer.c.noise.color",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.a.level",
+        "amount": 0.08,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.a.amp.attack",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.b.level",
+        "amount": 0.08,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.b.amp.attack",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.c.level",
+        "amount": 0.08,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.c.amp.attack",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.08,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "fx.sendA.fromA",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "fx.sendA.fromB",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.5",
+        "destination": "fx.sendA.fromC",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.6",
+        "destination": "layer.b.level",
+        "amount": 0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.6",
+        "destination": "layer.b.fm.op2.index",
+        "amount": 0.15,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.8",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.8",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.8",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.sound.8",
+        "destination": "fx.master.2.p1",
+        "amount": 0.15,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.2.p1",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.5",
+        "destination": "fx.master.1.mix",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.4",
+        "destination": "fx.sendA.1.p2",
+        "amount": 0.15,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "macro.fx.4",
+        "destination": "fx.sendA.1.p4",
+        "amount": -0.2,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.1.x",
+        "destination": "layer.a.filter.cutoff",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.1.x",
+        "destination": "layer.b.filter.cutoff",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.1.x",
+        "destination": "layer.c.filter.cutoff",
+        "amount": 0.25,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.1.y",
+        "destination": "layer.a.level",
+        "amount": -0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.1.y",
+        "destination": "layer.b.level",
+        "amount": 0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.1.y",
+        "destination": "layer.c.level",
+        "amount": 0.12,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.x",
+        "destination": "fx.master.2.p1",
+        "amount": 0.4,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.x",
+        "destination": "space.width",
+        "amount": 0.4,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.5,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.5,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.5,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "space.depth",
+        "amount": 0.5,
+        "polarity": "bipolar",
+        "curve": "linear"
+      },
+      {
+        "source": "xy.2.y",
+        "destination": "fx.sendA.1.p4",
+        "amount": -0.2,
+        "polarity": "bipolar",
+        "curve": "linear"
+      }
+    ],
+    "xyNames": [
+      "Brightness",
+      "Blend",
+      "Width",
+      "Distance"
+    ]
+  }
+}

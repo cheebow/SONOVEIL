@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "uuid": "9231893d-d40d-588e-b438-5e255bfc0cfe",
+  "kind": "fx",
+  "name": "Slow Swirl",
+  "author": "SONOVEIL Factory",
+  "status": "listened",
+  "description": "A very slow phaser and a slight drift from side to side, inside a medium hall.",
+  "tags": {
+    "Swirling": 85,
+    "Evolving": 70,
+    "Dreamy": 60,
+    "Wide": 45
+  },
+  "familyId": null,
+  "familyName": null,
+  "variantRole": null,
+  "payload": {
+    "parameters": {
+      "fx.sendA.1.type": 1,
+      "fx.sendA.1.on": 1,
+      "fx.sendA.1.mix": 100,
+      "fx.sendA.1.p1": 0.65,
+      "fx.sendA.1.p2": 0.601807,
+      "fx.sendA.1.p3": 0.125,
+      "fx.sendA.1.p4": 0.45,
+      "fx.sendA.1.p5": 0.6,
+      "fx.sendA.1.p6": 0.454832,
+      "fx.sendA.1.p7": 0.5,
+      "fx.sendA.2.type": 0,
+      "fx.sendA.3.type": 0,
+      "fx.sendA.4.type": 0,
+      "fx.sendB.1.type": 0,
+      "fx.sendB.2.type": 0,
+      "fx.sendB.3.type": 0,
+      "fx.sendB.4.type": 0,
+      "fx.master.1.type": 27,
+      "fx.master.1.on": 1,
+      "fx.master.1.mix": 30,
+      "fx.master.1.p1": 0.239451,
+      "fx.master.1.p2": 0.0,
+      "fx.master.1.p3": 0.6,
+      "fx.master.1.p4": 0.333333,
+      "fx.master.1.p5": 0.333333,
+      "fx.master.1.p6": 0.529798,
+      "fx.master.1.p7": 0.666667,
+      "fx.master.2.type": 29,
+      "fx.master.2.on": 1,
+      "fx.master.2.mix": 100,
+      "fx.master.2.p1": 0.180362,
+      "fx.master.2.p2": 0.0,
+      "fx.master.2.p3": 0.15,
+      "fx.master.2.p4": 0.0,
+      "fx.master.3.type": 12,
+      "fx.master.3.on": 1,
+      "fx.master.3.mix": 100,
+      "fx.master.3.p1": 0.575,
+      "fx.master.3.p2": 1.0,
+      "fx.master.4.type": 0,
+      "fx.master.5.type": 0,
+      "fx.master.6.type": 0,
+      "fx.master.7.type": 0,
+      "fx.master.8.type": 0,
+      "fx.sendA.fromA": 26,
+      "fx.sendA.fromB": 26,
+      "fx.sendA.fromC": 26,
+      "fx.sendA.fromD": 26,
+      "fx.sendB.fromA": 0,
+      "fx.sendB.fromB": 0,
+      "fx.sendB.fromC": 0,
+      "fx.sendB.fromD": 0
+    },
+    "routes": [
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromA",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromB",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromC",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.1",
+        "destination": "fx.sendA.fromD",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.5",
+        "destination": "fx.master.1.mix",
+        "amount": 0.3,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      },
+      {
+        "source": "macro.fx.3",
+        "destination": "fx.master.3.p1",
+        "amount": 0.2,
+        "polarity": "bipolar",
+        "curve": "linear",
+        "enabled": true
+      }
+    ]
+  },
+  "review": [
+    {
+      "date": "2026-11-28",
+      "by": "user",
+      "comment": "問題ないです（Warm Linen、曲の中、PAD −12 dB、renders/_review/21_Song_FX_1）",
+      "action": "status -> listened"
+    }
+  ]
+}
