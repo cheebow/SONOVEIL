@@ -473,3 +473,9 @@ Git管理外の不要なものを削除した（ユーザーの指示）：`buil
 - テスト：`Tests/ZeroLatencyTests.cpp`（`zerolatency`）を追加。全種類・全サンプルレートでレイテンシー 0、素通りの経路が遅れない、プロセッサーが報告も通知もしない、Limiter（インパルス、サイン波、急なピーク、Ceiling、Release、ステレオリンク、ブロック長、ヒープ、有限）、55 の移行、以前の L-1 の再現（X1、X2a、X2b）を通常のテストにしたもの。`hostnotify` はレイテンシーの通知を前提にしたテストを、値の通知を使う形に書き換え、模擬のホストが常にレイテンシーを読む。`Tests/Fx57Tests.cpp`（Spectral Blur）と `Tests/KnownIssueLatencyRace.cpp`（`--known-issue`）は削除（コミット `bddff53` に残る）。
 - 検証（Git 管理外の `build/zero-latency/`、自動コピー OFF、一時 HOME）：全テスト Release 1,100,757 件成功・失敗 0。ASan + UBSan 1,100,758 件成功・検出 0。TSan：`zerolatency` 3 回、`hostnotify` 8 回、ほかの 6 カテゴリで警告 0。JUCE だけの最小再現は警告 1（JUCE の問題は未解決）。pluginval strictness 10（VST3）合格、報告レイテンシー 0。音声の回帰 442 ケースのうち、変わったのは Frozen Lake の 3 件と C02 の 1 件だけ（基準はその 4 件だけ更新）。パラメーター 1,175 個の ID・順序は同じで、FX Type の選択肢から Spectral Blur が抜けただけ。
 - 未検証：DAW での動作、AU の pluginval / auval（インストールが必要）、x86_64、聴感（Frozen Lake と C02 の試聴用の音は用意した）。
+
+## 0.1.1 のリリース候補（2026-12-04、D-077。署名・公証済みの pkg まで）
+- 最初の正式公開版は 0.1.1（未公開の 0.1.0 とは仕様が違う）。製品の名前、Bundle ID、VST3 のクラス ID、AU の ID は変えていない。
+- 配布候補は `1606997`（版の変更）のソースから、`scripts/package.sh` と同じ CMake の引数・ジェネレーター（Unix Makefiles）で、Universal、製品版の識別子でビルドした（CheebowAudioKit `build/rc-sv011/`、自動コピー OFF）。テストの修正 `65c86c9`（x86_64 で定数の畳み込みと実行時の計算を比べていた 4 件。製品のコードは同じ）を足した。
+- 検証、署名・公証、pkg の SHA-256、インストール前のバックアップ、既知の制限は `CheebowAudioKit/docs/SONOVEIL_RELEASE_CANDIDATE_REPORT.md`。サイト（`site/index.html`）の記述を 0.1.1 に合わせた（FX 54 種類、129 音色、Universal、レイテンシーの意味）。サイトは公開していない。
+- インストール、公開リポジトリーへの push、タグ、リリースはしていない。

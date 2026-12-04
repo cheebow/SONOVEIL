@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SONOVEIL — 曲の下地を薄く彩る、コード PAD のためのシンセ</title>
-<meta name="description" content="SONOVEIL は、作曲・編曲でコードを薄く鳴らして、曲の空気と感情を下塗りするための macOS 用パッド・シンセサイザー（VST3 / Audio Unit / Standalone）です。4 つのレイヤー、聴いた印象のタグで選べる 128 の音色、音色・動き・空間・エフェクトを別々に選べるプリセット。">
+<meta name="description" content="SONOVEIL は、作曲・編曲でコードを薄く鳴らして、曲の空気と感情を下塗りするための macOS 用パッド・シンセサイザー（VST3 / Audio Unit / Standalone）です。4 つのレイヤー、聴いた印象のタグで選べる 129 の音色、音色・動き・空間・エフェクトを別々に選べるプリセット。">
 <meta property="og:title" content="SONOVEIL — 曲の下地を薄く彩る、コード PAD のためのシンセ">
-<meta property="og:description" content="歌を邪魔せず、曲の空気をつくる。コードを薄く鳴らすためのパッド・シンセ。macOS 用、128 の音色入り。">
+<meta property="og:description" content="歌を邪魔せず、曲の空気をつくる。コードを薄く鳴らすためのパッド・シンセ。macOS 用、129 の音色入り。">
 <meta property="og:image" content="https://cheebow.github.io/SONOVEIL/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -17,7 +17,7 @@
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SONOVEIL — 曲の下地を薄く彩る、コード PAD のためのシンセ">
-<meta name="twitter:description" content="歌を邪魔せず、曲の空気をつくる。コードを薄く鳴らすためのパッド・シンセ。macOS 用、128 の音色入り。">
+<meta name="twitter:description" content="歌を邪魔せず、曲の空気をつくる。コードを薄く鳴らすためのパッド・シンセ。macOS 用、129 の音色入り。">
 <meta name="twitter:image" content="https://cheebow.github.io/SONOVEIL/assets/og.png">
 <link rel="canonical" href="https://cheebow.github.io/SONOVEIL/">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
@@ -276,8 +276,8 @@
         </div>
         <div class="card">
           <div class="bar"></div>
-          <h3>55 種類のエフェクト、32 のスロット</h3>
-          <p>レイヤーごとに 4、センド A / B に 4 ずつ、マスターに 8。Hall や Shimmer、Cloud、Freeze、Reverse の残響から、Tape、Lo-Fi、Resonator、Formant まで。どのエフェクトもレイテンシーがなく、弾いたその時に鳴ります。歌の帯域を空ける Vocal Space EQ もあります。</p>
+          <h3>54 種類のエフェクト、32 のスロット</h3>
+          <p>レイヤーごとに 4、センド A / B に 4 ずつ、マスターに 8。Hall や Shimmer、Cloud、Freeze、Reverse の残響から、Tape、Lo-Fi、Resonator、Formant まで。どのエフェクトにも処理の遅れ（DAW が補正する必要のあるレイテンシー）がなく、弾いたその時に鳴ります。オーディオインターフェースや DAW のバッファーによる遅れは、ほかの音源と同じようにあります。歌の帯域を空ける Vocal Space EQ もあります。</p>
         </div>
         <div class="card lilac">
           <div class="bar"></div>
@@ -364,8 +364,8 @@
   <section id="sounds">
     <div class="wrap">
       <div class="kicker">Sounds</div>
-      <h2>128 の音色</h2>
-      <p class="section-lead">数字を少し変えただけの音色で数を増やしてはいません。どれも使いどころを決めて 1 つずつ作りました。音量・ピーク・左右の広がりはすべて測ってそろえてあるので、切り替えても大きさが極端に変わらず、モノラルにしてもやせにくくしてあります。8 つのカテゴリに 16 音色ずつです。</p>
+      <h2>129 の音色</h2>
+      <p class="section-lead">数字を少し変えただけの音色で数を増やしてはいません。どれも使いどころを決めて 1 つずつ作りました。音量・ピーク・左右の広がりはすべて測ってそろえてあるので、切り替えても大きさが極端に変わらず、モノラルにしてもやせにくくしてあります。8 つのカテゴリに 16 音色ずつの 128 音色と、何もないところから作り始めるための Init です。</p>
       <div class="cats">
         <div class="cat"><div class="head">Analog <i>16</i></div><p>ずらした Saw や Pulse、アンサンブル。定番のアナログ・パッド</p></div>
         <div class="cat"><div class="head">Warm <i>16</i></div><p>丸く柔らかい、温かい音</p></div>
@@ -425,11 +425,11 @@
       <h2>動作環境</h2>
       <dl class="specs">
         <dt>OS</dt><dd>macOS 13 以降</dd>
-        <dt>CPU</dt><dd>Apple Silicon</dd>
+        <dt>CPU</dt><dd>Apple Silicon。Intel Mac でも動くように作っています（Universal）が、実機ではまだ試せていません</dd>
         <dt>形式</dt><dd>Audio Unit（.component）、VST3（.vst3）、Standalone アプリ</dd>
         <dt>種類</dt><dd>音源（MIDI 入力、ステレオ出力）</dd>
         <dt>出力</dt><dd>通常の 2ch ステレオ。バイノーラルや立体音響の形式には対応しません</dd>
-        <dt>対応しないもの</dt><dd>Windows、Intel Mac、AAX、CLAP、AUv3、MPE</dd>
+        <dt>対応しないもの</dt><dd>Windows、AAX、CLAP、AUv3、MPE</dd>
         <dt>ライセンス</dt><dd>AGPL-3.0</dd>
         <dt>入手方法</dt><dd>準備中です</dd>
       </dl>
