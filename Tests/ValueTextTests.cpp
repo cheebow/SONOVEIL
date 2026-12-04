@@ -78,8 +78,15 @@ public:
                 expectEquals (sanitise (d, v), range.snapToLegalValue (juce::jlimit (d.minValue, d.maxValue, v)));
             }
             expect (compared > 3000);
-            for (const float v : { d.minValue, d.maxValue, 0.0f, -0.05f, 0.05f, 5.95f, -59.95f })
+            // the values pass through a volatile, so that both sides are computed at run time, as in use: the compiler
+            // folds a constant with a fused multiply-add, which an x86_64 Mac (no FMA) does not do at run time
+            // (0.0 -> 8.9e-7 folded, 0 at run time). CheebowAudioKit docs/SONOVEIL_RELEASE_CANDIDATE_REPORT.md
+            for (const float c : { d.minValue, d.maxValue, 0.0f, -0.05f, 0.05f, 5.95f, -59.95f })
+            {
+                volatile float opaque = c;
+                const float v = opaque;
                 expectEquals (sanitise (d, v), range.snapToLegalValue (v));
+            }
         }
 
         beginTest ("steps: every parameter of the registry agrees with its host parameter, bit for bit (steps, choices, toggles, skew)");
