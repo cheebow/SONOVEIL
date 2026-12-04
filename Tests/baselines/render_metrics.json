@@ -1974,27 +1974,27 @@
       "nonFinite": 0
     },
     "full/Frozen Lake/bright_100/wet": {
-      "rmsDb": -19.330000000000002,
-      "peakDb": -6.09,
-      "brightnessHz": 569.5,
-      "correlation": 0.669,
-      "monoLossDb": -0.79,
-      "tailDb": -70.820000000000007,
+      "rmsDb": -19.25,
+      "peakDb": -5.91,
+      "brightnessHz": 721.100000000000023,
+      "correlation": 0.519,
+      "monoLossDb": -1.26,
+      "tailDb": -65.040000000000006,
       "nonFinite": 0
     },
     "full/Frozen Lake/stabs_100/wet": {
-      "rmsDb": -31.390000000000001,
-      "peakDb": -14.33,
-      "brightnessHz": 552.200000000000045,
-      "correlation": 0.58,
-      "monoLossDb": -1.03,
-      "tailDb": -93.730000000000004,
+      "rmsDb": -31.970000000000002,
+      "peakDb": -15.300000000000001,
+      "brightnessHz": 745.100000000000023,
+      "correlation": 0.489,
+      "monoLossDb": -1.3,
+      "tailDb": -86.909999999999997,
       "nonFinite": 0
     },
     "full/Frozen Lake/bright_100/dry": {
-      "rmsDb": -21.390000000000001,
-      "peakDb": -8.42,
-      "brightnessHz": 790.5,
+      "rmsDb": -19.859999999999999,
+      "peakDb": -6.92,
+      "brightnessHz": 791.300000000000068,
       "correlation": 0.962,
       "monoLossDb": -0.08,
       "tailDb": -200.0,
@@ -3945,12 +3945,12 @@
       "nonFinite": 0
     },
     "chain/Dissolve/stabs_100/wet": {
-      "rmsDb": -26.27,
-      "peakDb": -8.370000000000001,
-      "brightnessHz": 711.700000000000045,
-      "correlation": 0.344,
-      "monoLossDb": -1.73,
-      "tailDb": -98.120000000000005,
+      "rmsDb": -26.170000000000002,
+      "peakDb": -8.34,
+      "brightnessHz": 874.100000000000023,
+      "correlation": 0.29,
+      "monoLossDb": -1.9,
+      "tailDb": -87.469999999999999,
       "nonFinite": 0
     },
     "chain/Halo/stabs_100/wet": {

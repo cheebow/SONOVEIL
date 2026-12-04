@@ -630,8 +630,10 @@ void Engine::prepare (double newSampleRate, int maxBlockSize)
     while (ringSize < followerDelay + maxBlock + 32) ringSize <<= 1;
     followerMask = ringSize - 1;
     for (auto& r : followerRing) r.assign ((size_t) ringSize, 0.0f);
-    // latency compensation: up to 50 ms per path (look-ahead units are ~1.5 ms each)
-    const int compCapacity = (int) (0.25 * sampleRate) + 1; // look-ahead of a bus: Spectral Blur is 93 ms (two in a chain: 186 ms); Limiter 1.5 ms
+    // latency compensation of parallel paths. Since D-076 no effect has a latency, so every compensation
+    // delay is 0 samples (the structure stays: it costs nothing at 0, and Tests/ZeroLatencyTests.cpp checks
+    // that no effect reports one)
+    const int compCapacity = (int) (0.25 * sampleRate) + 1;
     for (auto& c : layerComp) c.prepare (compCapacity);
     dryComp.prepare (compCapacity);
     for (auto& c : returnComp) c.prepare (compCapacity);

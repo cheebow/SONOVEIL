@@ -3,7 +3,8 @@
 // so a host that waits inside a notification for another of its threads (state save / restore,
 // prepareToPlay), calls back on the same thread or runs the message loop does not stop the plug-in, and
 // what it reads from inside a notification is one whole sound. Nothing is lost on the way: every changed
-// parameter and every latency change still reaches the host, in order, on the same thread.
+// parameter still reaches the host, in order, on the same thread. Since D-076 SONOVEIL has no latency: no
+// latency change is ever told, and every latency the mock hosts read is 0.
 //
 // The mock host stands for the wrapper's AudioProcessorListener. The tests run on the message thread
 // without a message loop unless they run one themselves; a std::thread stands in for a host thread.
@@ -39,14 +40,16 @@ struct Event
     int index;
     float value;
     bool latencyChanged;
-    int latencyRead;       // what the wrapper would read when it is told
+    int latencyRead;       // what the host / wrapper reads (getLatencySamples) when it is told
     std::thread::id thread;
     bool messageThread;
     int sequence;
 };
 
 // The host: records what it is told and may act from inside a call. `inSetState` stands for the VST3
-// wrapper, which passes no parameter value on while the host restores a state (the latency it does).
+// wrapper, which passes no parameter value on while the host restores a state. It reads the latency in
+// every call, as a wrapper or a host may (since D-076 SONOVEIL never writes it: every read must be 0, and
+// under ThreadSanitizer the reads from several threads must not race with anything - the former L-1).
 struct MockHost final : juce::AudioProcessorListener
 {
     void record (Event e)
@@ -61,17 +64,19 @@ struct MockHost final : juce::AudioProcessorListener
             ordinal = (int) events.size();
             if (e.kind == Event::changed) view[e.index] = e.value;
             if (e.kind == Event::processorChanged && e.latencyChanged) { ++latencyCalls; lastLatency = e.latencyRead; }
+            if (e.latencyRead != 0) ++nonZeroLatencyReads;
         }
         if (onEvent) onEvent (e, ordinal);
     }
     void audioProcessorParameterChanged (juce::AudioProcessor* p, int index, float value) override
     {
-        if (inSetState) return;
-        record ({ Event::changed, p, index, value, false, 0, {}, false, 0 });
+        const int latency = p->getLatencySamples();
+        if (inSetState) { if (latency != 0) ++nonZeroLatencyReads; return; }
+        record ({ Event::changed, p, index, value, false, latency, {}, false, 0 });
     }
     void audioProcessorChanged (juce::AudioProcessor* p, const ChangeDetails& d) override
     {
-        record ({ Event::processorChanged, p, -1, 0.0f, d.latencyChanged, readsLatency ? p->getLatencySamples() : -1, {}, false, 0 });
+        record ({ Event::processorChanged, p, -1, 0.0f, d.latencyChanged, p->getLatencySamples(), {}, false, 0 });
     }
     void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor* p, int index) override { record ({ Event::gestureBegin, p, index, 0.0f, false, 0, {}, false, 0 }); }
     void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor* p, int index) override { record ({ Event::gestureEnd, p, index, 0.0f, false, 0, {}, false, 0 }); }
@@ -106,13 +111,8 @@ struct MockHost final : juce::AudioProcessorListener
     std::vector<Event> events;
     std::map<int, float> view;
     int latencyCalls = 0, lastLatency = -1;
+    std::atomic<int> nonZeroLatencyReads { 0 };
     bool inSetState = false;
-    // The wrapper reads the latency when it is told (JUCE's plain int, without a lock: getLatencySamples is
-    // JUCE's). Off only where another thread applies a sound at that very moment: that read and the other
-    // thread's setLatencySamples are a data race in JUCE 9.0.6 (KNOWN, UNSOLVED: L-1,
-    // docs/JUCE_LATENCY_THREAD_SAFETY.md). A clean ThreadSanitizer run with the read left out says nothing
-    // about L-1; Tests/KnownIssueLatencyRace.cpp runs the same test with the read in.
-    bool readsLatency = true;
     std::function<void (const Event&, int)> onEvent;
 };
 
@@ -147,13 +147,6 @@ void setType (SonoveilAudioProcessor& p, fx::Type type)
     param->setValueNotifyingHost (param->convertTo0to1 ((float) type));
 }
 
-int dspLatency (SonoveilAudioProcessor& p)
-{
-    std::vector<float> values;
-    for (const auto& d : params::all()) values.push_back (p.apvts.getRawParameterValue (juce::String (std::string (d.id)))->load());
-    return dsp::Engine::fxLatencyFor (values, rate);
-}
-
 void prepare (SonoveilAudioProcessor& p)
 {
     p.setPlayConfigDetails (0, 2, rate, 256);
@@ -167,14 +160,15 @@ juce::MemoryBlock stateNow (SonoveilAudioProcessor& p)
     return b;
 }
 
-// The state of a factory sound, optionally with Spectral Blur on the master bus (a latency) and one
-// parameter moved; a restore / save round trip first, so that it compares equal to what a restore of it gives.
-juce::MemoryBlock stateOf (int factoryIndex, bool withLatency = false, const char* movedParameter = nullptr)
+// The state of a factory sound, optionally with a Limiter on the master bus (another FX unit; before D-076
+// this was Spectral Blur, a latency) and one parameter moved; a restore / save round trip first, so that it
+// compares equal to what a restore of it gives.
+juce::MemoryBlock stateOf (int factoryIndex, bool withLimiter = false, const char* movedParameter = nullptr)
 {
     SonoveilAudioProcessor source;
     prepare (source);
     source.loadFactoryPreset (factoryIndex);
-    if (withLatency) { setType (source, fx::Type::spectralBlur); source.syncFx(); }
+    if (withLimiter) { setType (source, fx::Type::limiter); source.syncFx(); }
     if (movedParameter != nullptr)
     {
         auto* param = source.apvts.getParameter (movedParameter);
@@ -221,10 +215,6 @@ struct InternalListener final : juce::AudioProcessorParameter::Listener
 
 } // namespace
 
-// Set by `sonoveil_tests --known-issue latency-race-hostnotify` only (Tests/KnownIssueLatencyRace.cpp): the
-// mock hosts of the several-threads test read the latency when they are told, as the wrappers do.
-bool sonoveilHostNotifyStressReadsLatency = false;
-
 namespace
 {
 class HostNotificationTests final : public juce::UnitTest
@@ -241,7 +231,7 @@ public:
     void runTest() override
     {
         const auto stateB = stateOf (7);
-        const auto stateLatency = stateOf (7, true);
+        const auto stateLimited = stateOf (7, true);
 
         beginTest ("a preset load tells the host every changed parameter once, in order, with its value, on the same thread, after the sound is whole");
         {
@@ -281,27 +271,20 @@ public:
             p.removeListener (&host);
         }
 
-        beginTest ("a restore on the message thread without a message loop: the values, then the latency, all before it returns");
+        beginTest ("a restore on the message thread without a message loop: the values, all before it returns; no latency (D-076)");
         {
             SonoveilAudioProcessor p;
             prepare (p);
             p.loadFactoryPreset (3);
             MockHost host;
             p.addListener (&host);
-            restore (p, stateLatency); // the plug-in's own call (Revert, undo): the wrapper does not hold the values back
-            const auto events = host.taken();
-            expect (events.size() > 1);
-            int latencyAt = -1, lastValueAt = -1;
-            for (size_t i = 0; i < events.size(); ++i)
-            {
-                if (events[i].kind == Event::changed) lastValueAt = (int) i;
-                if (events[i].kind == Event::processorChanged && events[i].latencyChanged) latencyAt = (int) i;
-            }
-            expect (latencyAt >= 0 && lastValueAt >= 0 && latencyAt > lastValueAt, "the latency comes after the values, as before");
-            expectEquals (host.latencyCalls, 1);
-            expect (p.getLatencySamples() > 0);
-            expectEquals (host.lastLatency, p.getLatencySamples());
-            expectEquals (p.getLatencySamples(), dspLatency (p));
+            restore (p, stateLimited); // the plug-in's own call (Revert, undo): the wrapper does not hold the values back
+            expect (host.count (Event::changed) > 1);
+            // before D-076 the latency followed the values (audioProcessorChanged); there is none to tell now
+            expectEquals (host.count (Event::processorChanged), 0);
+            expectEquals (host.latencyCalls, 0);
+            expectEquals (host.nonZeroLatencyReads.load(), 0);
+            expectEquals (p.getLatencySamples(), 0);
             expectEquals (host.viewMismatches (p), 0);
             p.removeListener (&host);
         }
@@ -367,14 +350,16 @@ public:
                     expect (stateNow (p) == stateB, "the state the host restored did not stay");
                     expectEquals (p.getCurrentPresetName(), factoryName (7));
                 }
-                expectEquals (p.getLatencySamples(), dspLatency (p));
+                expectEquals (p.getLatencySamples(), 0);
                 p.removeListener (&host);
             }
 
-        // E7: the latency (FX type changed, syncFx as the timer does it); the host waits for another thread
+        // E7: the FX type changed (a knob: told at once, no lock) and syncFx as the timer does it. Before D-076
+        // syncFx told the host a new latency and the host waited in there; now it tells the host nothing, and
+        // the host waits for another thread inside the type's own value notification instead.
         for (const char* hostCall : { "getStateInformation", "setStateInformation", "prepareToPlay" })
         {
-            const auto name = juce::String ("E7 FX type -> latency -> another thread's ") + hostCall;
+            const auto name = juce::String ("E7 FX type -> another thread's ") + hostCall + " -> syncFx tells nothing";
             beginTest (name);
             SonoveilAudioProcessor p;
             prepare (p);
@@ -383,135 +368,130 @@ public:
             OtherThreadCall call;
             const juce::String kind (hostCall);
             host.onEvent = [&] (const Event& ev, int) {
-                if (ev.kind != Event::processorChanged || ! ev.messageThread || call.thread.joinable()) return;
+                if (ev.kind != Event::changed || ! ev.messageThread || call.thread.joinable()) return;
                 call.runAndWait ([&] {
                     if (kind == "getStateInformation") stateNow (p);
-                    else if (kind == "setStateInformation") restore (p, stateLatency);
+                    else if (kind == "setStateInformation") restore (p, stateLimited);
                     else p.prepareToPlay (rate, 512);
                 });
             };
-            setType (p, fx::Type::spectralBlur);
-            p.syncFx();
+            setType (p, fx::Type::limiter);
             call.join();
             waitsFor (name, call);
-            expect (host.latencyCalls >= 1);
-            expect (p.getLatencySamples() > 0);
-            expectEquals (p.getLatencySamples(), dspLatency (p));
-            expectEquals (host.lastLatency, p.getLatencySamples());
+            host.taken();
+            p.syncFx();
+            expectEquals ((int) host.taken().size(), 0, "syncFx told the host something");
+            expectEquals (host.latencyCalls, 0);
+            expectEquals (host.nonZeroLatencyReads.load(), 0);
+            expectEquals (p.getLatencySamples(), 0);
             p.removeListener (&host);
         }
 
-        beginTest ("E8 the host restores on the message thread (no values passed on) -> latency -> another thread's getStateInformation");
+        beginTest ("E8 the host restores on the message thread (no values passed on): nothing at all reaches the host (no latency, D-076); another thread reads the restored state");
         {
+            // (Before D-076 the latency was told here, and the host waited in there for another thread.)
             SonoveilAudioProcessor p;
             prepare (p);
             MockHost host;
             p.addListener (&host);
+            restoreAsHost (p, host, stateLimited);
+            expectEquals ((int) host.taken().size(), 0, "the host was told something during its own restore");
             OtherThreadCall call;
             juce::MemoryBlock read;
-            host.onEvent = [&] (const Event& ev, int) { if (ev.kind == Event::processorChanged) call.runAndWait ([&] { read = stateNow (p); }); };
-            restoreAsHost (p, host, stateLatency);
+            call.runAndWait ([&] { read = stateNow (p); });
             call.join();
             waitsFor ("E8", call);
-            expectEquals (host.count (Event::changed), 0);
-            expectEquals (host.latencyCalls, 1);
-            expectEquals (host.lastLatency, p.getLatencySamples());
-            expect (read == stateLatency, "the other thread read something else than the restored state");
+            expectEquals (host.nonZeroLatencyReads.load(), 0);
+            expectEquals (p.getLatencySamples(), 0);
+            expect (read == stateLimited, "the other thread read something else than the restored state");
             p.removeListener (&host);
         }
 
-        beginTest ("E9 the processor's timer (the message loop runs) -> latency -> the same thread's and another thread's getStateInformation");
+        beginTest ("E9 the processor's timer (the message loop runs) after an FX type change: it tells the host nothing (no latency, D-076)");
         {
+            // (Before D-076 the timer brought the new latency to the host, and the host read the state in there.)
             SonoveilAudioProcessor p;
             prepare (p);
             MockHost host;
             p.addListener (&host);
+            setType (p, fx::Type::limiter); // a knob: no lock, told at once
+            expectEquals (host.count (Event::changed), 1);
+            host.taken();
+            pumpRunLoop (0.5); // the timer (15 Hz) runs several times
+            expectEquals ((int) host.taken().size(), 0, "the timer told the host something");
+            expectEquals (host.latencyCalls, 0);
+            expectEquals (p.getLatencySamples(), 0);
             OtherThreadCall call;
-            bool sameThreadReturned = false;
-            host.onEvent = [&] (const Event& ev, int) {
-                if (ev.kind != Event::processorChanged || call.thread.joinable()) return;
-                sameThreadReturned = stateNow (p).getSize() > 0;
-                call.runAndWait ([&] { stateNow (p); });
-            };
-            setType (p, fx::Type::spectralBlur); // a knob: no lock, told at once; the timer brings the latency
-            const auto start = juce::Time::getMillisecondCounter();
-            while (host.latencyCalls == 0 && juce::Time::getMillisecondCounter() - start < 3000) pumpRunLoop (0.05);
+            call.runAndWait ([&] { stateNow (p); });
             call.join();
             waitsFor ("E9", call);
-            expect (sameThreadReturned);
-            expectEquals (host.latencyCalls, 1);
-            expectEquals (host.lastLatency, p.getLatencySamples());
-            expectEquals (p.getLatencySamples(), dspLatency (p));
             p.removeListener (&host);
         }
 
-        beginTest ("a preset with another latency (the FX request nested in the load) -> latency -> another thread's getStateInformation");
+        beginTest ("a preset with other FX (the FX request nested in the load): values only, no latency; another thread's getStateInformation inside the last value");
         {
+            // (Before D-076: a preset with another latency, the latency told after the values, the host waiting in there.)
             SonoveilAudioProcessor p;
             prepare (p);
             p.loadFactoryPreset (9);
-            setType (p, fx::Type::spectralBlur);
+            setType (p, fx::Type::limiter);
             p.syncFx();
-            const auto withLatency = p.captureSound ("With latency");
+            const auto withLimiter = p.captureSound ("With a Limiter");
             p.loadFactoryPreset (3);
-            expectEquals (p.getLatencySamples(), 0);
             MockHost host;
             p.addListener (&host);
+            const int toTell = [&] { SonoveilAudioProcessor probe; prepare (probe); probe.loadFactoryPreset (3);
+                                     MockHost h; probe.addListener (&h); probe.loadPreset (withLimiter, false);
+                                     const int n = h.count (Event::changed); probe.removeListener (&h); return n; }();
+            expect (toTell > 0);
             OtherThreadCall call;
-            bool waited = false;
-            host.onEvent = [&] (const Event& ev, int) { if (ev.kind == Event::processorChanged && ! std::exchange (waited, true)) call.runAndWait ([&] { stateNow (p); }); };
-            expect (p.loadPreset (withLatency, false));
+            host.onEvent = [&] (const Event& ev, int ordinal) { if (ev.kind == Event::changed && ordinal == toTell) call.runAndWait ([&] { stateNow (p); }); };
+            expect (p.loadPreset (withLimiter, false));
             call.join();
             waitsFor ("nested FX request", call);
-            const auto events = host.taken();
-            expect (! events.empty() && events.back().kind == Event::processorChanged, "the latency comes after the values");
-            expectEquals (host.lastLatency, p.getLatencySamples());
-            expect (p.getLatencySamples() > 0);
-            // and back, and again: each time the host reads what the DSP has
+            expectEquals (host.count (Event::processorChanged), 0);
+            // and back, and again: never a latency
             p.loadFactoryPreset (3);
-            expectEquals (host.lastLatency, 0);
-            expectEquals (p.getLatencySamples(), dspLatency (p));
-            p.loadPreset (withLatency, false);
-            expectEquals (host.lastLatency, p.getLatencySamples());
-            expectEquals (p.getLatencySamples(), dspLatency (p));
-            expectEquals (host.latencyCalls, 3);
+            p.loadPreset (withLimiter, false);
+            expectEquals (host.latencyCalls, 0);
+            expectEquals (host.nonZeroLatencyReads.load(), 0);
+            expectEquals (p.getLatencySamples(), 0);
             p.removeListener (&host);
         }
 
-        beginTest ("the FX type changed several times: each latency change is told, and the host reads what the DSP has");
+        beginTest ("the FX type changed several times (every type in one slot): the host hears each value and never a latency");
         {
+            // (Before D-076 each change to or from Spectral Blur was a latency change, told to the host.)
             SonoveilAudioProcessor p;
             prepare (p);
             MockHost host;
             p.addListener (&host);
-            int told = 0;
-            for (const auto type : { fx::Type::spectralBlur, fx::Type::off, fx::Type::spectralBlur, fx::Type::hall, fx::Type::spectralBlur })
+            for (int type = 0; type < fx::numTypes; ++type)
             {
-                const int before = p.getLatencySamples();
-                setType (p, type);
+                setType (p, (fx::Type) ((type + 1) % fx::numTypes));
                 p.syncFx();
-                if (p.getLatencySamples() != before) ++told;
-                expectEquals (p.getLatencySamples(), dspLatency (p));
-                expectEquals (host.lastLatency, p.getLatencySamples());
+                expectEquals (p.getLatencySamples(), 0);
             }
-            expectEquals (host.latencyCalls, told);
-            expectEquals (told, 5); // each step changes the latency (Hall has none)
+            expectEquals (host.count (Event::changed), fx::numTypes);
+            expectEquals (host.count (Event::processorChanged), 0);
+            expectEquals (host.nonZeroLatencyReads.load(), 0);
             p.removeListener (&host);
         }
 
-        beginTest ("the latency notification calls prepareToPlay on the same thread");
+        beginTest ("a value notification of a restore calls prepareToPlay on the same thread");
         {
+            // (Before D-076 the trigger was the latency notification.)
             SonoveilAudioProcessor p;
             prepare (p);
             MockHost host;
             p.addListener (&host);
             int prepared = 0;
-            host.onEvent = [&] (const Event& ev, int) { if (ev.kind == Event::processorChanged && prepared++ == 0) p.prepareToPlay (rate, 512); };
-            restore (p, stateLatency);
-            expectEquals (prepared, 1); // the same latency again: nothing more to tell
-            expectEquals (host.lastLatency, p.getLatencySamples());
-            expectEquals (p.getLatencySamples(), dspLatency (p));
-            expect (stateNow (p) == stateLatency);
+            host.onEvent = [&] (const Event& ev, int) { if (ev.kind == Event::changed && prepared++ == 0) p.prepareToPlay (rate, 512); };
+            restore (p, stateLimited);
+            expect (prepared > 1); // every value after the first one too (it only counts)
+            expectEquals (p.getLatencySamples(), 0);
+            expect (stateNow (p) == stateLimited);
+            expectEquals (host.count (Event::processorChanged), 0);
             p.removeListener (&host);
         }
 
@@ -590,14 +570,15 @@ public:
                 waitsFor ("apply during delivery", call);
                 expect (stateNow (p) == newer, "the newer state did not stay");
                 expectEquals (host.viewMismatches (p), 0);
-                expectEquals (p.getLatencySamples(), dspLatency (p));
+                expectEquals (p.getLatencySamples(), 0);
                 p.removeListener (&host);
             }
         }
 
-        beginTest ("another sound with the same latency is applied while the host is being told: the latency is still announced");
+        beginTest ("another sound with other FX is applied while the host is being told: the newer one stays, the host's view is right, no latency");
         {
-            for (int variant = 0; variant < 2; ++variant) // 0: the newer state has the same latency, 1: none
+            // (Before D-076: "another sound with the same latency ... the latency is still announced".)
+            for (int variant = 0; variant < 2; ++variant) // 0: the newer state has the same FX (a Limiter), 1: none
             {
                 const auto newer = variant == 0 ? stateOf (3, true) : stateOf (3);
                 SonoveilAudioProcessor p;
@@ -608,14 +589,12 @@ public:
                 host.startView (p);
                 OtherThreadCall call;
                 host.onEvent = [&] (const Event& ev, int ordinal) { if (ordinal == 1 && ev.messageThread) call.runAndWait ([&] { restore (p, newer); }); };
-                restore (p, stateLatency); // values first, then the latency
+                restore (p, stateLimited);
                 call.join();
-                waitsFor ("apply during delivery (latency)", call);
+                waitsFor ("apply during delivery (other FX)", call);
                 expect (stateNow (p) == newer);
-                expect (host.latencyCalls >= 1, "the latency change was never announced");
-                expectEquals (host.lastLatency, p.getLatencySamples());
-                expectEquals (p.getLatencySamples(), dspLatency (p));
-                expect ((p.getLatencySamples() > 0) == (variant == 0));
+                expectEquals (host.count (Event::processorChanged), 0);
+                expectEquals (p.getLatencySamples(), 0);
                 expectEquals (host.viewMismatches (p), 0);
                 p.removeListener (&host);
             }
@@ -862,14 +841,14 @@ public:
             two.removeListener (&hostTwo);
         }
 
-        beginTest ("two instances and several threads: loads, restores, saves and latency changes at once; nothing waits, every host hears only its own");
+        beginTest ("two instances and several threads: loads, restores, saves and FX type changes at once; nothing waits, every host hears only its own; the latency every host reads is 0");
         {
+            // Before D-076 this test ran with the hosts' latency read left out: that read raced with the other
+            // thread's setLatencySamples (L-1). Now the read is always in, and nothing writes the latency.
             SonoveilAudioProcessor one, two;
             prepare (one);
             prepare (two);
             MockHost hostOne, hostTwo;
-            // L-1 (known, unsolved): with the read in, ThreadSanitizer reports JUCE's latency race here
-            hostOne.readsLatency = hostTwo.readsLatency = sonoveilHostNotifyStressReadsLatency;
             one.addListener (&hostOne);
             two.addListener (&hostTwo);
             std::atomic<bool> stop { false };
@@ -879,7 +858,7 @@ public:
                 for (int i = 0; ! stop.load(); ++i)
                 {
                     auto& p = i % 2 == 0 ? one : two;
-                    restore (p, i % 3 == 0 ? stateLatency : plain);
+                    restore (p, i % 3 == 0 ? stateLimited : plain);
                     stateNow (p);
                     if (i % 5 == 0) p.prepareToPlay (rate, 256);
                     ++hostRounds;
@@ -891,7 +870,7 @@ public:
             {
                 auto& p = rounds % 2 == 0 ? one : two;
                 p.loadFactoryPreset (rounds % 7);
-                setType (p, rounds % 3 == 0 ? fx::Type::spectralBlur : fx::Type::off);
+                setType (p, rounds % 3 == 0 ? fx::Type::limiter : fx::Type::off);
                 p.syncFx();
                 stateNow (p);
                 ++rounds;
@@ -901,13 +880,17 @@ public:
             logMessage (juce::String (rounds) + " message-thread rounds, " + juce::String (hostRounds.load()) + " host-thread rounds");
             expect (rounds > 2 && hostRounds.load() > 2);
             bool own = true;
-            for (const auto& ev : hostOne.taken()) own = own && ev.processor == &one;
-            for (const auto& ev : hostTwo.taken()) own = own && ev.processor == &two;
+            int told = 0;
+            for (const auto& ev : hostOne.taken()) { own = own && ev.processor == &one; ++told; }
+            for (const auto& ev : hostTwo.taken()) { own = own && ev.processor == &two; ++told; }
             expect (own);
+            expect (told > 0, "the hosts were told nothing");
+            expectEquals (hostOne.nonZeroLatencyReads.load() + hostTwo.nonZeroLatencyReads.load(), 0);
+            expectEquals (hostOne.latencyCalls + hostTwo.latencyCalls, 0);
             for (auto* p : { &one, &two })
             {
                 p->commitPendingState();
-                expectEquals (p->getLatencySamples(), dspLatency (*p));
+                expectEquals (p->getLatencySamples(), 0);
             }
             one.removeListener (&hostOne);
             two.removeListener (&hostTwo);
@@ -923,16 +906,15 @@ public:
             juce::MemoryBlock readBack;
             int latencyAfter = -1, toldAfter = 0;
             onOtherThread ([&] {
-                restore (p, stateLatency);
+                restore (p, stateLimited);
                 toldAfter = host.count (Event::changed);
                 latencyAfter = p.getLatencySamples();
                 readBack = stateNow (p);
             });
             expect (toldAfter > 0);
-            expect (readBack == stateLatency);
-            expect (latencyAfter > 0);
-            expectEquals (latencyAfter, dspLatency (p));
-            expectEquals (host.lastLatency, latencyAfter);
+            expect (readBack == stateLimited);
+            expectEquals (latencyAfter, 0);
+            expectEquals (host.latencyCalls, 0);
             expectEquals (host.viewMismatches (p), 0);
             bool offMessageThread = true;
             for (const auto& ev : host.taken()) offMessageThread = offMessageThread && ! ev.messageThread;
@@ -940,25 +922,28 @@ public:
             p.removeListener (&host);
         }
 
-        beginTest ("the processor is destroyed from another thread while the timer tells the host: the destructor waits for the call to return");
+        beginTest ("the processor is destroyed from another thread while its async update runs: the destructor waits for the callback to return");
         {
+            // (Before D-076 the trigger was the timer telling the host a new latency; the timer has nothing to
+            // tell the host now. The guarantee is the same callbackLock: a running callback is waited for.)
             auto p = std::make_unique<SonoveilAudioProcessor>();
             prepare (*p);
-            MockHost host;
-            p->addListener (&host);
+            const auto restored = stateOf (7);
             std::atomic<bool> destroyed { false };
-            bool destroyedInsideCall = true;
+            bool destroyedInsideCall = true, hooked = false;
             std::thread destroyer;
             auto* raw = p.release();
-            host.onEvent = [&] (const Event& ev, int) {
-                if (ev.kind != Event::processorChanged || destroyer.joinable()) return;
+            SonoveilAudioProcessor::testHookInAsyncUpdate = [&] {
+                if (std::exchange (hooked, true)) return;
                 destroyer = std::thread ([&] { delete raw; destroyed = true; });
                 juce::Thread::sleep (200);
                 destroyedInsideCall = destroyed.load();
             };
-            setType (*raw, fx::Type::spectralBlur);
-            const auto start = juce::Time::getMillisecondCounter();
-            while (host.latencyCalls == 0 && juce::Time::getMillisecondCounter() - start < 3000) pumpRunLoop (0.05);
+            onOtherThread ([&] { restore (*raw, restored); }); // a host thread's restore queues the async update
+            // delivered here directly, without running the message loop: the loop would go on to run the
+            // processor's timers (APVTS) while the other thread destroys it - which no host does
+            raw->deliverAsyncUpdateForTests();
+            SonoveilAudioProcessor::testHookInAsyncUpdate = nullptr;
             expect (destroyer.joinable());
             if (destroyer.joinable()) destroyer.join(); else delete raw;
             expect (destroyed.load() || ! destroyer.joinable());
@@ -1003,8 +988,10 @@ int sonoveilHostNotifyChild (const juce::String& which)
 
     if (which == "timer-loop")
     {
-        // E11: the timer tells the host a new latency; the host runs the message loop in there (a modal
-        // step). The timer (15 Hz) runs again on the same thread, and so does an async update.
+        // E11: the host runs the message loop (a modal step) inside a notification on the message thread. Before
+        // D-076 that notification was the timer's new latency; the timer has nothing to tell the host now, so
+        // it is the first value of a preset load. The timer (15 Hz) and an async update run inside it, on the
+        // same thread, while the load has released its lock.
         SonoveilAudioProcessor p;
         prepare (p);
         MockHost host;
@@ -1012,25 +999,21 @@ int sonoveilHostNotifyChild (const juce::String& which)
         const auto stateB = stateOf (7);
         int nested = 0;
         host.onEvent = [&] (const Event& ev, int) {
-            if (ev.kind != Event::processorChanged || nested++ != 0) return;
+            if (ev.kind != Event::changed || nested++ != 0) return;
             onOtherThread ([&] { restore (p, stateB); }); // an async update is queued too
+            setType (p, fx::Type::limiter);               // and the timer has an FX type to pick up
             pumpRunLoop (1.5);
         };
-        setType (p, fx::Type::spectralBlur);
-        const auto start = juce::Time::getMillisecondCounter();
-        while (host.latencyCalls == 0 && juce::Time::getMillisecondCounter() - start < 3000) pumpRunLoop (0.05);
+        p.loadFactoryPreset (9);
         pumpRunLoop (0.3);
-        check (nested >= 1, "the latency was announced");
+        check (nested >= 1, "the load told the host");
         check (p.getCurrentPresetName() == factoryName (7), "the state restored meanwhile was taken over");
-        check (p.getLatencySamples() == dspLatency (p), "latency");
-        check (host.lastLatency == p.getLatencySamples(), "the host has the latency");
-        // the timer still runs afterwards: another change is picked up
-        setType (p, fx::Type::spectralBlur);
-        const int before = host.latencyCalls;
-        const auto again = juce::Time::getMillisecondCounter();
-        while (host.latencyCalls == before && juce::Time::getMillisecondCounter() - again < 3000) pumpRunLoop (0.05);
-        check (host.latencyCalls > before, "the timer was lost");
-        check (host.lastLatency == p.getLatencySamples() && p.getLatencySamples() > 0, "latency after");
+        check (p.getLatencySamples() == 0, "latency (D-076: always 0)");
+        check (host.latencyCalls == 0 && host.nonZeroLatencyReads.load() == 0, "a latency reached the host");
+        // the timer still runs afterwards: an FX type change is picked up (the unit is built; nothing to tell)
+        setType (p, fx::Type::hall);
+        pumpRunLoop (0.3);
+        check (host.count (Event::processorChanged) == 0, "the timer told the host something");
         p.removeListener (&host);
     }
     else if (which == "async-reentry")

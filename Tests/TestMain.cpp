@@ -394,8 +394,6 @@ int sonoveilPresetOp (const juce::StringArray& arguments); // Tests/PresetGuardT
 
 int sonoveilHostNotifyChild (const juce::String& which); // Tests/HostNotificationTests.cpp
 
-int sonoveilKnownIssue (const juce::String& which); // Tests/KnownIssueLatencyRace.cpp (not a test: a known, unsolved issue)
-
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui; // editor tests need a MessageManager
@@ -408,7 +406,6 @@ int main (int argc, char** argv)
     if (argc > 5 && juce::String (argv[1]) == "--preset-worker")
         return sonoveilPresetWorker (juce::File (juce::String::fromUTF8 (argv[2])), std::atoi (argv[3]), std::atoi (argv[4]), juce::String::fromUTF8 (argv[5]));
     if (argc > 2 && juce::String (argv[1]) == "--hostnotify-child") return sonoveilHostNotifyChild (juce::String (argv[2]));
-    if (argc > 2 && juce::String (argv[1]) == "--known-issue") return sonoveilKnownIssue (juce::String (argv[2]));
     if (argc > 1 && juce::String (argv[1]) == "--dump-params") return dumpParams();
     if (argc > 1 && juce::String (argv[1]) == "--dump-host-params") return dumpHostParams();
     if (argc > 2 && juce::String (argv[1]) == "--palettes")

@@ -179,7 +179,7 @@ if(SONOVEIL_BUILD_TESTS)
         Tests/Fx5Tests.cpp
         Tests/Fx55Tests.cpp
         Tests/Fx56Tests.cpp
-        Tests/Fx57Tests.cpp
+        Tests/ZeroLatencyTests.cpp
         Tests/Fx58Tests.cpp
         Tests/Phase6Tests.cpp
         Tests/UiTests.cpp
@@ -191,8 +191,7 @@ if(SONOVEIL_BUILD_TESTS)
         Tests/PresetGuardTests.cpp
         Tests/ExploreLifecycleTests.cpp
         Tests/RealtimeTests.cpp
-        Tests/HostNotificationTests.cpp
-        Tests/KnownIssueLatencyRace.cpp)   # not a test: `--known-issue` only (JUCE's latency race, L-1)
+        Tests/HostNotificationTests.cpp)
     target_include_directories(sonoveil_tests PRIVATE Source Tests)
     target_compile_definitions(sonoveil_tests PRIVATE
         ${SONOVEIL_JUCE_DEFINITIONS}

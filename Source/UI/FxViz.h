@@ -66,7 +66,6 @@ private:
     void paintBitCrusher (juce::Graphics&, juce::Rectangle<float>);
     void paintLofi (juce::Graphics&, juce::Rectangle<float>);
     void paintResonant (juce::Graphics&, juce::Rectangle<float>);
-    void paintBlur (juce::Graphics&, juce::Rectangle<float>);
     void paintTransient (juce::Graphics&, juce::Rectangle<float>);
     void paintPattern (juce::Graphics&, juce::Rectangle<float>);
     void paintDucker (juce::Graphics&, juce::Rectangle<float>);

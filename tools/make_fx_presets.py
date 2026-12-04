@@ -65,10 +65,12 @@ CHAINS = [
      {}, [('macro.fx.1', 2, 'mix', 0.3), ('macro.fx.2', 2, 'p5', 0.4)]),
     ('C02 Dissolve', 'Dissolve', 'The chord melts into a soft, diffuse haze; changes blur into each other.',
      {'Dissolve': 90, 'Hazy': 80, 'Dreamy': 70, 'Soft': 50},
-     [('tex.spectralBlur', 30, {1: 60, 2: 45, 3: 70, 4: 1}, {'out': -2.5}),  # wet ~ dry: the mix adds up coherently
-      ('delay.diffusion', 16, {1: 375, 2: 500, 3: 0, 4: 40, 5: 80, 6: 200, 7: 5000, 8: 20}),
-      ('reverb.cloud', 20, {1: 80, 2: 7, 3: 10, 4: 45, 5: 85, 6: 0.37, 7: 100})],
-     {}, [('macro.fx.1', 3, 'mix', 0.3), ('macro.fx.6', 1, 'p2', 0.3)]),
+     # D-076: Spectral Blur removed (no latency). The haze now comes from a more diffuse echo and a denser,
+     # longer Cloud; Texture (macro.fx.6, Spectral Blur's Time before) moves the echo's Diffusion. Out -1 dB:
+     # the same loudness as before on Open Horizon (stabs, -26.2 dBFS RMS)
+     [('delay.diffusion', 16, {1: 375, 2: 500, 3: 0, 4: 45, 5: 90, 6: 200, 7: 5000, 8: 25}),
+      ('reverb.cloud', 22, {1: 85, 2: 8, 3: 10, 4: 42, 5: 90, 6: 0.3, 7: 100}, {'out': -1.0})],
+     {}, [('macro.fx.1', 2, 'mix', 0.3), ('macro.fx.6', 1, 'p5', 0.3)]),
     ('C03 Halo', 'Halo', 'A faint detuned double, a touch of air and a quiet octave glow around the pad.',
      {'Halo': 90, 'Glassy': 60, 'Shimmer': 50, 'Wide': 50},
      [('mod.microPitch', 30, {1: 7, 2: 12, 3: 100}),

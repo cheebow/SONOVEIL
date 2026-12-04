@@ -172,8 +172,8 @@ private:
     std::shared_ptr<SlotTypeLookup> slotTypes = std::make_shared<SlotTypeLookup>(); // before apvts (construction order)
 public:
     juce::AudioProcessorValueTreeState apvts;
-    // FX structure: hands units for changed slot types to the audio thread and updates the reported
-    // latency (message thread; also run by a timer). Tests / tools call it after changing types.
+    // FX structure: hands units for changed slot types to the audio thread (message thread; also run by a
+    // timer). Tests / tools call it after changing types. (No latency: SONOVEIL reports none, D-076.)
     void syncFx();
 
     // ---- UI snapshots (written on the audio thread, read on the message thread) ----

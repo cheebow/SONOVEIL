@@ -52,7 +52,7 @@ public:
     // that is sounding keeps the fades of request().
     void requestSnap (const FxTypes& types);
     void collect();                                   // deletes units retired by the audio thread
-    static int latencyFor (const FxTypes& types, int bus, double sampleRate); // by type (reported latency)
+    static int latencyFor (const FxTypes& types, int bus, double sampleRate); // by type (always 0 since D-076)
 
     // ---- RT
     void reset() noexcept;
@@ -60,6 +60,8 @@ public:
     void processBus (int bus, float* l, float* r, int n) noexcept;
     int busLatency (int bus) const noexcept;          // of the units currently in the bus
     bool slotProcessing (int slot) const noexcept { return slots[(size_t) slot].processing; } // diagnostics / tests
+    // the type of the unit the audio thread runs in a slot (0: none). Diagnostics / tests, on the audio thread.
+    int slotUnitType (int slot) const noexcept { return slots[(size_t) slot].unit ? (int) slots[(size_t) slot].unit->type : 0; }
 
 private:
     struct Slot

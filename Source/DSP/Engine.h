@@ -100,7 +100,9 @@ public:
     }
     void requestFx (std::span<const float> values) { fxRack.request (fxTypesFrom (values)); }
     void requestFxSnap (std::span<const float> values) { fxRack.requestSnap (fxTypesFrom (values)); } // a restored state: FxRack.h
-    static int fxLatencyFor (std::span<const float> values, double sampleRate); // reported to the host
+    // The latency the FX of these values would need: always 0 since D-076 (no effect has one). Not reported
+    // to the host - SONOVEIL never calls setLatencySamples; kept so the tests can check that it stays 0.
+    static int fxLatencyFor (std::span<const float> values, double sampleRate);
     const FxRack& fx() const noexcept { return fxRack; }
     // Tests / diagnostics: the Poly offset (normalised) of the active voice playing `note`, or NaN.
     float polyOffset (int note, int voiceParamSlot) const noexcept

@@ -7,7 +7,8 @@ Motion   uses every kind of modulator: slow LFOs, Random (Smooth / Walk / Organi
          while the chord is held or loops slowly, a step sequencer stepping one bar at a time with glide,
          and Poly LFOs (each note moving on its own).
 Special  inharmonic FM and additive tones, pitched noise, and the FX that colour: frequency shifter,
-         resonator, formant, comb, spectral blur, shimmer, cloud, reverse reverb / delay, lo-fi.
+         resonator, formant, comb, shimmer, cloud, reverse reverb / delay, lo-fi. (Spectral Blur was removed
+         before the first release, D-076: Frozen Lake was rebuilt on Cloud.)
 
 Tags: every factory tag on two sounds or more (a test checks this). These also use the vocabulary tags
 no sound had yet: Swirling, Metallic, Deep, Dense, Rich, Peaceful, Sparse, Near, Rough.
@@ -209,14 +210,17 @@ SOUNDS = [
      [("fx.a.1", "tex.formant", 60, {1: 40, 2: 0, 3: 55}),
       ("fx.master.3", "tex.resonator", 20, {1: 0, 2: 2, 3: 1.5, 4: 40, 5: 1})],
      [route("lfo1", "layer.a.wt.position", 0.15)]),
-    (73, "Frozen Lake", "special", "A still, slightly inharmonic additive tone smeared into a frozen spectrum, with a shimmer rising far above it.",
+    (73, "Frozen Lake", "special", "A still, slightly inharmonic additive tone dissolved into a dense, cold haze, with a shimmer rising far above it.",
      {"Cold": 80, "Ethereal": 70, "Still": 75, "Glassy": 60, "Sparse": 65},
      merge(L("a", engine=ADD, level=-7, add_partials=24, add_tilt=-6, add_inharmonicity=25, add_unison=2, add_detune=4, add_spread=60,
              filter_type=LP12, filter_cutoff=4000, filter_keytrack=40, amp_attack=1.0, amp_decay=2, amp_sustain=100, amp_release=3.0, amp_velocity=35),
            L("b", engine=NOISE, level=-31, noise_type=0, noise_color=30, filter_type=HP12, filter_cutoff=4000, amp_attack=2.0, amp_release=3.0, amp_velocity=30),
            hall(22, 70, 5, 25, 58), width(125),
            {"fx.sendB.fromA": 20}),
-     [("fx.master.3", "tex.spectralBlur", 45, {1: 60, 2: 50, 3: 70, 4: 1}),
+     # D-076: Cloud instead of Spectral Blur (no latency): a dense, slow-moving haze that holds the tone still,
+     # dark (Tone 20) so the Hall and the shimmer stay on top; no pre-delay, so it fuses with the dry tone; little
+     # modulation and Mix 25 keep it about as wide as before (L/R correlation 0.52, factory median 0.68)
+     [("fx.master.3", "reverb.cloud", 25, {1: 85, 2: 9, 3: 0, 4: 20, 5: 90, 6: 0.15, 7: 40}),
       ("fx.sendB.1", "reverb.shimmer", 100, {1: 80, 2: 8, 3: 30, 4: 60, 5: 30, 6: 0, 7: 100})], []),
     (74, "Starfield", "special", "A soft triangle bed under scattered FM bells and pitched noise two octaves up, rising into a shimmering sky.",
      {"Cosmic": 80, "Sparkling": 75, "Fantasy": 65, "Sparse": 60, "Background": 50},
@@ -295,7 +299,7 @@ SOUNDS = [
 
 # Loudness trims (dB, added to every layer level) from scripts/calibrate_p7_levels.py: bright_100 steady
 # RMS brought to the factory median (-19.3 dBFS).
-TRIM_DB = {'Breathing Field': 0.8, 'Slow Kaleidoscope': -1.4, 'Turning Tide': 0.2, 'Wandering Light': -1.4, 'Ocean Floor': 2.0, 'Swaying Reeds': -0.8, 'Unfolding Petals': -3.5, 'Passing Weather': 0.5, 'Rotating Prism': -1.5, 'Long Exhale': -0.5, 'Ghost Station': -0.7, 'Iron Choir': 5.6, 'Frozen Lake': -1.7, 'Starfield': 3.5, 'Undertow': 0.1, 'Old Broadcast': 6.2, 'Signal Bloom': -2.4, 'Glass Machine': -1.1, 'Deep Space': 1.8, 'Hollow Moon': 1.1}
+TRIM_DB = {'Breathing Field': 0.8, 'Slow Kaleidoscope': -1.4, 'Turning Tide': 0.2, 'Wandering Light': -1.4, 'Ocean Floor': 2.0, 'Swaying Reeds': -0.8, 'Unfolding Petals': -3.5, 'Passing Weather': 0.5, 'Rotating Prism': -1.5, 'Long Exhale': -0.5, 'Ghost Station': -0.7, 'Iron Choir': 5.6, 'Frozen Lake': -0.2, 'Starfield': 3.5, 'Undertow': 0.1, 'Old Broadcast': 6.2, 'Signal Bloom': -2.4, 'Glass Machine': -1.1, 'Deep Space': 1.8, 'Hollow Moon': 1.1}
 
 def main():
     load_types()

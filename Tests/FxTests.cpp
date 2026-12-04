@@ -1,7 +1,7 @@
 // FX system tests (SPEC §8, §15 Phase 4A "順序変更、tail、並列補償、バイパスとstate復元", §16 FX切替):
 // type registry and slot ids, chain order codes, every type finite / bounded / block-size invariant,
-// reorder and type change without clicks, bypass = dry, tail spillover, idle, Limiter ceiling,
-// latency compensation of parallel paths, sends, migration of the prototype FX, state round trip.
+// reorder and type change without clicks, bypass = dry, tail spillover, idle, Limiter ceiling (no
+// look-ahead since D-076), parallel paths without latency, sends, migration of the prototype FX, state round trip.
 #include "Core/FxMigration.h"
 #include "Core/FxTypes.h"
 #include "Core/ParameterRegistry.h"
@@ -144,7 +144,7 @@ public:
                 fx::decodeOrder (code, 8, o);
                 expectEquals (fx::encodeOrder (o, 8), code);
             }
-            expectEquals (fx::latencySamples (Type::limiter, 48000.0), 72);
+            expectEquals (fx::latencySamples (Type::limiter, 48000.0), 0); // no look-ahead since D-076
             expectEquals (fx::latencySamples (Type::hall, 48000.0), 0);
         }
 
@@ -306,7 +306,7 @@ public:
             expect (rack.slotProcessing (s0), "did not resume");
         }
 
-        beginTest ("Limiter: output never exceeds the ceiling; latency 1.5 ms, dry path delayed when off");
+        beginTest ("Limiter: output never exceeds the ceiling; no latency, off = the input in time (D-076)");
         {
             FxValues v;
             const int s0 = fx::firstSlot[fx::busMaster];
@@ -315,10 +315,10 @@ public:
             FxRack rack;
             rack.prepare (sr, 512);
             rack.buildNow (typesOf (v));
-            expectEquals (rack.busLatency (fx::busMaster), 72);
+            expectEquals (rack.busLatency (fx::busMaster), 0);
             const auto out = runBus (rack, v, fx::busMaster, noise (48000, 8, 1.5f), 0);
             expect (maxAbs (out.l) <= std::pow (10.0f, -6.0f / 20.0f) + 1.0e-6f, "over the ceiling: " + juce::String (maxAbs (out.l)));
-            // off: the impulse comes out 72 samples late, unchanged
+            // off: the impulse comes out at once, unchanged
             v.slots[(size_t) s0].on = false;
             v.spillover = false;
             FxRack off;
@@ -327,11 +327,12 @@ public:
             Stereo imp { std::vector<float> (1024), std::vector<float> (1024) };
             imp.l[100] = imp.r[100] = 0.5f;
             const auto d = runBus (off, v, fx::busMaster, imp, 64);
-            expectWithinAbsoluteError (d.l[172], 0.5f, 1.0e-6f);
-            expectWithinAbsoluteError (maxAbs (d.l, 0, 172), 0.0f, 1.0e-9f);
+            expectWithinAbsoluteError (d.l[100], 0.5f, 1.0e-6f);
+            expectWithinAbsoluteError (maxAbs (d.l, 0, 100), 0.0f, 1.0e-9f);
+            expectWithinAbsoluteError (maxAbs (d.l, 101, 1024), 0.0f, 1.0e-9f);
         }
 
-        beginTest ("engine: parallel compensation (Limiter on Layer A only), sends post-fader, returns, reported latency");
+        beginTest ("engine: a Limiter on Layer A only adds no delay (no compensation needed), sends post-fader, returns");
         {
             std::vector<float> values;
             for (const auto& d : params::all()) values.push_back (d.defaultValue);
@@ -365,16 +366,18 @@ public:
                 r.resize (24000);
                 return Stereo { l, r };
             };
-            expectEquals (Engine::fxLatencyFor (values, sr), 72);
+            expectEquals (Engine::fxLatencyFor (values, sr), 0);
             const auto withLimiter = render (values);
             auto plain = values;
             plain[*params::indexOf ("fx.a.1.type")] = 0.0f;
             const auto noFx = render (plain);
-            // the compensated sum is the plain sum delayed by 72 samples (both layers delayed equally)
-            float err = 0.0f;
-            // from 0.2 s on: the layer gain ramps (10 ms one-pole, anchored to absolute time) have settled
-            for (size_t i = 10000; i < 24000; ++i) err = std::max (err, std::abs (withLimiter.l[i] - noFx.l[i - 72]));
-            expect (err < 1.0e-4f, "layers not aligned: " + juce::String (err));
+            // a Limiter that does not limit leaves the sum as it is, in time (D-076: no look-ahead, no
+            // compensation delay on the other layer). Not bit-exact: at Mix 100 % the slot rounds its wet gain
+            // (sin (pi / 2)) and adds dry * cos (pi / 2); a delay of one sample would differ by far more
+            float err = 0.0f, peak = 0.0f;
+            for (size_t i = 0; i < 24000; ++i) { err = std::max (err, std::abs (withLimiter.l[i] - noFx.l[i])); peak = std::max (peak, std::abs (noFx.l[i])); }
+            expect (peak > 0.01f);
+            expect (err < 1.0e-6f, "the Limiter changed or delayed the sound: " + juce::String (err));
 
             // sends: post-fader (layer level -60 dB = silent send), Send B return gain
             auto sends = plain;
@@ -446,7 +449,7 @@ public:
             setP (a, "fx.sendB.fromC", 42.0f);
             setP (a, "fx.spillover", 0.0f);
             a.syncFx();
-            expectEquals (a.getLatencySamples(), 72);
+            expectEquals (a.getLatencySamples(), 0); // a Limiter has no latency (D-076)
             juce::MemoryBlock blob;
             a.getStateInformation (blob);
             SonoveilAudioProcessor b;
@@ -456,7 +459,7 @@ public:
             expect (! b.lastStateWasRejected());
             for (const char* id : { "fx.master.3.type", "fx.master.3.p4", "fx.c.2.type", "fx.master.order", "fx.sendB.fromC", "fx.spillover" })
                 expectWithinAbsoluteError (b.apvts.getRawParameterValue (id)->load(), a.apvts.getRawParameterValue (id)->load(), 1.0e-5f);
-            expectEquals (b.getLatencySamples(), 72);
+            expectEquals (b.getLatencySamples(), 0);
             // the slot's P text follows its type
             auto* p4 = b.apvts.getParameter ("fx.master.3.p4");
             expect (p4->getText (p4->getValue(), 32).endsWith ("%"), p4->getText (p4->getValue(), 32));

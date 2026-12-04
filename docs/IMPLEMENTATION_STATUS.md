@@ -466,3 +466,10 @@ Git管理外の不要なものを削除した（ユーザーの指示）：`buil
 - 追加テスト：`Tests/HostNotificationTests.cpp`（カテゴリ `hostnotify`、198 件。止まるしかない 2 件は子プロセスで実行）。
 - 検証（基準 `70907e6`、Git 管理外の `build/host-notify-fix/`）：全テスト Release 1,099,403 件成功・失敗 0。ASan + UBSan 1,099,400 件成功・検出 0。TSan 7 グループ警告 0。pluginval strictness 10（VST3）合格。音声回帰 442 ケース失敗 0。全工場音色のレンダリング 516 本、状態 129 件、パラメーター定義 1,175 行 × 2、識別子が基準と一致。修正を外す確認 13 通りすべてで失敗を確認。
 - 未検証：DAW での動作、実際のラッパーを組み込んだ実行、AU の pluginval / auval（インストールが必要）、x86_64、聴感。
+
+## ゼロレイテンシー化（2026-12-04、D-076。L-1 は設計で回避）
+ユーザーの判断で、検討 `CheebowAudioKit/docs/SONOVEIL_ZERO_LATENCY_PROPOSAL.md` の C 案を実装した。詳細と検証の結果は `CheebowAudioKit/docs/SONOVEIL_ZERO_LATENCY_IMPLEMENTATION_REPORT.md`。**正式リリースの判断ではない。**
+- 変更：Spectral Blur（55）を削除（DSP、定義、表示）。Limiter は先読みなし・即時のアタック（遅延線を削除）。`setLatencySamples` の呼び出しをすべて削除（報告は常に 0）。保存された 55 は Off として読む（`fx::migrateRemovedTypes`。ホストの状態とプリセットのファイル）。Frozen Lake を Cloud で、C02 Dissolve を Diffusion Delay と Cloud で作り直した（生成スクリプトから。ほかのプリセットに差分なし）。
+- テスト：`Tests/ZeroLatencyTests.cpp`（`zerolatency`）を追加。全種類・全サンプルレートでレイテンシー 0、素通りの経路が遅れない、プロセッサーが報告も通知もしない、Limiter（インパルス、サイン波、急なピーク、Ceiling、Release、ステレオリンク、ブロック長、ヒープ、有限）、55 の移行、以前の L-1 の再現（X1、X2a、X2b）を通常のテストにしたもの。`hostnotify` はレイテンシーの通知を前提にしたテストを、値の通知を使う形に書き換え、模擬のホストが常にレイテンシーを読む。`Tests/Fx57Tests.cpp`（Spectral Blur）と `Tests/KnownIssueLatencyRace.cpp`（`--known-issue`）は削除（コミット `bddff53` に残る）。
+- 検証（Git 管理外の `build/zero-latency/`、自動コピー OFF、一時 HOME）：全テスト Release 1,100,757 件成功・失敗 0。ASan + UBSan 1,100,758 件成功・検出 0。TSan：`zerolatency` 3 回、`hostnotify` 8 回、ほかの 6 カテゴリで警告 0。JUCE だけの最小再現は警告 1（JUCE の問題は未解決）。pluginval strictness 10（VST3）合格、報告レイテンシー 0。音声の回帰 442 ケースのうち、変わったのは Frozen Lake の 3 件と C02 の 1 件だけ（基準はその 4 件だけ更新）。パラメーター 1,175 個の ID・順序は同じで、FX Type の選択肢から Spectral Blur が抜けただけ。
+- 未検証：DAW での動作、AU の pluginval / auval（インストールが必要）、x86_64、聴感（Frozen Lake と C02 の試聴用の音は用意した）。

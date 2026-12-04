@@ -48,7 +48,7 @@ constexpr std::string_view typeNameList[] = { "Off", "Hall", "Room", "Plate", "S
                                               "Lo-Fi", "Wave Shaper", "Resonator", "Comb Filter", "Formant Filter",
                                               "Transient Shaper", "Trance Gate", "Volume Shaper", "Sidechain Ducker", "Envelope Filter",
                                               "Mid/Side EQ", "Vocal Space", "Bass Mono", "Stereo Decorrelator", "Depth Designer",
-                                              "Multiband Stereo Imager", "Spectral Blur" };
+                                              "Multiband Stereo Imager" };
 static_assert (std::size (typeNameList) == (size_t) numTypes);
 
 constexpr std::string_view syncList[] = { "Off", "1/32", "1/16T", "1/16", "1/16D", "1/8T", "1/8", "1/8D", "1/4T", "1/4", "1/4D", "1/2", "1 bar" };
@@ -75,7 +75,6 @@ constexpr std::string_view duckSourceList[] = { "Auto", "External", "Internal" }
 constexpr std::string_view envFilterTypeList[] = { "Low Pass", "Band Pass", "High Pass" };
 constexpr std::string_view focusList[] = { "All", "Mid", "Side" };
 constexpr std::string_view decorrelatorTimeList[] = { "Tight", "Wide" };
-constexpr std::string_view fftSizeList[] = { "Small", "Medium", "Large" };
 constexpr std::string_view categoryOrder[] = { "Reverb", "Delay", "Modulation", "Texture", "Dynamics", "EQ", "Spatial", "Spectral" };
 
 // Reverbs share one parameter layout. Size / Decay / Pre-Delay / Tone keep the ranges of the
@@ -191,7 +190,7 @@ std::array<TypeInfo, numTypes> build()
         l.category = "Dynamics";
         l.numParams = 2;
         l.params = { p ("ceiling", "Ceiling", -24.0f, 0.0f, -1.0f, "dB"), p ("release", "Release", 1.0f, 1000.0f, 60.0f, "ms", 60.0f) };
-        l.latencySeconds = 0.0015;  // look-ahead (compensated on parallel paths, reported to the host)
+        // no look-ahead (D-076): instant attack, so no latency
         a[(size_t) Type::limiter] = l;
     }
     {
@@ -549,23 +548,6 @@ std::array<TypeInfo, numTypes> build()
                       p ("width2", "Low Mid Width", 0.0f, 200.0f, 100.0f, "%"), p ("width3", "High Mid Width", 0.0f, 200.0f, 110.0f, "%"),
                       p ("width4", "High Width", 0.0f, 200.0f, 125.0f, "%") };
         a[(size_t) Type::multibandImager] = mb;
-    }
-    // ---- Phase 5-7 Spectral Blur (SPEC §8: STFT overlap-add spectral smoothing; latency reported and
-    // compensated on the parallel paths; FFT size changes applied safely while playing)
-    {
-        TypeInfo sb;
-        sb.id = "tex.spectralBlur";
-        sb.name = "Spectral Blur";
-        sb.category = "Texture";
-        sb.numParams = 4;
-        sb.params = { p ("blur", "Blur", 0.0f, 100.0f, 50.0f, "%"), p ("time", "Time", 0.0f, 100.0f, 30.0f, "%"),
-                      p ("diffuse", "Diffuse", 0.0f, 100.0f, 70.0f, "%"), choiceParam ("size", "FFT Size", fftSizeList, 1) };
-        sb.hasTail = true;
-        sb.defaultMix = 0.5f; // Diffuse 70 % keeps the wet mostly decorrelated, so Mix 50 % adds about +1 dB (not +3)
-        // constant for every FFT size: the largest frame (4096 samples at 44.1 kHz; the frame is the
-        // largest power of two that fits, so 4096 at 48 kHz and 8192 at 88.2 / 96 kHz)
-        sb.latencySeconds = 4096.0 / 44100.0;
-        a[(size_t) Type::spectralBlur] = sb;
     }
     return a;
 }

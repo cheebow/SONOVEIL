@@ -222,18 +222,14 @@ void SonoveilAudioProcessor::syncFx()
 
 // The FX units for the slot types as they are now, and the latency that goes with them: always together
 // and under applyLock, so the reported latency is never that of a half-applied sound. wholeState: a
-// restored state (FxRack::requestSnap). The latency is settled here; the host is told (audioProcessorChanged)
-// after the lock is released (HostNotifier), and reads the value as it is then.
+// restored state (FxRack::requestSnap). No latency goes with them: SONOVEIL has none (D-076), and the
+// plug-in never calls setLatencySamples - JUCE's initial 0 is never written, so the host and the wrapper
+// read a value that no thread changes (this is what removes L-1, docs/JUCE_LATENCY_THREAD_SAFETY.md).
 void SonoveilAudioProcessor::syncFxLocked (bool wholeState)
 {
     const auto values = currentValues();
     if (wholeState) engine.requestFxSnap (values);
     else engine.requestFx (values);
-    if (const double rate = preparedRate.load(); rate > 0.0)
-    {
-        const int latency = sonoveil::dsp::Engine::fxLatencyFor (values, rate);
-        if (latency != getLatencySamples()) setLatencySamples (latency); // (every write of it is under applyLock)
-    }
 }
 
 void SonoveilAudioProcessor::adoptSoundOwn (const sonoveil::presets::Preset& p)
@@ -975,8 +971,8 @@ void SonoveilAudioProcessor::timerCallback()
     const ModelChange change (*this); // (takes over a waiting host state; normally the async update has done it)
     syncFxLocked (false);
     if (const auto error = recompileIfContextChanged (false)) modError = *error;
-    // (the host is told about a new latency when `change` ends: applyLock is released, callbackLock is still
-    // held - see "host state" below for why, and for a host that runs the message loop in there)
+    // (what goes to the host goes when `change` ends: applyLock is released, callbackLock is still held -
+    // see "host state" below for why, and for a host that runs the message loop in there)
 }
 
 void SonoveilAudioProcessor::handleAsyncUpdate()
@@ -1031,11 +1027,6 @@ double SonoveilAudioProcessor::getTailLengthSeconds() const
             const float fb = juce::jlimit (0.0f, 0.95f, std::abs (p (1)) * 0.01f);
             tail += (fb > 0.001f ? std::log (0.001f) / std::log (fb) : 1.0f) / juce::jmax (20.0f, p (0));
         }
-        else if (t == Type::spectralBlur)
-        {
-            const float time = juce::jlimit (0.0f, 1.0f, p (1) * 0.01f);
-            tail += 4.0f * time * time * 6.9f + 0.1f; // the smoothed spectrum falls 60 dB in 6.9 time constants
-        }
         else if (t == Type::multiTapDelay)
         {
             const float fb = juce::jlimit (0.0f, 0.9f, p (6) * 0.01f);
@@ -1070,7 +1061,7 @@ void SonoveilAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outputGainDb->load(), d->minValue));
     loadMeasurer.reset (sampleRate, samplesPerBlock);
     engineBlock = juce::jlimit (64, 1024, samplesPerBlock); // <= 1024: the envelope followers' fixed look-back (D-043)
-    // the host is told about a new latency when this function has done all of its work
+    // what this function tells the host (parameter values it moves) goes out when it has done all of its work
     const HostNotifier::Deferral notifications (hostNotifier);
     {
         // audio is not running here; a state restore or the timer on another thread waits for the lock
@@ -1078,9 +1069,7 @@ void SonoveilAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
         preparedRate = sampleRate;
         engine.prepare (sampleRate, engineBlock);
         const auto values = currentValues();
-        engine.buildFx (values);
-        const int latency = sonoveil::dsp::Engine::fxLatencyFor (values, sampleRate);
-        if (latency != getLatencySamples()) setLatencySamples (latency);
+        engine.buildFx (values); // (no latency to report: D-076)
         // The routes' smoothing times depend on the sample rate: compiled again here, on whatever thread
         // the host prepares (an offline render may start before the message thread runs again). The
         // error text belongs to the message thread: there it is set now, elsewhere the timer tries again.
@@ -1299,14 +1288,14 @@ void SonoveilAudioProcessor::pushUiNote (int note, float velocity, bool isOn)
 // thread may be stopped while the host renders. So:
 //
 //   One sound at a time (applyLock). A state restore, a preset load, an edit of the routes / shapes /
-//   patterns, the FX request with its latency, and prepareToPlay each run under the lock from the first
-//   value to the last: two of them never interleave, and the last one to take the lock is the sound in
-//   the DSP, in the reported latency and in what getStateInformation answers.
+//   patterns, the FX request, and prepareToPlay each run under the lock from the first value to the
+//   last: two of them never interleave, and the last one to take the lock is the sound in the DSP and in
+//   what getStateInformation answers.
 //
 //   set, on any thread: decodes and validates first (a state that fails touches nothing - not the sound,
 //   not a valid state that still waits for the message thread; only its message is left for the editor).
 //   A valid state goes to the DSP at once: parameters, shapes, patterns, the compiled routes, the FX
-//   units (taken by silent slots at the next block without fades) and the latency. The snapshot for
+//   units (taken by silent slots at the next block without fades). The snapshot for
 //   getStateInformation / getProgramName is replaced in the same step. On the message thread the model
 //   (what the editor shows, undo) follows immediately; from a host thread it waits in pendingState.
 //
@@ -1323,25 +1312,20 @@ void SonoveilAudioProcessor::pushUiNote (int note, float velocity, bool isOn)
 //
 // The host is never called with the lock held (docs/PRE_RELEASE_HOST_NOTIFICATION_REVIEW.md). On the
 // message thread the VST3 wrapper calls the host synchronously for a changed parameter (performEdit) and
-// for a changed latency (restartComponent, also while a state is being restored), the AU wrapper for the
-// latency; a host may in there wait for another of its threads that is in get / setStateInformation or
-// prepareToPlay, or call back on the same thread. So the lock is taken only through ApplyScope: inside
-// it the parameters still notify the plug-in's own listeners (APVTS, the editor) and the latency is set
-// (setLatencySamples), but what would go to the host is collected by `hostNotifier` and delivered when the
-// thread has released its outermost hold of the lock - same thread, same order, before the call that
+// for any audioProcessorChanged (restartComponent); a host may in there wait for another of its threads
+// that is in get / setStateInformation or prepareToPlay, or call back on the same thread. So the lock is
+// taken only through ApplyScope: inside it the parameters still notify the plug-in's own listeners
+// (APVTS, the editor), but what would go to the host is collected by `hostNotifier` and delivered when
+// the thread has released its outermost hold of the lock - same thread, same order, before the call that
 // applied the sound returns (no message loop is needed). What the host reads or restores from inside a
 // notification is therefore one whole sound. A value collected for a sound that another one has replaced
-// since is passed as the parameter is now (HostNotifier.h); the latency is always announced, and the
-// wrapper reads it then.
+// since is passed as the parameter is now (HostNotifier.h).
 //
-// KNOWN ISSUE, UNSOLVED (L-1, docs/JUCE_LATENCY_THREAD_SAFETY.md): JUCE's latency is a plain int. It is
-// written only inside the lock, but the wrapper and the host read it without (getLatencySamples is JUCE's
-// and not virtual). When one thread is telling the host while another applies a sound with another
-// latency, that read and that write are a data race (undefined behaviour in C++); so are the VST3
-// wrapper's own lastLatencySamples when two threads tell it at once (from reading its source), and a host
-// that asks for the latency at a moment of its own (that one was there before the relay). The read at the
-// notification was inside the lock before the relay: this path is new with it. It cannot be closed with
-// JUCE's public interface without holding a lock while the host is called, and JUCE is not patched here.
+// Latency (L-1, solved by design - docs/JUCE_LATENCY_THREAD_SAFETY.md, D-076): JUCE 9.0.6 keeps the latency
+// in a plain int that the wrapper and the host read from any thread, so any write of it after construction
+// could race with those reads. SONOVEIL has no processing latency and never calls setLatencySamples: the
+// value stays JUCE's initial 0, nothing writes it, and there is nothing to race with. An effect with a
+// latency must not be added while JUCE leaves that int unprotected (Tests/ZeroLatencyTests.cpp guards it).
 //
 // Destruction: after every call into the processor has returned (the host's part); a timer or async
 // callback that is running is waited for (callbackLock), to the end of what it tells the host - the

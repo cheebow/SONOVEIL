@@ -122,7 +122,7 @@ XY Pad 2個（4軸）を任意ターゲットにアサイン。ドラッグ、�
 | Reverb | Room, Hall, Plate, Chamber, Cathedral, Shimmer, Cloud, Dark, Reverse, Infinite/Freeze |
 | Delay | Stereo, Ping Pong, Tape, Diffusion, Multi Tap, Reverse, Pitch, Modulated |
 | Modulation | Chorus, Ensemble, Dimension, Flanger, Phaser, Tremolo, Auto Pan, Vibrato, Rotary, Micro Pitch, Frequency Shifter |
-| Texture | Tube Saturation, Tape Saturation, Soft Clip, Exciter, Bit Crusher, Lo-Fi, Wave Shaper, Resonator, Comb Filter, Formant Filter, Spectral Blur |
+| Texture | Tube Saturation, Tape Saturation, Soft Clip, Exciter, Bit Crusher, Lo-Fi, Wave Shaper, Resonator, Comb Filter, Formant Filter |
 | Dynamics/Rhythm | Compressor, Limiter, Transient Shaper, Trance Gate, Volume Shaper, Sidechain Ducker, Envelope Filter |
 | EQ/Spatial | Parametric EQ, Tilt EQ, Multiband Stereo Imager, Stereo Decorrelator, Mid/Side EQ, Bass Mono, Depth Designer, Vocal Space |
 
@@ -132,7 +132,7 @@ XY Pad 2個（4軸）を任意ターゲットにアサイン。ドラッグ、�
 - Modulation：Rate/Sync, Depth, Feedback（適用時）, Stereo Phase, Mix。Texture：Drive/Amount, Tone, Mix、必要に応じoversampling。Frequency ShifterはHz指定、Pitch系とは区別。
 - Dynamics：Threshold, Ratio, Attack, Release, Knee, Gain（適用時）。Gate/Shaper：テンポ同期の編集可能な最大64step/カーブ、smoothing。Sidechain：外部入力がない場合は内部テンポ同期モードまたは明示的バイパス。
 - EQ：周波数、gain、Q、filter type。Vocal Spaceは1〜4kHz周辺等の可変減衰を用意し、実際のボーカル検出は初期対象外。
-- Spectral BlurはSTFT重畳加算によるスペクトル平滑化を候補とし、窓・ホップ・レイテンシを検証。遅延する処理は並列経路を補償し、ホストに正しいレイテンシを通知。再生中の品質/FFTサイズ変更は制限または安全に適用する。
+- **レイテンシーなし（D-076、製品仕様）。** SONOVEILはホストへレイテンシーを報告しない（常に0）。先読みや窓処理などで処理レイテンシーを持つFXは入れない（Spectral Blurは初回リリース前に削除。Limiterは先読みなしで、即時のアタック）。動的なレイテンシー変更もしない。今後、レイテンシーを持つFXを追加する場合は、この仕様の変更として改めて判断する。フィルターの群遅延、Pre-Delay、ディレイのような音としての遅れはレイテンシーではない。
 
 複合エフェクト/チェーンテンプレート：Bloom（倍音・残響の立ち上がり）、Dissolve（拡散）、Halo（微小ピッチ/倍音/残響）、Drift（緩やかな変調）、Freeze（残響保持）。初期は既存DSP＋Motionのテンプレートとし、独立DSPへの拡張可。
 FXプリセット：Frozen Air, Velvet Cloud, Endless Sky, Neon Dream, Old Memories, Ocean Floor, Crystal Garden, Silent Prayer, Pulsing Stars, Behind the Vocal。感覚タグで検索。FXのみ読み込み時、関連マクロ/変調の適用可否を表示。
@@ -238,7 +238,7 @@ scripts/                # build, validation, render fixtures
 
 ## 14. 性能・安全性
 
-Eco/Normal/High。品質モードはunison、oversampling、リバーブ密度、FFT等に反映するが音程やテンポを変えない。NaN/Inf、denormal、feedback暴走、過大出力を防止。最終段に任意の安全リミッター（初期有効、閾値とgain reduction表示、レイテンシ報告）、Panic、master gain。完全無音とFreeze/テールを区別して休止。FXのtail lengthはホストへ報告し、無限残響の扱いを文書化。固定seedによるオフライン再現性をテスト。
+Eco/Normal/High。品質モードはunison、oversampling、リバーブ密度、FFT等に反映するが音程やテンポを変えない。NaN/Inf、denormal、feedback暴走、過大出力を防止。最終段に任意の安全リミッター（初期有効、閾値とgain reduction表示、先読みなし・レイテンシーなし）、Panic、master gain。完全無音とFreeze/テールを区別して休止。FXのtail lengthはホストへ報告し、無限残響の扱いを文書化。固定seedによるオフライン再現性をテスト。
 性能の暫定検証機：M1 Max/64GB、48kHz/256 samples、Cubase。Normalで8音コード、4レイヤー、有効FX8個、変調32ルートを基準パッチとし、音声コールバックp99がブロック時間の50%未満を目標（未測定）。最大構成、複数インスタンス、長時間リリース、Freezeを別途ストレス試験。測定方法と実測値を記録、達成できない場合は品質/上限の見直しを提案し無断変更しない。
 
 ## 15. 実装順序と完了条件
@@ -251,7 +251,7 @@ Eco/Normal/High。品質モードはunison、oversampling、リバーブ密度�
 | 3 | Stereo Space、4band Imager、meters、Space presets | unity時の周波数特性、mono、幅/奥行き、相関計測 |
 | 4A | FX registry、32slots、send、主要Reverb/Delay/Chorus/EQ/Dynamics | 順序変更、tail、並列補償、バイパスとstate復元 |
 | 4B | MSEG、Random、Step、Math、Follower、全Mod UI、Motion presets | 128route、循環拒否、Poly/Global、拍同期、長周期試験 |
-| 5 | 残りFX、Shimmer/Cloud/Spectral Blur、特殊テンプレート | 各アルゴリズムの音質・安定性・レイテンシ検証 |
+| 5 | 残りFX、Shimmer/Cloud、特殊テンプレート（Spectral Blurは実装後、D-076で削除） | 各アルゴリズムの音質・安定性・レイテンシ検証 |
 | 6 | Sound Explorer、A/B Morph、Chord Smoothing、任意Note Expression | seed再現、端点一致、CPU検証、コード切替テスト |
 | 7 | 実用プリセット拡充・楽曲内試聴、性能最適化、ホスト互換、配布準備 | Cubase VST3・AU対応ホスト別検証、auval/pluginval、署名/公証、回帰試験 |
 

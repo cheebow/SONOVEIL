@@ -57,8 +57,9 @@ enum class Type : std::uint8_t
     transientShaper, tranceGate, volumeShaper, sidechainDucker, envelopeFilter,
     // Phase 5-6: EQ / spatial
     midSideEq, vocalSpace, bassMono, stereoDecorrelator, depthDesigner, multibandImager,
-    // Phase 5-7
-    spectralBlur,
+    // (55, Phase 5-7 Spectral Blur, was removed before the first release: SONOVEIL reports no latency, D-076.
+    // A stored 55 is read as Off: fx::migrateRemovedTypes. A new type would take 55 - give it another
+    // number only if old states must not turn into it.)
     count
 };
 inline constexpr int numTypes = (int) Type::count;
@@ -72,7 +73,7 @@ struct TypeInfo
     std::array<ParameterDescriptor, numSlotParams> params {}; // id = short key, name = label
     bool hasTail = false;       // reverb / delay: may ring after the input stops (spillover)
     float defaultMix = 1.0f;    // suggested Mix when the type is chosen in an insert slot (0..1)
-    double latencySeconds = 0.0; // fixed latency (look-ahead); reported to the host
+    double latencySeconds = 0.0; // always 0: SONOVEIL has no processing latency to report or compensate (D-076)
 };
 
 const TypeInfo& info (Type t) noexcept;

@@ -90,4 +90,30 @@ bool migrateProtoFx (std::vector<state::Entry>& entries, std::vector<mod::Route>
     routes = std::move (out);
     return true;
 }
+
+int migrateRemovedTypes (std::vector<state::Entry>& entries, std::vector<mod::Route>& routes)
+{
+    int turnedOff = 0;
+    for (int slot = 0; slot < numSlots; ++slot)
+    {
+        const auto typeId = slotParamId (slot, "type");
+        bool removed = false;
+        for (auto& e : entries)
+            // (the value that validation would round to 55; a non-finite value is left for validation to reject)
+            if (e.id == typeId && std::isfinite (e.value) && e.value >= removedSpectralBlurType - 0.5 && e.value < removedSpectralBlurType + 0.5)
+            {
+                e.value = (double) Type::off;
+                removed = true;
+            }
+        if (! removed) continue;
+        ++turnedOff;
+        std::vector<std::string> typeParams;
+        for (int k = 1; k <= numSlotParams; ++k) typeParams.push_back (slotParamId (slot, "p" + std::to_string (k)));
+        routes.erase (std::remove_if (routes.begin(), routes.end(), [&] (const mod::Route& r) {
+                          return std::find (typeParams.begin(), typeParams.end(), r.destination) != typeParams.end();
+                      }),
+                      routes.end());
+    }
+    return turnedOff;
+}
 } // namespace sonoveil::fx

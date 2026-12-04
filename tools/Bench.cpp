@@ -66,15 +66,15 @@ int main (int argc, char** argv)
     const auto tilt = slot ("master", 3, sonoveil::fx::Type::tiltEq, 100.0f);
     set (p, tilt + "p1", sonoveil::fx::normalised (sonoveil::fx::Type::tiltEq, 0, -2.0f));
     slot ("master", 4, sonoveil::fx::Type::limiter, 100.0f);
-    // argv[3] = "heavy" (Phase 5-9): the eight heaviest types instead (Spectral Blur, Shimmer, Hall, Reverse
-    // Reverb, Cloud, Freeze, Ensemble, Exciter)
+    // argv[3] = "heavy" (Phase 5-9): the heaviest types instead (Shimmer, Hall, Reverse Reverb, Cloud, Freeze,
+    // Ensemble, Exciter; Spectral Blur, the heaviest of all, was removed before the first release - D-076)
     if (argc > 3 && juce::String (argv[3]) == "heavy")
     {
         using T = sonoveil::fx::Type;
         for (const char* b : { "a", "b" }) slot (b, 1, T::off, 100.0f);
         slot ("sendA", 1, T::shimmer, 100.0f);
         slot ("sendB", 1, T::cloud, 100.0f);
-        slot ("master", 1, T::spectralBlur, 30.0f);
+        slot ("master", 1, T::off, 100.0f);
         slot ("master", 2, T::hall, 25.0f);
         slot ("master", 3, T::reverseReverb, 20.0f);
         slot ("master", 4, T::freezeReverb, 20.0f);

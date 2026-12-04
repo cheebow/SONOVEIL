@@ -230,7 +230,7 @@ Frozen Glassの計測値（bright_100、wet）：
 | 70 | Long Exhale | Motion | Step Seq（1小節ごと、グライド100 %）、LFO | 候補 | 未実施 |
 | 71 | Ghost Station | Special | 整数比のFM（2）＋小さな非整数比のFM（1.41、1オクターブ上）、音程のあるノイズ、Frequency Shifter、Reverse Reverb | 人による試聴済み | 問題なし（ユーザー 2026-11-29、4回の修正後「良いです」） |
 | 72 | Iron Choir | Special | Vocal WT＋Formant、金属的なFM（3.5）、Resonator（C、Octaves） | 人による試聴済み | 問題なし（ユーザー 2026-11-29。Cに固定したResonatorでも濁らない） |
-| 73 | Frozen Lake | Special | 倍音のずれたAdditive、Spectral Blur、Shimmer | 候補 | 未実施 |
+| 73 | Frozen Lake | Special | 倍音のずれたAdditive、Cloud、Shimmer（D-076でSpectral BlurからCloudへ作り直し） | 候補 | 未実施 |
 | 74 | Starfield | Special | FMのベル＋音程のあるノイズ（+2 oct）、Shimmer | 候補 | 未実施 |
 | 75 | Undertow | Special | Comb（110 Hz）、Frequency Shifter | 候補 | 未実施（Ghost Stationの結果を受けてFrequency Shifterを弱めた） |
 | 76 | Old Broadcast | Special | バンドパス、Lo-Fi（揺れ、ノイズ、クラックル）、Tape | 人による試聴済み | 問題なし（ユーザー 2026-11-29、3回の修正後「良い感じ」。ノイズとクラックルを最大、ヒス −8.4 dB、トーン8 kHz、ラジオボイスEQ） |

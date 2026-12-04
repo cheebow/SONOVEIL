@@ -72,7 +72,6 @@ std::unique_ptr<Unit> makeUnit (fx::Type t)
         case fx::Type::stereoDecorrelator: return std::make_unique<DecorrelatorUnit>();
         case fx::Type::depthDesigner:  return std::make_unique<DepthDesignerUnit>();
         case fx::Type::multibandImager: return std::make_unique<MultibandImagerUnit>();
-        case fx::Type::spectralBlur:   return std::make_unique<SpectralBlurUnit>();
         case fx::Type::chorus:
         case fx::Type::ensemble:       return std::make_unique<ChorusUnit> (t);
         case fx::Type::parametricEq:   return std::make_unique<ParametricEqUnit>();
@@ -286,9 +285,9 @@ void FxRack::processBus (int bus, float* l, float* r, int n) noexcept
     const bool busOff = values->bypass[(size_t) bus] || values->bypassAll;
     const bool insert = bus != fx::busSendA && bus != fx::busSendB;
     const bool fading = b.fadeDir != 0;
-    // A reorder fades an insert chain to its untreated input - unless the chain delays the signal (a
-    // Limiter's look-ahead, Spectral Blur): that input would come early and unlimited, so such a chain
-    // dips to silence for the few milliseconds instead, as the sends do.
+    // A reorder fades an insert chain to its untreated input - unless the chain delays the signal: that
+    // input would come early, so such a chain dips to silence for the few milliseconds instead, as the
+    // sends do. (No effect has a latency since D-076, so every insert chain fades to its input.)
     const bool toDry = insert && busLatency (bus) == 0;
     if (fading && toDry)
     {

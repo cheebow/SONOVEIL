@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <complex>
 #include <memory>
 #include <vector>
 
@@ -1780,9 +1779,13 @@ private:
     float envDb = -120.0f, makeupNow = -1000.0f;
 };
 
-// Limiter: 1.5 ms look-ahead. Gain = moving average (over the look-ahead) of the sliding minimum of
-// the required gain, so it reaches the required value before the peak leaves the delay line; release
-// is a one-pole; a final clamp at the ceiling guarantees the output bound. Latency = look-ahead.
+// Limiter without look-ahead (D-076: SONOVEIL has no latency). The two channels share one gain (stereo
+// link): the required gain is ceiling / peak of the louder channel. Attack is instant - a sample above the
+// ceiling lowers the gain at that very sample - and the gain returns with the one-pole Release. A final
+// clamp at the ceiling guarantees the bound of this unit's output (only the unit: the slot's Mix and the
+// effects after it are outside it). No delay line: the output is in time with the input. On a sudden
+// peak far above the ceiling the instant attack shapes the first cycles (a short, clip-like distortion)
+// where the earlier look-ahead version faded the gain in ahead of the peak.
 class LimiterUnit final : public Unit
 {
 public:
@@ -1790,81 +1793,26 @@ public:
     void prepare (double sr, int maxBlock) override
     {
         sampleRate = sr;
-        look = std::max (1, fx::latencySamples (fx::Type::limiter, sr));
-        for (auto& d : delay) d.assign ((size_t) look + 1, 0.0f);
-        for (auto& d : dryDelay) d.assign ((size_t) look + 1, 0.0f);
-        dqVal.assign ((size_t) look + 2, 1.0f);
-        dqPos.assign ((size_t) look + 2, 0);
-        avgRing.assign ((size_t) look, 1.0f);
         (void) maxBlock;
         reset();
     }
-    void reset() noexcept override
-    {
-        for (auto& d : dryDelay) std::fill (d.begin(), d.end(), 0.0f);
-        dryPos = 0;
-        resetWet();
-    }
-    void resetWet() noexcept override
-    {
-        for (auto& d : delay) std::fill (d.begin(), d.end(), 0.0f);
-        std::fill (avgRing.begin(), avgRing.end(), 1.0f);
-        pos = 0; avgPos = 0; avgSum = (double) look; env = 1.0f;
-        dqHead = dqTail = 0; counter = 0;
-    }
-    int latency() const noexcept override { return look; }
-    void delayDry (float* l, float* r, int n) noexcept override
-    {
-        for (int i = 0; i < n; ++i)
-        {
-            const float ol = dryDelay[0][(size_t) dryPos], orr = dryDelay[1][(size_t) dryPos];
-            dryDelay[0][(size_t) dryPos] = l[i];
-            dryDelay[1][(size_t) dryPos] = r[i];
-            dryPos = (dryPos + 1) % look;
-            l[i] = ol; r[i] = orr;
-        }
-    }
+    void reset() noexcept override { env = 1.0f; }
     void process (float* l, float* r, int n, const float* v, const Context&) noexcept override
     {
         const float ceiling = dbToGain (std::min (0.0f, v[0]));
         const float rel = onePole (v[1] * 0.001, sampleRate);
-        const int cap = look + 2;
         for (int i = 0; i < n; ++i)
         {
             const float peak = std::max (std::abs (l[i]), std::abs (r[i]));
             const float req = peak > ceiling ? ceiling / peak : 1.0f;
-            // sliding minimum over the last look + 1 required gains (monotonic queue in a ring)
-            while (dqHead != dqTail && dqVal[(size_t) ((dqTail - 1 + cap) % cap)] >= req) dqTail = (dqTail - 1 + cap) % cap;
-            dqVal[(size_t) dqTail] = req;
-            dqPos[(size_t) dqTail] = counter;
-            dqTail = (dqTail + 1) % cap;
-            while (dqPos[(size_t) dqHead] + (long long) look < counter) dqHead = (dqHead + 1) % cap;
-            const float m = dqVal[(size_t) dqHead];
-            ++counter;
-            // moving average of the minimum over `look` samples
-            avgSum += (double) m - (double) avgRing[(size_t) avgPos];
-            avgRing[(size_t) avgPos] = m;
-            avgPos = (avgPos + 1) % look;
-            const float g = (float) (avgSum / (double) look);
-            env = g < env ? g : env + (g - env) * rel;
-            // delay the audio by `look` samples
-            const float dl = delay[0][(size_t) pos], dr = delay[1][(size_t) pos];
-            delay[0][(size_t) pos] = l[i];
-            delay[1][(size_t) pos] = r[i];
-            pos = (pos + 1) % look;
-            l[i] = std::clamp (dl * env, -ceiling, ceiling);
-            r[i] = std::clamp (dr * env, -ceiling, ceiling);
+            env = req < env ? req : env + (req - env) * rel;
+            l[i] = std::clamp (l[i] * env, -ceiling, ceiling);
+            r[i] = std::clamp (r[i] * env, -ceiling, ceiling);
         }
     }
 
 private:
     double sampleRate = 48000.0;
-    int look = 72;
-    std::vector<float> delay[2], dryDelay[2], dqVal, avgRing;
-    std::vector<long long> dqPos;
-    int pos = 0, dryPos = 0, avgPos = 0, dqHead = 0, dqTail = 0;
-    long long counter = 0;
-    double avgSum = 0.0;
     float env = 1.0f;
 };
 // ============================================================================ Phase 5-5 dynamics / rhythm
@@ -2383,424 +2331,5 @@ private:
     space::FourBandSplit mid, side;
     float cur[7] {};
     bool first = true;
-};
-// ============================================================================ Phase 5-7 Spectral Blur
-// Iterative radix-2 complex FFT (in place, forward e^{-i}, inverse unscaled). Tables sized in prepare().
-struct ComplexFft
-{
-    int n = 0;
-    std::vector<int> rev;
-    std::vector<std::complex<float>> tw;
-    void prepare (int size)
-    {
-        n = size;
-        int bits = 0;
-        while ((1 << bits) < n) ++bits;
-        rev.assign ((size_t) n, 0);
-        for (int i = 0; i < n; ++i)
-        {
-            int r = 0;
-            for (int b = 0; b < bits; ++b) r |= ((i >> b) & 1) << (bits - 1 - b);
-            rev[(size_t) i] = r;
-        }
-        tw.resize ((size_t) (n / 2));
-        for (int k = 0; k < n / 2; ++k)
-            tw[(size_t) k] = std::polar (1.0f, (float) (-2.0 * 3.141592653589793 * k / n));
-    }
-    void run (std::complex<float>* a, bool inverse) const noexcept
-    {
-        for (int i = 0; i < n; ++i)
-            if (const int j = rev[(size_t) i]; i < j) std::swap (a[i], a[j]);
-        for (int len = 2; len <= n; len <<= 1)
-        {
-            const int half = len / 2, step = n / len;
-            for (int i = 0; i < n; i += len)
-                for (int j = 0; j < half; ++j)
-                {
-                    const auto w = inverse ? std::conj (tw[(size_t) (j * step)]) : tw[(size_t) (j * step)];
-                    const auto u = a[i + j], v = a[i + j + half] * w;
-                    a[i + j] = u + v;
-                    a[i + j + half] = u - v;
-                }
-        }
-    }
-};
-
-// Spectral Blur: STFT with a periodic Hann window on analysis and synthesis, hop = N / 4 (the squared
-// windows sum to 1.5, so the overlap-add is scaled by 1 / 1.5). Left and right share one complex FFT.
-// Per bin: the power is smoothed across frequency (Blur: a forward-backward one-pole whose width grows
-// with the bin, about constant-Q, at most about +-1 semitone: wider smoothing filled the gaps between
-// harmonics with a roar) and over time (Time: one-pole per frame, time constant 4 x Time^2 s).
-// The phase follows the input where the input explains the smoothed magnitude, and otherwise a running
-// phase that advances by the frequency measured in the bin (the input's phase step between frames, as
-// in a phase vocoder), so a held spectrum rings at its partials instead of buzzing or roaring. Diffuse turns each bin by a fixed phase offset
-// that varies smoothly across frequency (different per side): the two sides decorrelate like an
-// all-pass would, without the noise of phases that change every frame.
-// The bass is left alone (below 100 Hz, fading in to 200 Hz): it only turned into a roar.
-// Blur = Time = Diffuse = 0 reproduces the input exactly, delayed by the latency.
-// The latency is the same for every FFT size (the largest frame that fits it); changing the size fades
-// the wet signal out, switches, waits one latency for the new frames to cover the output and fades in.
-// A slow power match (wet vs the input delayed by the latency, held through silence) keeps the level
-// when phases decorrelate; with nothing shaped both powers are identical and the gain stays 1.
-class SpectralBlurUnit final : public Unit
-{
-public:
-    SpectralBlurUnit() : Unit (fx::Type::spectralBlur) {}
-    void prepare (double sr, int) override
-    {
-        sampleRate = sr;
-        look = std::max (64, fx::latencySamples (fx::Type::spectralBlur, sr));
-        maxN = 1;
-        while (maxN * 2 <= look) maxN *= 2;
-        for (int s = 0; s < 3; ++s)
-        {
-            const int n = maxN >> (2 - s);
-            ffts[s].prepare (n);
-            windows[s].resize ((size_t) n);
-            for (int j = 0; j < n; ++j) windows[s][(size_t) j] = 0.5f - 0.5f * (float) std::cos (2.0 * 3.141592653589793 * j / n);
-        }
-        inSize = 1;
-        while (inSize < std::max (maxN, look + 1)) inSize <<= 1; // also the delayed input of the level match
-        accSize = 1;
-        while (accSize < look + maxN + 1) accSize <<= 1;
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            in[ch].assign ((size_t) inSize, 0.0f);
-            acc[ch].assign ((size_t) accSize, 0.0f);
-            dryDelay[ch].assign ((size_t) look, 0.0f);
-            smoothed[ch].assign ((size_t) (maxN / 2 + 1), 0.0f);
-            running[ch].assign ((size_t) (maxN / 2 + 1), {});
-            frozen[ch].assign ((size_t) (maxN / 2 + 1), { 1.0f, 0.0f });
-            steps[ch].assign ((size_t) (maxN / 2 + 1), { 1.0f, 0.0f });
-            previous[ch].assign ((size_t) (maxN / 2 + 1), { 1.0f, 0.0f });
-            spec[ch].assign ((size_t) (maxN / 2 + 1), {});
-        }
-        work.assign ((size_t) maxN, {});
-        power.assign ((size_t) (maxN / 2 + 1), 0.0f);
-        mags.assign ((size_t) (maxN / 2 + 1), 0.0f);
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            bandEnv[ch].assign ((size_t) (maxN / 2 + 1), 0.0f);
-            tailMag[ch].assign ((size_t) (maxN / 2 + 1), 0.0f);
-            bandSmooth[ch].assign ((size_t) (maxN / 2 + 1), 0.0f);
-        }
-        // the Diffuse curves: random values smoothed over about 1/3 octave, scaled to unit RMS, per side
-        std::uint32_t seed = 12345u;
-        const int minWidth = std::max (1, (int) std::lround (200.0 * maxN / sr));
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            const int bins = maxN / 2 + 1;
-            std::vector<float> raw ((size_t) bins);
-            for (auto& x : raw)
-            {
-                seed = seed * 1664525u + 1013904223u;
-                x = (float) ((double) (seed >> 8) / 16777216.0 * 2.0 - 1.0);
-            }
-            phaseCurve[ch].assign ((size_t) bins, 0.0f);
-            double sumSq = 1.0e-12;
-            for (int k = 0; k < bins; ++k)
-            {
-                const int w = std::max (minWidth, k / 8); // about 1/3 octave, at least 200 Hz (short group delays)
-                float s = 0.0f;
-                int count = 0;
-                for (int j = std::max (0, k - w); j <= std::min (bins - 1, k + w); ++j) { s += raw[(size_t) j]; ++count; }
-                phaseCurve[ch][(size_t) k] = s / (float) count;
-                sumSq += (double) phaseCurve[ch][(size_t) k] * phaseCurve[ch][(size_t) k];
-            }
-            const float rms = (float) std::sqrt (sumSq / bins);
-            for (auto& x : phaseCurve[ch]) x /= rms; // unit RMS: the offsets spread over several turns at Diffuse 100 %
-            offset[ch].assign ((size_t) bins, { 1.0f, 0.0f });
-        }
-        offsetDiffuse = -1.0f;
-        offsetN = 0;
-        reset();
-    }
-    void reset() noexcept override
-    {
-        for (int ch = 0; ch < 2; ++ch) std::fill (dryDelay[ch].begin(), dryDelay[ch].end(), 0.0f);
-        dryPos = 0;
-        resetWet();
-    }
-    void resetWet() noexcept override
-    {
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            std::fill (in[ch].begin(), in[ch].end(), 0.0f);
-            std::fill (acc[ch].begin(), acc[ch].end(), 0.0f);
-            std::fill (smoothed[ch].begin(), smoothed[ch].end(), 0.0f);
-            std::fill (bandEnv[ch].begin(), bandEnv[ch].end(), 0.0f);
-            std::fill (tailMag[ch].begin(), tailMag[ch].end(), 0.0f);
-            std::fill (bandSmooth[ch].begin(), bandSmooth[ch].end(), 0.0f);
-            std::fill (running[ch].begin(), running[ch].end(), std::complex<float> {});
-            std::fill (frozen[ch].begin(), frozen[ch].end(), std::complex<float> { 1.0f, 0.0f });
-            std::fill (steps[ch].begin(), steps[ch].end(), std::complex<float> { 1.0f, 0.0f });
-            std::fill (previous[ch].begin(), previous[ch].end(), std::complex<float> { 1.0f, 0.0f });
-        }
-        t = 0;
-        frames = 0;
-        sizeIndex = -1;
-        pending = -1;
-        fade = 1.0f;
-        muteLeft = 0;
-        inPower = outPower = 0.0f;
-        gain = 1.0f;
-    }
-    int latency() const noexcept override { return look; }
-    void delayDry (float* l, float* r, int n) noexcept override
-    {
-        for (int i = 0; i < n; ++i)
-        {
-            const float ol = dryDelay[0][(size_t) dryPos], orr = dryDelay[1][(size_t) dryPos];
-            dryDelay[0][(size_t) dryPos] = l[i];
-            dryDelay[1][(size_t) dryPos] = r[i];
-            dryPos = (dryPos + 1) % look;
-            l[i] = ol;
-            r[i] = orr;
-        }
-    }
-    void process (float* l, float* r, int n, const float* v, const Context&) noexcept override
-    {
-        blur = std::clamp (v[0] * 0.01f, 0.0f, 1.0f);
-        const float time = std::clamp (v[1] * 0.01f, 0.0f, 1.0f);
-        diffuse = std::clamp (v[2] * 0.01f, 0.0f, 1.0f);
-        const int want = std::clamp ((int) v[3], 0, 2);
-        if (sizeIndex < 0) sizeIndex = want;
-        else if (want != sizeIndex && pending < 0) pending = want;
-        const int frameN = maxN >> (2 - sizeIndex);
-        const double hopSeconds = (double) (frameN / 4) / sampleRate, tau = 4.0 * (double) time * time;
-        timeCoef = tau > 1.0e-4 ? (float) (1.0 - std::exp (-hopSeconds / tau)) : 1.0f;
-        bandCoef = (float) (1.0 - std::exp (-hopSeconds / 0.05));
-        riseCoef = (float) (1.0 - std::exp (-hopSeconds / 0.25));
-        const float powerCoef = onePole (0.3, sampleRate), gainCoef = onePole (1.0, sampleRate), fadeStep = 1.0f / 256.0f;
-        const int inMask = inSize - 1, accMask = accSize - 1;
-        for (int i = 0; i < n; ++i)
-        {
-            const float x[2] = { l[i], r[i] };
-            in[0][(size_t) (t & inMask)] = x[0];
-            in[1][(size_t) (t & inMask)] = x[1];
-            float y[2];
-            for (int ch = 0; ch < 2; ++ch)
-            {
-                auto& a = acc[ch][(size_t) ((t - look) & accMask)];
-                y[ch] = a;
-                a = 0.0f;
-            }
-            // FFT size change: fade out, switch, keep muted for one latency, fade in
-            if (pending >= 0)
-            {
-                fade = std::max (0.0f, fade - fadeStep);
-                if (fade <= 0.0f)
-                {
-                    sizeIndex = pending;
-                    pending = -1;
-                    for (int ch = 0; ch < 2; ++ch)
-                    {
-                        std::fill (acc[ch].begin(), acc[ch].end(), 0.0f);
-                        std::fill (smoothed[ch].begin(), smoothed[ch].end(), 0.0f);
-                        std::fill (bandEnv[ch].begin(), bandEnv[ch].end(), 0.0f);
-                        std::fill (tailMag[ch].begin(), tailMag[ch].end(), 0.0f);
-                        std::fill (bandSmooth[ch].begin(), bandSmooth[ch].end(), 0.0f);
-                        std::fill (previous[ch].begin(), previous[ch].end(), std::complex<float> { 1.0f, 0.0f });
-                        std::fill (running[ch].begin(), running[ch].end(), std::complex<float> {});
-                    }
-                    muteLeft = look;
-                }
-            }
-            else if (muteLeft > 0)
-                --muteLeft;
-            else
-                fade = std::min (1.0f, fade + fadeStep);
-            // level match: wet vs the input delayed by the latency (identical when nothing is shaped), held through silence
-            const float d0 = in[0][(size_t) ((t - look) & inMask)], d1 = in[1][(size_t) ((t - look) & inMask)];
-            inPower += (0.5f * (d0 * d0 + d1 * d1) - inPower) * powerCoef;
-            outPower += (0.5f * (y[0] * y[0] + y[1] * y[1]) - outPower) * powerCoef;
-            if (inPower > 1.0e-7f && outPower > 1.0e-9f)
-                gain += (std::clamp (std::sqrt (inPower / outPower), 0.5f, 4.0f) - gain) * gainCoef;
-            l[i] = y[0] * fade * gain;
-            r[i] = y[1] * fade * gain;
-            ++t;
-            const int curN = maxN >> (2 - sizeIndex);
-            if (t % (curN / 4) == 0) frame (curN);
-        }
-    }
-    double silentGapSeconds() const noexcept override { return (double) look / sampleRate; } // the first output arrives one latency late
-
-private:
-    void frame (int frameN) noexcept
-    {
-        const int s = 2 - (int) std::lround (std::log2 ((double) maxN / frameN));
-        const auto& w = windows[(size_t) s];
-        const int inMask = inSize - 1, accMask = accSize - 1, half = frameN / 2;
-        auto* z = work.data();
-        for (int j = 0; j < frameN; ++j)
-        {
-            const auto idx = (size_t) ((t - frameN + j) & inMask);
-            z[j] = { in[0][idx] * w[(size_t) j], in[1][idx] * w[(size_t) j] };
-        }
-        ffts[s].run (z, false);
-        // split the shared spectrum into left and right (bins 0..N/2)
-        for (int k = 0; k <= half; ++k)
-        {
-            const auto zk = z[k], zn = std::conj (z[(frameN - k) & (frameN - 1)]);
-            spec[0][(size_t) k] = 0.5f * (zk + zn);
-            spec[1][(size_t) k] = std::complex<float> (0.0f, -0.5f) * (zk - zn);
-        }
-        ++frames;
-        if (std::abs (diffuse - offsetDiffuse) > 1.0e-4f || frameN != offsetN) updateOffsets (frameN);
-        for (int ch = 0; ch < 2; ++ch) shape (ch, half);
-        // back to one complex spectrum: Y = YL + i YR, Hermitian halves
-        for (int k = 0; k <= half; ++k)
-        {
-            const auto yl = spec[0][(size_t) k], yr = spec[1][(size_t) k];
-            z[k] = yl + std::complex<float> (0.0f, 1.0f) * yr;
-            if (k > 0 && k < half) z[frameN - k] = std::conj (yl) + std::complex<float> (0.0f, 1.0f) * std::conj (yr);
-        }
-        ffts[s].run (z, true);
-        const float scale = 1.0f / (1.5f * (float) frameN);
-        for (int j = 0; j < frameN; ++j)
-        {
-            const auto idx = (size_t) ((t - frameN + j) & accMask);
-            const float g = w[(size_t) j] * scale;
-            acc[0][idx] += z[j].real() * g;
-            acc[1][idx] += z[j].imag() * g;
-        }
-    }
-    // fixed phase offset per bin: smooth random curve over frequency (RMS pi x Diffuse, from 300 Hz up to full
-    // at 1.5 kHz), its own per side
-    void updateOffsets (int frameN) noexcept
-    {
-        offsetDiffuse = diffuse;
-        offsetN = frameN;
-        const int half = frameN / 2, stride = maxN / frameN;
-        const double binHz = sampleRate / frameN;
-        for (int ch = 0; ch < 2; ++ch)
-            for (int k = 0; k <= half; ++k)
-            {
-                // no spread in the bass and low mids: full from 1.5 kHz (mono-compatible lows, no rumble)
-                const float ramp = (float) std::clamp ((k * binHz - 300.0) / 1200.0, 0.0, 1.0);
-                offset[ch][(size_t) k] = std::polar (1.0f, diffuse * ramp * 3.14159265f * phaseCurve[ch][(size_t) (k * stride)]);
-            }
-    }
-    // Time / Blur act on the tail only: what has faded from a bin since it was louder (an envelope per bin
-    // that rises at once and decays with Time). The present sound passes untouched, so a held chord stays as
-    // clean as the input; a chord change or a release leaves a decaying spectral tail. Holding or re-phasing
-    // the whole signal instead turned the beating inside each bin (detuned voices) into a grainy floor
-    // (-87 -> -49 dB on a held detuned chord). A bin's tail only builds while its +-100 Hz band (averaged over
-    // 50 ms) has fallen clearly below its own envelope, and swells in over ~0.25 s, so chorus wobble, beating
-    // and noisy parts leave no grains. Blur then spreads that tail across frequency.
-    void shape (int ch, int half) noexcept
-    {
-        const float binHz = (float) (sampleRate / (2.0 * half));
-        auto& X = spec[ch];
-        auto& env = smoothed[ch];
-        auto& tailPhase = running[ch];
-        auto& held = frozen[ch];
-        auto& step = steps[ch];
-        auto& prevUnit = previous[ch];
-        const float decay = 1.0f - timeCoef;
-        auto& bandE = bandEnv[ch];
-        auto& tm = tailMag[ch];
-        const int w = std::max (1, (int) std::lround (100.0f / binHz)); // +-100 Hz
-        constexpr float dropFactor = 6.0f; // the band must fall ~8 dB below its envelope
-        for (int k = 0; k <= half; ++k)
-        {
-            const auto xk = X[(size_t) k];
-            const float xa = std::abs (xk);
-            mags[(size_t) k] = xa * xa;
-            // the input's phase step since the last frame (phase vocoder), kept while the bin is silent
-            if (xa > 1.0e-9f)
-            {
-                const auto u = xk / xa;
-                step[(size_t) k] = u * std::conj (prevUnit[(size_t) k]);
-                prevUnit[(size_t) k] = u;
-            }
-            float& e = env[(size_t) k];
-            e = std::max (xa, e * decay);
-            // while the bin is near its envelope the tail follows the input's phase and frequency; once it has
-            // faded, the tail rings on at the frequency it last had (a decaying tone, coherent across the bins
-            // of one partial)
-            auto& ph = tailPhase[(size_t) k];
-            if (xa >= 0.5f * e && xa > 1.0e-12f)
-            {
-                held[(size_t) k] = step[(size_t) k];
-                const auto pulled = ph * held[(size_t) k] + xk / xa; // eased towards the input: no phase jumps
-                const float pa = std::abs (pulled);
-                ph = pa > 1.0e-6f ? pulled / pa : xk / xa;
-            }
-            else
-                ph *= held[(size_t) k];
-        }
-        // a bin feeds the tail only when its neighbourhood (+-100 Hz) has faded too: a partial that wanders a
-        // bin or two (chorus, vibrato, detune) or beats inside a bin does not; a chord change or release does
-        float band = 0.0f;
-        for (int j = 0; j <= std::min (w, half); ++j) band += mags[(size_t) j];
-        for (int k = 0; k <= half; ++k)
-        {
-            if (k + w <= half && k > 0) band += mags[(size_t) (k + w)];
-            if (k - w - 1 >= 0) band -= mags[(size_t) (k - w - 1)];
-            // the band power averaged over a few frames, so the random dips of noisy parts do not count as fades
-            float& bs = bandSmooth[ch][(size_t) k];
-            bs += (std::max (0.0f, band) - bs) * bandCoef;
-            const float bandA = std::sqrt (bs);
-            float& be = bandE[(size_t) k];
-            be = std::max (bandA, be * decay);
-            const float gate = be > 1.0e-12f ? std::clamp (1.0f - dropFactor * bs / (be * be), 0.0f, 1.0f) : 0.0f;
-            const float e = env[(size_t) k];
-            const float target = std::sqrt (std::max (0.0f, e * e - mags[(size_t) k]) * gate);
-            float& m = tm[(size_t) k];
-            m += (target - m) * (target > m ? riseCoef : 1.0f); // swells in over ~0.25 s: short dips leave no grains
-            power[(size_t) k] = m * m;
-        }
-        if (blur > 0.0f)
-        {
-            // Blur: the tail spreads across frequency (forward-backward one-pole across bins, width ~ 0.08 x bin
-            // index at Blur 100 %, about constant-Q); energy is preserved
-            float state = power[0];
-            for (int k = 0; k <= half; ++k)
-            {
-                const float c = 1.0f / (1.0f + blur * 0.08f * (float) k);
-                state += (power[(size_t) k] - state) * c;
-                power[(size_t) k] = state;
-            }
-            state = power[(size_t) half];
-            for (int k = half; k >= 0; --k)
-            {
-                const float c = 1.0f / (1.0f + blur * 0.08f * (float) k);
-                state += (power[(size_t) k] - state) * c;
-                power[(size_t) k] = state;
-            }
-        }
-        for (int k = 0; k <= half; ++k)
-        {
-            const auto xk = X[(size_t) k];
-            std::complex<float> y = xk + tailPhase[(size_t) k] * std::sqrt (power[(size_t) k]);
-            if (diffuse > 0.0f && k > 0 && k < half) y *= offset[ch][(size_t) k];
-            if (k == 0 || k == half) y = { y.real(), 0.0f }; // DC / Nyquist stay real
-            // the bass stays untouched (below 100 Hz, fading in up to 200 Hz): reshaping the low bins broke
-            // the cancelling leakage under the lowest partials and added a sub-bass roar (+15..23 dB at 30-60 Hz)
-            const float hz = (float) k * binHz;
-            if (hz < 200.0f)
-            {
-                const float a = std::clamp ((hz - 100.0f) / 100.0f, 0.0f, 1.0f);
-                y = xk + (y - xk) * a;
-            }
-            X[(size_t) k] = y;
-        }
-    }
-
-    double sampleRate = 48000.0;
-    int look = 4096, maxN = 4096, inSize = 4096, accSize = 8192;
-    ComplexFft ffts[3];
-    std::vector<float> windows[3];
-    std::vector<float> in[2], acc[2], dryDelay[2], smoothed[2];
-    std::vector<std::complex<float>> running[2], frozen[2], steps[2], previous[2], spec[2], work;
-    std::vector<float> power, mags, bandEnv[2], tailMag[2], bandSmooth[2];
-    std::vector<float> phaseCurve[2];
-    std::vector<std::complex<float>> offset[2];
-    float offsetDiffuse = -1.0f;
-    int offsetN = 0;
-    std::int64_t t = 0, frames = 0;
-    int dryPos = 0, sizeIndex = -1, pending = -1, muteLeft = 0;
-    float fade = 1.0f, blur = 0.0f, diffuse = 0.0f, timeCoef = 1.0f, bandCoef = 0.2f, riseCoef = 0.04f, inPower = 0.0f, outPower = 0.0f, gain = 1.0f;
 };
 } // namespace sonoveil::dsp::fxunits

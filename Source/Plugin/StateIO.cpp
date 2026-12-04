@@ -171,6 +171,8 @@ Decoded decode (const void* data, int sizeInBytes)
     }
     // Phase 1-3 states carry the prototype FX ids (proto.*): convert them (D-038)
     fx::migrateProtoFx (d.entries, d.meta.routes);
+    // an FX type removed before the first release (Spectral Blur, 55) is Off, not clamped into another type (D-076)
+    fx::migrateRemovedTypes (d.entries, d.meta.routes);
     // An element that is there holds a JSON object. (An empty <MODDATA/> parses as "no value", which the
     // shape reader takes for "absent": the shapes would silently become the defaults.)
     const auto jsonObjectOf = [&d] (const juce::XmlElement& element, juce::var& v) {

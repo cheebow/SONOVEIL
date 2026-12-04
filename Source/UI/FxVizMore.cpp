@@ -153,7 +153,6 @@ void FxViz::paintSpecial (juce::Graphics& g, juce::Rectangle<float> r)
     else if (t == T::bitCrusher) paintBitCrusher (g, r);
     else if (t == T::lofi) paintLofi (g, r);
     else if (is ({ T::resonator, T::combFilter, T::formantFilter })) paintResonant (g, r);
-    else if (t == T::spectralBlur) paintBlur (g, r);
     else if (t == T::transientShaper) paintTransient (g, r);
     else if (is ({ T::tranceGate, T::volumeShaper })) paintPattern (g, r);
     else if (t == T::sidechainDucker) paintDucker (g, r);
@@ -742,53 +741,6 @@ void FxViz::paintResonant (juce::Graphics& g, juce::Rectangle<float> r)
     if (text.isNotEmpty()) label (g, r.withHeight (14.0f), text, juce::Justification::centredLeft);
     for (size_t i = 0; i < handles.size(); ++i)
         handle (g, handles[i].pos, (int) i, t == T::formantFilter ? (i == 0 ? juce::String() : juce::String ("Shift")) : juce::String());
-}
-
-// ---------------------------------------------------------------------------- Spectral Blur
-void FxViz::paintBlur (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    const float blur = get (key ("blur")) / 100.0f, time = get (key ("time")) / 100.0f, diffuse = get (key ("diffuse")) / 100.0f;
-    const LogAxis ax { r, 50.0f, 16000.0f };
-    ax.grid (g);
-    const float base = r.getBottom() - 14.0f, height = r.getHeight() - 34.0f;
-    // the input: a few sharp partials; the output: the same smeared across frequency (Blur) and time
-    auto sharp = [] (float oct) {
-        float s = 0.0f;
-        for (int n = 1; n <= 24; ++n)
-        {
-            const float d = oct - std::log2 (220.0f * (float) n / 50.0f);
-            s += std::exp (-d * d / (2.0f * 0.012f * 0.012f)) / std::sqrt ((float) n);
-        }
-        return juce::jmin (1.0f, s);
-    };
-    const float sigma = 0.02f + 0.6f * blur;
-    auto blurred = [&] (float oct) {
-        float s = 0.0f, w = 0.0f;
-        for (int i = -20; i <= 20; ++i)
-        {
-            const float d = (float) i / 20.0f * 3.0f * sigma, k = std::exp (-d * d / (2.0f * sigma * sigma));
-            s += k * sharp (oct + d);
-            w += k;
-        }
-        return juce::jmin (1.0f, s / w * (1.0f + 6.0f * blur));
-    };
-    const float octs = std::log2 (16000.0f / 50.0f);
-    auto octOf = [&] (float x) { return (x - r.getX()) / r.getWidth() * octs; };
-    juce::Path in = curvePath (r, 400, [&] (float x) { return base - height * sharp (octOf (x)); });
-    g.setColour (col::text.withAlpha (0.35f));
-    g.strokePath (in, juce::PathStrokeType (1.2f));
-    juce::Random rnd (3);
-    for (int layer = 3; layer >= 0; --layer) // later frames (time smear), fainter and lower
-    {
-        if (layer > 0 && time < 0.05f) continue;
-        const float drop = (float) layer * 12.0f * time, fade = layer == 0 ? 1.0f : 0.5f * time / (float) layer;
-        juce::Path out = curvePath (r, 200, [&] (float x) {
-            return base + drop - height * blurred (octOf (x)) * (1.0f - 0.18f * (float) layer) * (1.0f + 0.12f * diffuse * (rnd.nextFloat() - 0.5f));
-        });
-        strokeCurve (g, out, tok.accent.withAlpha (juce::jmin (1.0f, fade)), base + drop, r, layer == 0 ? 0.16f : 0.0f, layer == 0 ? 2.2f : 1.2f);
-    }
-    label (g, r.withHeight (14.0f), "Blur " + juce::String (juce::roundToInt (blur * 100.0f)) + " % (smeared across pitch)   Time " + juce::String (juce::roundToInt (time * 100.0f))
-           + " % (lingering)   faint: the input", juce::Justification::centredLeft);
 }
 
 // ---------------------------------------------------------------------------- Transient Shaper

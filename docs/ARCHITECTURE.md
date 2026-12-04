@@ -11,7 +11,7 @@ Source/
     ValueText.*             入力された値と数値の文字列の解釈（文字列の全体が値のときだけ受け付ける。ロケール非依存）
   DSP/                  JUCE非依存（sonoveil_core）
     EngineParams.*          registryの値→エンジン用の構造体（ブロックごと、RT安全）
-    Engine.*                ボイス割当、4スロット×5方式（VA/FM/WT/Noise/Additive）、Global LFOと変調の評価、2倍オーバーサンプリング、レイヤーミキサー、FXバス（レイヤーのインサート、センドA/B、Master）とレイテンシ補償
+    Engine.*                ボイス割当、4スロット×5方式（VA/FM/WT/Noise/Additive）、Global LFOと変調の評価、2倍オーバーサンプリング、レイヤーミキサー、FXバス（レイヤーのインサート、センドA/B、Master）。レイテンシ補償の構造は残るが、D-076以降は常に0
     Voice/                  オシレーター（PolyBLEP）、ADSR（Attackカーブ付き）、SVFフィルター、ハーフバンド、内蔵ウェーブテーブル
     FX/FxRack.*             32スロット×7バス、ユニットの受け渡し（非RTで生成）、順序のフェード、tail spillover、無音時の休止（D-037、D-040）
     FX/FxUnits.h            FXユニット：Reverb（Hall / Room / Plate）、Delay（Stereo / Ping Pong）、Chorus / Ensemble、Parametric / Tilt EQ、Compressor、Limiter（先読み）、Stereo Imager
@@ -60,7 +60,7 @@ scripts/                build / test / validate
 
 信号の流れ（Phase 4A）：
 ```text
-ボイス → レイヤーバス → DCブロッカー → リズムゲート → レイヤーのインサートFX（4スロット）→ レイテンシ補償
+ボイス → レイヤーバス → DCブロッカー → リズムゲート → レイヤーのインサートFX（4スロット）→ レイテンシ補償（D-076以降は常に0）
       → LayerSpace（Depthの送り → Send A）→ Level / Pan / Width ─┬→ ドライ
                                                               ├→ Send A（ポストフェーダー）→ 4スロット → Return ×（GlobalのDepth）
                                                               └→ Send B（ポストフェーダー）→ 4スロット → Return
@@ -80,6 +80,6 @@ Core/FxTypes（JUCE非依存）：タイプの一覧、P1〜P8の意味、順序
 - 1つの音色の適用（状態の復元、プリセットの読み込み、ルート・形・パターンの編集、FXの要求とレイテンシ、`prepareToPlay`）は、非RTの再帰ロック `applyLock` の中で最初から最後まで行う。ロックの順序は `callbackLock` → `applyLock` → `stateLock` またはFXラックのロック。
 - ホストは `get / setStateInformation` をメッセージスレッド以外から呼べる（音声コールバックからは不可）。有効な状態はその場でDSPと取得用スナップショットへ反映し、モデルは世代つきの保留としてメッセージスレッドを待つ。メッセージスレッドは、モデルを変える前に保留を引き取る。
 - 状態の復元では、無音のFXスロットは次のブロックでフェードなしに新しいユニットを採用する。鳴っているスロットは10 msのフェードを経る。
-- **`applyLock` を持ったまま、ホストを呼ばない（D-074）。** `applyLock` は `ApplyScope` を通してだけ取れる。その中では、パラメーターの値（APVTSと画面のリスナーを含む）とレイテンシー（`setLatencySamples`）を確定し、ホスト向けの通知（値、ジェスチャー、`audioProcessorChanged`）だけを `Plugin/HostNotifier` が貯める。そのスレッドが最も外側のロックを離したあと、同じスレッドで、同じ順序で渡す（適用を呼んだ関数が戻る前。メッセージループには頼らない）。貯めたあとに別の音色が適用されていた値は、古い値ではなく、そのパラメーターのいまの値を渡す。レイテンシーの通知は必ず渡す。通常の編集とオートメーションは貯めない。
-- **未解決の既知の問題（L-1、D-075）：JUCE のレイテンシーのデータ競合。** JUCE 9.0.6 の `latencySamples` は素の `int` で、`getLatencySamples()` は仮想関数ではない。書き込みは `applyLock` の中だが、ラッパーとホストの読み取りはロックの外にある。あるスレッドが通知を渡している間に、別のスレッドがレイテンシーの違う音色を適用すると、読み取りと書き込みが重なる（C++ のデータ競合、未定義動作）。通知時の読み取りは、中継の導入でロックの外に出た経路。ホストが任意の時点で読む経路は、それ以前からある。VST3 ラッパーの `lastLatencySamples` にも同じ可能性がある（ソースの読み取り）。公開 API では、ホストを呼ぶ間ロックを持たない限り閉じられない。**JUCE は改変しない**ので、解消していない。詳細と再検証の手順は `docs/JUCE_LATENCY_THREAD_SAFETY.md`、再現は `scripts/verify_juce_latency_race.sh`（通常のテストには含めない）。
+- **`applyLock` を持ったまま、ホストを呼ばない（D-074）。** `applyLock` は `ApplyScope` を通してだけ取れる。その中では、パラメーターの値（APVTSと画面のリスナーを含む）を確定し、ホスト向けの通知（値、ジェスチャー、`audioProcessorChanged`）だけを `Plugin/HostNotifier` が貯める。そのスレッドが最も外側のロックを離したあと、同じスレッドで、同じ順序で渡す（適用を呼んだ関数が戻る前。メッセージループには頼らない）。貯めたあとに別の音色が適用されていた値は、古い値ではなく、そのパラメーターのいまの値を渡す。（D-076以降、レイテンシーの通知はない。）通常の編集とオートメーションは貯めない。
+- **L-1（JUCE のレイテンシーのデータ競合）は設計で回避（D-076）。** JUCE 9.0.6 の `latencySamples` は素の `int` で、読み書きに同期がない（JUCE の問題は未解決のまま。`docs/JUCE_LATENCY_THREAD_SAFETY.md`）。SONOVEIL はレイテンシーを持たず、`setLatencySamples` を一度も呼ばない（JUCE の初期値 0 のまま）。構築後に書き込みがないので、ラッパーやホストがどのスレッドから読んでも競合しない。`Tests/ZeroLatencyTests.cpp`（`zerolatency`）が、どの経路でもレイテンシーが 0 で、通知もないことと、以前の再現（X1、X2a、X2b）を TSan で確かめる。レイテンシーを持つ FX を加えると L-1 が戻る（D-076）。
 - プロセッサーの破棄は、すべての呼び出しが戻ってから（ホストの責任）。実行中のタイマー／非同期コールバックは `callbackLock`（再帰ロック）で、ホストへの通知の終わりまで待つ。通知の中でホストがメッセージループを回すと、同じスレッドでタイマーや非同期更新がもう一度走る（外側は自分の処理を終えていて、`applyLock` を持っていない）。

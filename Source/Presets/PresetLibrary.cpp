@@ -172,6 +172,8 @@ juce::String parse (const juce::String& jsonText, Preset& out, bool metadataOnly
     }
     // Presets written before Phase 4A use the prototype FX ids (proto.*): convert them (D-038)
     fx::migrateProtoFx (out.parameters, out.routes);
+    // an FX type removed before the first release (Spectral Blur, 55) is Off, not clamped into another type (D-076)
+    fx::migrateRemovedTypes (out.parameters, out.routes);
     // modulation shapes (Phase 4B); older files kept Step Seq 1's steps as parameters (D-042)
     if (const auto md = payload->getProperty ("modData"); ! md.isVoid())
     {

@@ -19,4 +19,13 @@ namespace sonoveil::fx
 {
 // Returns true if anything was migrated. Entries are physical values (state / preset convention).
 bool migrateProtoFx (std::vector<state::Entry>& entries, std::vector<mod::Route>& routes);
+
+// FX type numbers that were removed before the first release. 55 was Spectral Blur (D-076: SONOVEIL
+// reports no latency). Validation would clamp it into range - to 54, Multiband Stereo Imager - so it is
+// turned into Off first. Its routes to the slot's type parameters (p1..p8) are dropped: they meant the
+// removed effect and would move whatever type is put in that slot later. Nothing else changes (the
+// slot's on / mix / in / out and their routes, other slots, other types). Returns how many slots it
+// turned off. Run before validation, on every path that reads entries (host state, presets).
+inline constexpr int removedSpectralBlurType = 55;
+int migrateRemovedTypes (std::vector<state::Entry>& entries, std::vector<mod::Route>& routes);
 } // namespace sonoveil::fx

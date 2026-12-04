@@ -1,6 +1,6 @@
 // Host state against everything else that replaces the sound (docs/PRE_RELEASE_QUALITY_FIX_REPORT.md
 // R-01 .. R-03): the order of restores and preset loads, a rejected state next to a valid one that
-// waits, numbers out of range, and the first block after a restore (FX and latency).
+// waits, numbers out of range, and the first block after a restore (FX; the latency is always 0, D-076).
 // The tests run on the message thread without a message loop: "the message thread is stopped" is the
 // normal condition here, and a std::thread stands in for the host's state thread.
 #include "Core/ParameterRegistry.h"
@@ -110,17 +110,6 @@ void makeSoundA (SonoveilAudioProcessor& p)
     meta.macroNames[0] = "Glow";
     p.setCurrentSoundMetadata (meta);
     setValue (p, "macro.sound.1", 10.0f);
-}
-
-int factoryIndexWithLatency()
-{
-    const auto& f = presets::factory();
-    for (size_t i = 0; i < f.size(); ++i)
-    {
-        const auto r = state::validate (state::currentStateVersion, f[i].parameters);
-        if (r.ok && dsp::Engine::fxLatencyFor (r.values, 48000.0) > 0) return (int) i;
-    }
-    return -1;
 }
 
 juce::MemoryBlock stateOf (const std::function<void (SonoveilAudioProcessor&)>& make)
@@ -454,13 +443,19 @@ public:
             }
         }
 
-        const int latencySound = factoryIndexWithLatency();
-        beginTest ("R-03: a state restored after prepare, message thread stopped: the first note and the latency are those of the state restored before prepare");
+        // A factory sound with a Limiter on Master 5 that limits (-12 dB): an effect unit the restore must have in
+        // place from its first sample. Before D-076 this was a factory sound with a look-ahead effect (Spectral
+        // Blur, a latency); no effect has a latency now, so the latency checks below expect 0 everywhere.
+        const auto limitedSound = stateOf ([] (SonoveilAudioProcessor& x) {
+            x.loadFactoryPreset (7);
+            setValue (x, "fx.master.5.type", (float) fx::Type::limiter);
+            setValue (x, "fx.master.5.p1", fx::normalised (fx::Type::limiter, 0, -12.0f));
+        });
+        beginTest ("R-03: a state restored after prepare, message thread stopped: the first note is that of the state restored before prepare; no latency");
         {
-            expect (latencySound >= 0, "a factory sound with a look-ahead effect exists");
-            // sounds with modulation, a custom pattern and a look-ahead effect; the processor starts from Init
-            // (other effects, other latency) and nobody but the host thread and the audio thread touches it
-            std::vector<juce::MemoryBlock> states { blobA, blobB, stateOf ([&] (SonoveilAudioProcessor& x) { x.loadFactoryPreset (juce::jmax (0, latencySound)); }),
+            // sounds with modulation, a custom pattern and a limiting effect; the processor starts from Init
+            // (other effects) and nobody but the host thread and the audio thread touches it
+            std::vector<juce::MemoryBlock> states { blobA, blobB, limitedSound,
                                                     stateOf ([] (SonoveilAudioProcessor& x) { x.loadFactoryPreset (61); }),
                                                     stateOf ([] (SonoveilAudioProcessor& x) { x.loadFactoryPreset (104); }) };
             for (const int blockSize : { 1, 64, 256, 1024 })
@@ -488,7 +483,8 @@ public:
                         }
                         onHostThread ([&] { p.setStateInformation (blob.getData(), (int) blob.getSize()); });
                         const auto label = "sound " + juce::String ((int) s) + ", block " + juce::String (blockSize) + (silenceFirst ? ", after silent blocks" : "");
-                        expectEquals (p.getLatencySamples(), reference.getLatencySamples(), label + ": latency");
+                        expectEquals (p.getLatencySamples(), 0, label + ": latency (D-076: always 0)");
+                        expectEquals (reference.getLatencySamples(), 0, label + ": latency of the reference");
                         const auto got = renderChord (p, blockSize, blocks);
                         if (! silenceFirst) expectEquals (largestDifference (got, wanted), 0.0f, label + ": the first note differs");
                         else
@@ -506,15 +502,13 @@ public:
                 }
         }
 
-        beginTest ("R-03: restores one after the other from a host thread: the last one's sound and latency");
-        if (latencySound >= 0)
+        beginTest ("R-03: restores one after the other from a host thread: the last one's sound; no latency");
         {
-            const auto withLatency = stateOf ([&] (SonoveilAudioProcessor& x) { x.loadFactoryPreset (latencySound); });
             for (const int blockSize : { 1, 64, 256, 1024 })
-                for (const bool lastHasLatency : { true, false })
+                for (const bool lastIsLimited : { true, false })
                 {
-                    const auto& last = lastHasLatency ? withLatency : blobA;
-                    const auto& first = lastHasLatency ? blobA : withLatency;
+                    const auto& last = lastIsLimited ? limitedSound : blobA;
+                    const auto& first = lastIsLimited ? blobA : limitedSound;
                     SonoveilAudioProcessor reference;
                     reference.setStateInformation (last.getData(), (int) last.getSize());
                     reference.setPlayConfigDetails (0, 2, 48000.0, blockSize);
@@ -526,8 +520,7 @@ public:
                         p.setStateInformation (first.getData(), (int) first.getSize());
                         p.setStateInformation (last.getData(), (int) last.getSize());
                     });
-                    expectEquals (p.getLatencySamples(), reference.getLatencySamples(), "latency after two restores, block " + juce::String (blockSize));
-                    expect ((p.getLatencySamples() > 0) == lastHasLatency);
+                    expectEquals (p.getLatencySamples(), 0, "latency after two restores, block " + juce::String (blockSize));
                     const int blocks = juce::jmax (8, 4096 / blockSize);
                     expectEquals (largestDifference (renderChord (p, blockSize, blocks), renderChord (reference, blockSize, blocks)), 0.0f,
                                   "sound after two restores, block " + juce::String (blockSize));
@@ -562,13 +555,13 @@ public:
                     };
                     values.slots[(size_t) slot].type = (int) fx::Type::chorus;
                     for (int b = 0; b < 8; ++b) run (sounding ? 0.5f : 0.0f);
-                    // the sound changes: a limiter (look-ahead: its latency shows that the unit is in place)
+                    // the sound changes: a limiter (slotUnitType shows when that unit is in place)
                     types[(size_t) slot] = (int) fx::Type::limiter;
                     values.slots[(size_t) slot].type = (int) fx::Type::limiter;
                     if (wholeState) rack.requestSnap (types);
                     else rack.request (types);
                     run (sounding ? 0.5f : 0.0f);
-                    const bool adoptedAtOnce = rack.busLatency (fx::busMaster) > 0;
+                    const bool adoptedAtOnce = rack.slotUnitType (slot) == (int) fx::Type::limiter;
                     const auto label = juce::String (sounding ? "sounding" : "silent") + (wholeState ? ", restored state" : ", preset change");
                     if (sounding) expect (! adoptedAtOnce, label + ": the old unit was cut off without its fade");
                     else if (wholeState) expect (adoptedAtOnce, label + ": the new unit waits for a fade nobody hears");
@@ -598,7 +591,7 @@ public:
                         continue;
                     }
                     for (int b = 0; b < 40; ++b) run (sounding ? 0.5f : 0.0f); // 10 ms out, then in
-                    expect (rack.busLatency (fx::busMaster) > 0, label + ": the new unit never arrived");
+                    expect (rack.slotUnitType (slot) == (int) fx::Type::limiter, label + ": the new unit never arrived");
                     rack.collect();
                 }
         }
