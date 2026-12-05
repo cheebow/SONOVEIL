@@ -19,8 +19,9 @@
 - 数値上限は暫定だが、仕様変更は理由と影響を記録し、重大な変更はユーザーに提示する。
 - 自動テストと聴感確認を区別する。聴感確認していないものを確認済みと言わない。
 
-## CheebowAudioKit SDK への依存（docs/DECISIONS.md D-078）
+## CheebowAudioKit SDK への依存（docs/DECISIONS.md D-078、D-079）
 - パラメーターの記述子と値の変換（ParameterDescriptor）、状態の検証（StateValidation）、JSON の数値の検査（jsonHasUnsafeNumber）は CheebowAudioKit SDK の Core を使う。`CMakeLists.txt` で SDK の完全なコミットを固定し、構成のときに中身を確かめる（`<ビルド>/sonoveil-kit-source.txt` の `kind=sdk`）。SDK の側を直接直さない（直すのは CheebowAudioKit の開発リポジトリー）。ValueText・NumberText（値の入力の解釈）、状態の移行（FxMigration・ModData）、パラメーターの表は製品のもの。
+- シリーズ共通の UI（テーマと LookAndFeel、ノブ・スライダー・選択・トグル、ヘッダー、状態の行、メニューとダイアログ、キーボードフォーカスの見張り、ホイール）は SDK の `CheebowAudioKit::juce_ui` を使う（SDK 0.5.0 から。JUCE は SONOVEIL のものを Kit が使う）。`Source/UI/Common/` は、その上に SONOVEIL のもの（トークンとロゴ、モジュレーションのリング、HostKnob のドロップでの割り当て、値の文字列、ヘッダーの設定）を足す薄い層。ページ・ブラウザー・モジュレーション・FX の画面は製品のもの。共通の部品の見た目や操作を変えたいときは、Kit の側で直す（製品の中で同じ部品を作り直さない）。キーを使う部品（プリセットのリストの矢印キー）は `allowKeyboardFocus` で許す。
 - 構成では `-DSONOVEIL_COPY_PLUGIN=OFF` を別の引数で渡す（既定は ON）。`-DFETCHCONTENT_FULLY_DISCONNECTED=ON` は使わない（SDK を取得できない）。公開前の SDK は `-DSONOVEIL_KIT_SDK_REPOSITORY=file://<ローカルの SDK のリポジトリー>`、Kit と一緒に変えるときだけ `-DFETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT=<手元の CheebowAudioKit>`。配布用ビルド（`-DSONOVEIL_DISTRIBUTION_BUILD=ON`、`scripts/package.sh`）は手元の Kit を拒否し、固定した SDK だけを使う（`scripts/test_cmake_guards.sh`）。
 
 ## 製品の最優先事項

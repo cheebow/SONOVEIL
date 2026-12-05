@@ -25,7 +25,8 @@ Source/
   Plugin/CheckedParameter.h  値にならない文字列を受け付けないfloatパラメーター（UIは現在値を保ち、ホストへは現在値を返す）
   PluginProcessor.*     APVTSをregistryから生成。processBlockは無音と出力段のみ
   PluginEditor.*        Header / SimplePage / AdvancedPage / ヘルプ行 / 鍵盤（Standaloneのみ）
-  UI/Common/            シリーズ共通部品（Theme・Widgets・Header）。製品の差分はThemeTokensで注入
+  UI/Common/            シリーズ共通部品。CheebowAudioKit SDK の共通 UI（CheebowAudioKit::juce_ui）の上に、SONOVEIL のトークンとロゴ、
+                        モジュレーションのリング（SeriesLookAndFeel）、HostKnob（ドロップでの割り当て、値の文字列）、ヘッダーの設定を足す（D-079）
   UI/Pages.*            Simpleページ、Advancedのタブ
   UI/AdvancedPages.*    LAYERS / MODULATION（ParamSectionがregistryから操作部品を作る）
   UI/FxPage.*           FXタブ：バス選択、チェーンの行（ドラッグで並べ替え、On、右クリックで複製・クリア）、スロットの編集、センド / リターン
@@ -40,6 +41,7 @@ scripts/                build / test / validate
 ```
 
 依存の向き：Core → Plugin/StateIO → Processor → UI。CoreはJUCEにもUIにも依存しない。UI/CommonはProcessorに依存しない（APVTSだけを受け取る）。
+エディターのダイアログは、それを出した部品（エディター、ブラウザー、FXページ）の `DialogOwner` が持ち、部品と一緒に閉じる（答えは捨てる）。メニューは出した部品のテーマで描く。キーボードフォーカスはエディターの `KeyboardFocusGuard` が見張り、文字の入力欄とプリセットのリスト以外のフォーカスをエディターへ移す（キーはホストのもの）。
 
 スレッド：
 - 音声スレッドは、ブロックの先頭でAPVTSのraw値を読み、`EngineParams` に写す。確保・ロック・I/Oは行わない。

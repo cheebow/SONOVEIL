@@ -50,6 +50,6 @@ scripts/test.sh debug       # ユニットテスト
 scripts/validate.sh Debug   # auval + pluginval
 ```
 JUCE 9.0.6 は初回の configure で `external/_deps` にダウンロードされる。
-[CheebowAudioKit SDK](https://github.com/cheebow/CheebowAudioKit-SDK)（パラメーターの記述子と値の変換、保存した状態の検証、JSON の数値の検査）も、configure のときに `CMakeLists.txt` で固定したコミットを取得し、中身を確かめる（ネットワークが必要。CMake 3.25 以上）。
+[CheebowAudioKit SDK](https://github.com/cheebow/CheebowAudioKit-SDK)（パラメーターの記述子と値の変換、保存した状態の検証、JSON の数値の検査、シリーズ共通の UI）も、configure のときに `CMakeLists.txt` で固定したコミットを取得し、中身を確かめる（ネットワークが必要。CMake 3.25 以上）。
 
 ライセンス：AGPL-3.0（当面。`docs/DECISIONS.md` D-002）。
