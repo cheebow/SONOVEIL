@@ -6,6 +6,8 @@
 #include "Presets/FxDataJson.h"
 #include "Presets/ModDataJson.h"
 
+#include <cheebow/audio/JsonSafety.h>
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace sonoveil::stateio
@@ -177,7 +179,7 @@ Decoded decode (const void* data, int sizeInBytes)
     // shape reader takes for "absent": the shapes would silently become the defaults.)
     const auto jsonObjectOf = [&d] (const juce::XmlElement& element, juce::var& v) {
         const auto text = element.getAllSubText();
-        if (jsonHasOversizedExponent (text.toStdString())) d.error = element.getTagName() + " holds a number out of range";
+        if (cheebow::audio::jsonHasUnsafeNumber (text.toStdString())) d.error = element.getTagName() + " holds a number out of range";
         else if (juce::JSON::parse (text, v).failed()) d.error = element.getTagName() + " is not valid JSON";
         else if (v.getDynamicObject() == nullptr) d.error = element.getTagName() + " must hold a JSON object";
         return d.error.isEmpty();

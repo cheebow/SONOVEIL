@@ -12,50 +12,8 @@
 
 namespace sonoveil
 {
-// --------------------------------------------------------------------------- value mapping
-float skewExponent (const ParameterDescriptor& d) noexcept
-{
-    if (! d.isSkewed() || d.kind != ParamKind::continuous) return 1.0f;
-    const float proportion = (d.skewCentre - d.minValue) / (d.maxValue - d.minValue);
-    if (! (proportion > 0.0f && proportion < 1.0f)) return 1.0f;
-    return std::log (0.5f) / std::log (proportion);
-}
-
-static float snap (const ParameterDescriptor& d, float value) noexcept
-{
-    // The same arithmetic as the host parameter of each kind, so host values and Core values agree:
-    // a value exactly between two steps must land on the same step in both.
-    if (d.kind == ParamKind::toggle) return value >= 0.5f ? 1.0f : 0.0f; // as juce::AudioParameterBool
-    // juce::AudioParameterChoice: roundToInt (ties to even)
-    if (d.kind != ParamKind::continuous) return std::nearbyint (value);
-    // juce::NormalisableRange::snapToLegalValue: floor (x + 0.5), a tie goes up. (Ties to even put
-    // -51.75 dB at -51.8 with a 0.1 dB step where the host parameter says -51.7.)
-    if (d.interval > 0.0f) return d.minValue + d.interval * std::floor ((value - d.minValue) / d.interval + 0.5f);
-    return value;
-}
-
-float sanitise (const ParameterDescriptor& d, float value) noexcept
-{
-    if (! std::isfinite (value)) return d.defaultValue;
-    return std::clamp (snap (d, std::clamp (value, d.minValue, d.maxValue)), d.minValue, d.maxValue);
-}
-
-float toNormalised (const ParameterDescriptor& d, float value) noexcept
-{
-    const float span = d.maxValue - d.minValue;
-    if (span <= 0.0f) return 0.0f;
-    const float proportion = std::clamp ((sanitise (d, value) - d.minValue) / span, 0.0f, 1.0f);
-    const float skew = skewExponent (d);
-    return skew == 1.0f ? proportion : std::pow (proportion, skew);
-}
-
-float fromNormalised (const ParameterDescriptor& d, float normalised) noexcept
-{
-    float proportion = std::isfinite (normalised) ? std::clamp (normalised, 0.0f, 1.0f) : toNormalised (d, d.defaultValue);
-    const float skew = skewExponent (d);
-    if (skew != 1.0f && proportion > 0.0f) proportion = std::exp (std::log (proportion) / skew);
-    return sanitise (d, d.minValue + (d.maxValue - d.minValue) * proportion);
-}
+// The value mapping (skewExponent / toNormalised / fromNormalised / sanitise) is the CheebowAudioKit SDK's
+// (Core/ParameterDescriptor.h). It was this file's until 6-3 (docs/DECISIONS.md D-078).
 
 namespace params
 {
@@ -555,6 +513,19 @@ std::string soundMacroId (int oneBasedIndex) { return "macro.sound." + std::to_s
 std::string fxMacroId (int oneBasedIndex) { return "macro.fx." + std::to_string (oneBasedIndex); }
 
 std::span<const ParameterDescriptor> all() noexcept { return registry(); }
+
+std::span<const cheebow::audio::ParameterDescriptor> kitTable() noexcept
+{
+    // The Kit's part of every descriptor (a copy, in the same order), for the Kit's functions that take a table
+    // (state::validate). Built once, from the same list.
+    static const std::vector<cheebow::audio::ParameterDescriptor> list = [] {
+        std::vector<cheebow::audio::ParameterDescriptor> v;
+        v.reserve (registry().size());
+        for (const auto& d : registry()) v.push_back (d);
+        return v;
+    }();
+    return list;
+}
 
 std::optional<std::size_t> indexOf (std::string_view id) noexcept
 {

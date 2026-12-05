@@ -65,31 +65,6 @@ std::optional<double> parseDecimalNumber (std::string_view text)
     return v;
 }
 
-bool jsonHasOversizedExponent (std::string_view t) noexcept
-{
-    bool inString = false;
-    for (std::size_t i = 0; i < t.size(); ++i)
-    {
-        const char c = t[i];
-        if (inString)
-        {
-            if (c == '\\') ++i; // the escaped character is not the end of the string
-            else if (c == '"') inString = false;
-            continue;
-        }
-        if (c == '"') { inString = true; continue; }
-        if ((c != 'e' && c != 'E') || i == 0 || ! (isDigit (t[i - 1]) || t[i - 1] == '.')) continue;
-        std::size_t j = i + 1;
-        if (j < t.size() && (t[j] == '+' || t[j] == '-')) ++j;
-        while (j < t.size() && t[j] == '0') ++j;
-        std::size_t digits = 0;
-        while (j < t.size() && isDigit (t[j])) { ++j; ++digits; }
-        if (digits > 4) return true;
-        i = j - 1;
-    }
-    return false;
-}
-
 bool minimumIsSilence (const ParameterDescriptor& d) noexcept
 {
     return d.kind == ParamKind::continuous && d.unit == "dB" && d.minValue <= -60.0f;

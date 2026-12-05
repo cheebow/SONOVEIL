@@ -1,0 +1,46 @@
+# ビルドとテスト (macOS)。製品ページの公開 (pages.yml) とは別。pages.yml の成功は、製品のビルドの検証ではない。
+#   - 構成: 自動コピーは OFF (別の引数で渡す。SONOVEIL_COPY_PLUGIN の既定は ON)。CheebowAudioKit SDK は CMakeLists.txt で
+#     固定したコミットを公開リポジトリーから取得し、SDK-MANIFEST.json と全ファイルのハッシュを確かめる (sonoveil-kit-source.txt の kind=sdk)
+#   - ビルド: 全体 (AU / VST3 / Standalone は Dev 版の識別子、テスト、開発ツール)
+#   - テスト: CTest (sonoveil_tests、製品のバイナリーにテストの注入口がないこと sonoveil_no_test_hooks、全 Factory 音色の音の回帰 render_regression)
+#   - 構成の検査: scripts/test_cmake_guards.sh (配布用ビルドの前提)
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# 最小権限: リポジトリーを読むだけ
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure (auto-copy OFF)
+        run: |
+          args=(-G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DSONOVEIL_COPY_PLUGIN=OFF -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF)
+          cmake -S . -B build/ci "${args[@]}"
+
+      - name: Check the configuration (auto-copy OFF, the pinned SDK)
+        # (bash の set -e は「!」で反転したコマンドでは止まらないので、if で明示的に失敗させる)
+        run: |
+          grep -qx 'SONOVEIL_COPY_PLUGIN:BOOL=OFF' build/ci/CMakeCache.txt
+          if grep -qx 'JUCE_COPY_PLUGIN_AFTER_BUILD:BOOL=ON' build/ci/CMakeCache.txt; then echo "JUCE_COPY_PLUGIN_AFTER_BUILD is ON"; exit 1; fi
+          if grep -rl -e 'copyDir.cmake' -e 'Audio/Plug-Ins' build/ci --include='*.make' --include='Makefile'; then echo "a plug-in copy step was generated"; exit 1; fi
+          cat build/ci/sonoveil-kit-source.txt
+          grep -qx 'kind=sdk' build/ci/sonoveil-kit-source.txt
+
+      - name: Build
+        run: cmake --build build/ci --parallel "$(sysctl -n hw.ncpu)"
+
+      - name: Test
+        run: ctest --test-dir build/ci --output-on-failure
+
+      - name: Configuration guards
+        run: scripts/test_cmake_guards.sh

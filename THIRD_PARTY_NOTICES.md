@@ -5,6 +5,10 @@
 - ライセンス：AGPLv3 または JUCE商用ライセンスのデュアル。SONOVEILは当面AGPL-3.0として扱う。商用で配布するには、別途JUCEの商用ライセンスが必要になる。
 - JUCEに同梱のVST3 SDK（Steinberg）はMITライセンス。AU SDKはApple。
 
+## CheebowAudioKit SDK
+- https://github.com/cheebow/CheebowAudioKit-SDK（コミットは `CMakeLists.txt` で固定。(c) CHEEBOW、SONOVEIL の作者）
+- ライセンス：AGPL-3.0-or-later。パラメーターの記述子と値の変換、保存した状態の検証、JUCE の JSON パーサーへ渡す前の数値の検査に使う。
+
 ## CHEEBOW製品からの再利用
 POLYBRISK・FMLUME（いずれもAGPL-3.0、(c) CHEEBOW）の一部をコピーしている。詳細は `docs/REUSE_LOG.md`。
 

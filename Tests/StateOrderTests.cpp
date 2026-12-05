@@ -11,6 +11,7 @@
 #include "PluginProcessor.h"
 
 #include <juce_core/juce_core.h>
+#include <cheebow/audio/JsonSafety.h>
 
 #include <cstring>
 #include <thread>
@@ -395,8 +396,8 @@ public:
                 q.setStateInformation (blob.getData(), (int) blob.getSize());
                 expect (! q.lastStateWasRejected(), juce::String (body) + ": " + q.getLastStateMessage());
             }
-            expect (jsonHasOversizedExponent ("[1e12345]") && jsonHasOversizedExponent ("{\"a\":2.5E-99999}") && jsonHasOversizedExponent ("1.e+000123456"));
-            expect (! jsonHasOversizedExponent ("[1e300, 1e-0000000300, \"1e99999\", \"a\\\"1e99999\", 12e3]") && ! jsonHasOversizedExponent ("{\"name\":\"Tone99999\"}"));
+            expect (cheebow::audio::jsonHasUnsafeNumber ("[1e12345]") && cheebow::audio::jsonHasUnsafeNumber ("{\"a\":2.5E-99999}") && cheebow::audio::jsonHasUnsafeNumber ("1.e+000123456"));
+            expect (! cheebow::audio::jsonHasUnsafeNumber ("[1e300, 1e-0000000300, \"1e99999\", \"a\\\"1e99999\", 12e3]") && ! cheebow::audio::jsonHasUnsafeNumber ("{\"name\":\"Tone99999\"}"));
         }
 
         beginTest ("R-02: what the encoder writes comes back bit for bit: signed zero, normal and denormal floats, every float exponent");

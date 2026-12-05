@@ -34,6 +34,9 @@ inline constexpr std::array<std::string_view, numFxMacros> defaultFxMacroNames {
 
 // All descriptors in registration (= host) order.
 std::span<const ParameterDescriptor> all() noexcept;
+// The same descriptors without SONOVEIL's additions (smoothing, Mod Matrix flag), in the same order: for the
+// CheebowAudioKit functions that take a descriptor table (state::validate).
+std::span<const cheebow::audio::ParameterDescriptor> kitTable() noexcept;
 const ParameterDescriptor* find (std::string_view id) noexcept;
 std::optional<std::size_t> indexOf (std::string_view id) noexcept;
 

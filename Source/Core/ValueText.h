@@ -20,10 +20,10 @@ bool isDecimalNumber (std::string_view text) noexcept;
 // smallest normal double, which no SONOVEIL writer produces: its numbers are floats).
 std::optional<double> parseDecimalNumber (std::string_view text);
 
-// JSON text: true when a number in it (outside the strings) has an exponent of more than 4 digits
-// (leading zeros not counted). No double has one, and a number parser that adds the digits up in an
-// int overflows on "1e4294967296" (undefined behaviour): such text is refused before it is parsed.
-bool jsonHasOversizedExponent (std::string_view jsonText) noexcept;
+// JSON text is checked before juce::JSON::parse with the CheebowAudioKit SDK's jsonHasUnsafeNumber
+// (cheebow/audio/JsonSafety.h; docs/DECISIONS.md D-078): exponents of more than 4 digits, integer parts of
+// 19 digits or more, and a '-' not followed by a digit, outside the strings. (Until 6-3 this file had a
+// check of the exponents only.)
 
 // A level whose minimum is shown as "-inf dB" (silence): a dB range that goes down to -60 dB or below.
 // The engine turns exactly these minima into a gain of 0 (layer level, send return, output gain).

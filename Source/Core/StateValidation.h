@@ -9,30 +9,23 @@
 //  - unknown id                                          -> ignored, reported as warning
 //  - missing id                                          -> default value, reported as warning
 //  - out-of-range value                                  -> clamped / snapped, reported as warning
+//
+// The checks are the CheebowAudioKit SDK's (cheebow/audio/StateValidation.h, taken from this file; the same
+// policy, messages and limits; docs/DECISIONS.md D-078). SONOVEIL owns the table (params::all()), the state
+// version, and every migration from older states (FxMigration, ModData), which runs before validate().
 #pragma once
 
+#include <cheebow/audio/StateValidation.h>
+
 #include <span>
-#include <string>
-#include <vector>
 
 namespace sonoveil::state
 {
 inline constexpr int currentStateVersion = 1;
-inline constexpr std::size_t maxEntries = 65536;
+using cheebow::audio::state::maxEntries; // 65536
 
-struct Entry
-{
-    std::string id;
-    double value = 0.0;
-};
-
-struct Result
-{
-    bool ok = false;
-    std::string error;                 // set when !ok
-    std::vector<float> values;         // registry order, sanitised (when ok)
-    std::vector<std::string> warnings; // non-fatal findings
-};
+using Entry = cheebow::audio::state::Entry;   // { std::string id; double value; }
+using Result = cheebow::audio::state::Result; // { ok, error, values (registry order, sanitised), warnings }
 
 Result validate (int stateVersion, std::span<const Entry> entries);
 } // namespace sonoveil::state

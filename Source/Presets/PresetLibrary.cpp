@@ -10,6 +10,8 @@
 
 #include <SonoveilFactoryPresets.h>
 
+#include <cheebow/audio/JsonSafety.h>
+
 #if ! JUCE_WINDOWS
  #include <cerrno>
  #include <fcntl.h>
@@ -88,7 +90,7 @@ bool isModulatorParameterOf (const std::vector<mod::Route>& routes, const juce::
 juce::String parse (const juce::String& jsonText, Preset& out, bool metadataOnly)
 {
     juce::var root;
-    if (jsonHasOversizedExponent (jsonText.toStdString())) return "a number is out of range"; // (before the JSON parser meets it: Core/ValueText.h)
+    if (cheebow::audio::jsonHasUnsafeNumber (jsonText.toStdString())) return "a number is out of range"; // (before the JSON parser meets it: Core/ValueText.h)
     const auto result = juce::JSON::parse (jsonText, root);
     if (result.failed()) return "invalid JSON: " + result.getErrorMessage();
     auto* obj = root.getDynamicObject();
@@ -728,7 +730,10 @@ juce::String UserLibrary::remove (const juce::String& uuid, const juce::String* 
 void UserLibrary::loadSettings()
 {
     favourites.clear();
-    const auto v = juce::JSON::parse (root.getChildFile ("settings.json").loadFileAsString());
+    // A settings file with a number the JSON parser would overflow on is read as no settings, as invalid JSON is (Q02)
+    const auto text = root.getChildFile ("settings.json").loadFileAsString();
+    if (cheebow::audio::jsonHasUnsafeNumber (text.toStdString())) return;
+    const auto v = juce::JSON::parse (text);
     if (auto* list = v["favorites"].getArray())
         for (const auto& f : *list) favourites.addIfNotAlreadyThere (f.toString());
 }
