@@ -297,6 +297,13 @@ static int writeSnapshots (const juce::File& dir, float scale)
         save ("advanced_macros-min.png");
         if (adv.assign != nullptr) adv.assign->selectSource (sonoveil::mod::velocity); // a lit chip in Other Sources
         save ("advanced_macros-source-min.png");
+        // the modulation rings on the knobs these routes move (drawn by the editor's timer while it shows: called here)
+        ed->setSize (SonoveilAudioProcessorEditor::defaultWidth, SonoveilAudioProcessorEditor::defaultHeight);
+        adv.tabs.setCurrentTabIndex (0);
+        if (auto* layers = dynamic_cast<ui::LayersPage*> (adv.tabs.getTabContentComponent (0))) { layers->select (0); layers->showView (1); } // layer A's cutoff
+        adv.refresh();
+        ui::refreshModulationRings (*ed);
+        save ("advanced_layers_rings.png");
     }
     return 0;
 }
@@ -394,6 +401,8 @@ int sonoveilPresetOp (const juce::StringArray& arguments); // Tests/PresetGuardT
 
 int sonoveilHostNotifyChild (const juce::String& which); // Tests/HostNotificationTests.cpp
 
+int sonoveilUiKitDialogsChild(); // Tests/UiKitTests.cpp
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui; // editor tests need a MessageManager
@@ -406,6 +415,7 @@ int main (int argc, char** argv)
     if (argc > 5 && juce::String (argv[1]) == "--preset-worker")
         return sonoveilPresetWorker (juce::File (juce::String::fromUTF8 (argv[2])), std::atoi (argv[3]), std::atoi (argv[4]), juce::String::fromUTF8 (argv[5]));
     if (argc > 2 && juce::String (argv[1]) == "--hostnotify-child") return sonoveilHostNotifyChild (juce::String (argv[2]));
+    if (argc > 1 && juce::String (argv[1]) == "--uikit-dialogs-child") return sonoveilUiKitDialogsChild();
     if (argc > 1 && juce::String (argv[1]) == "--dump-params") return dumpParams();
     if (argc > 1 && juce::String (argv[1]) == "--dump-host-params") return dumpHostParams();
     if (argc > 2 && juce::String (argv[1]) == "--palettes")

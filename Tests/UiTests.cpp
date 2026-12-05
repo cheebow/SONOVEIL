@@ -31,7 +31,7 @@ int smallestDial (juce::Component& root, juce::String& where, int& count)
         {
             const int d = juce::jmin (k->slider.getWidth(), k->slider.getHeight() - k->slider.getTextBoxHeight());
             ++count;
-            if (d < smallest) { smallest = d; where = k->caption.getText(); }
+            if (d < smallest) { smallest = d; where = k->getCaption(); }
         }
         for (auto* child : c.getChildren()) walk (*child);
     };

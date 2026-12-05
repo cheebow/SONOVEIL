@@ -7,6 +7,8 @@
 #include "PluginProcessor.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "UI/Common/Header.h"
+
+#include <cheebow/audio/ui/Focus.h>
 #include "UI/Browser.h"
 #include "UI/Pages.h"
 
@@ -27,6 +29,11 @@ public:
     static constexpr int minWidth = 1000, minHeight = 650;
 
     // For tests / snapshots.
+    ui::kit::DialogOwner& getDialogs() { return dialogs; }
+    ui::kit::StatusLine& getStatusLine() { return status; }
+    ui::Header& getHeader() { return header; }
+    ui::kit::SegmentedControl& getViewSwitch() { return viewSwitch; }
+    const ui::kit::KeyboardFocusGuard* getFocusGuard() const { return focusGuard.get(); }
     bool isAdvancedVisible() const { return advancedPage.isVisible(); }
     void showPage (bool advanced);
     bool isBrowserVisible() const { return browser.isVisible(); }
@@ -52,13 +59,13 @@ private:
     const bool showKeyboard;
     ui::SeriesLookAndFeel lookAndFeel { ui::sonoveilTokens() };
     juce::TooltipWindow tooltips { this, 600 };
-    ui::Header header;
+    ui::kit::SegmentedControl viewSwitch;   // SIMPLE / ADVANCED, shown in the header (declared before it: outlives it)
+    ui::Header header { ui::sonoveilHeaderOptions (SONOVEIL_DEV_IDENTITY != 0) };
     ui::SimplePage simplePage;
     ui::AdvancedPage advancedPage;
     ui::PresetBrowser browser;
     bool showingAdvanced = false, showingBrowser = false;
-    juce::Label status;
-    int statusCountdown = 0;
+    ui::kit::StatusLine status;
     int seenRoutesVersion = -1;
     int ringTicks = 0;
     juce::String shownStateMessage;
@@ -66,11 +73,17 @@ private:
 
     juce::MidiKeyboardState keyboardState;
     juce::MidiKeyboardComponent keyboard { keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard };
-    ui::PerformanceWheel bendWheel { ui::PerformanceWheel::Kind::pitchBend, "BEND", ui::sonoveilTokens() };
-    ui::PerformanceWheel modWheel { ui::PerformanceWheel::Kind::modulation, "MOD", ui::sonoveilTokens() };
+    ui::PerformanceWheel bendWheel { ui::PerformanceWheel::Kind::pitchBend, "BEND" };
+    ui::PerformanceWheel modWheel { ui::PerformanceWheel::Kind::modulation, "MOD" };
     // Keyboard strip as in POLYBRISK / FMLUME: 88 keys (A0..C8) filling the width, wheels on the left.
     static constexpr int keyboardHeight = 84, wheelWidth = 34, wheelAreaWidth = 2 * wheelWidth + 16;
     static constexpr int lowestKey = 21, highestKey = 108, whiteKeys = 52;
+
+    // Keys belong to the host: a part that takes the keyboard focus (a button, a combo box) hands it to the editor at once;
+    // only text fields keep it, and give it back after Return / Esc (the Kit's KeyboardFocusGuard).
+    std::unique_ptr<ui::kit::KeyboardFocusGuard> focusGuard;
+    // The editor's dialogs (Save): closed, unanswered, with the editor. Declared last, so it goes first.
+    ui::kit::DialogOwner dialogs { *this };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SonoveilAudioProcessorEditor)
 };

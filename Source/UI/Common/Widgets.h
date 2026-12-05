@@ -1,47 +1,38 @@
-// Series widgets. SeriesSlider / Knob / HostKnob are adapted from FMLUME
-// Source/UI/Common/Widgets.{h,cpp} (LumeSlider / Knob / HostKnob, commit d8359369, AGPL-3.0,
-// (c) CHEEBOW). Interaction rules follow FMLUME (docs/UI_COMPATIBILITY.md §Knob):
-// drag sensitivity 220 px, Shift = fine (1200 px), Option/Alt-click = default,
-// double-click = type a value, right-click = context menu.
+// Series widgets: the CheebowAudioKit UI parts (stage 6E-1, docs/DECISIONS.md D-079) with what is SONOVEIL's own.
+//   - SeriesSlider, Knob, the knob sizes, HostCombo, HostToggle, PerformanceWheel: the Kit's parts (extracted from this
+//     file, originally FMLUME's). Interaction as before (docs/UI_COMPATIBILITY.md §Knob): drag 220 px, Shift = fine
+//     (1200 px), Option/Alt-click = default, double-click = type a value, right-click = context menu.
+//   - HostKnob: a Kit Knob attached to a host parameter, with SONOVEIL's modulation editing (drop a source, ring,
+//     tooltip), the "unassigned macro" state, and SONOVEIL's value text (Plugin/CheckedParameter.h) as the Kit's
+//     ValueParser.
+//   - makeControl (from the parameter registry), layoutKnobRow, the value-text helpers.
 #pragma once
 #include "UI/Common/Theme.h"
+
+#include <cheebow/audio/ui/Controls.h>
+#include <cheebow/audio/ui/Focus.h>
+#include <cheebow/audio/ui/Popups.h>
+#include <cheebow/audio/ui/Widgets.h>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace ui
 {
-class SeriesSlider : public juce::Slider
-{
-public:
-    SeriesSlider();
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
-    std::function<void()> onReset;
-    std::function<void()> onDoubleClick; // replaces "type a value" when set
-};
+using SeriesSlider = kit::ValueSlider;
+using Knob = kit::Knob;
+using HostCombo = kit::ParamChoice;
+using HostToggle = kit::ParamToggle;
+using PerformanceWheel = kit::PerformanceWheel;
 
-// Knob sizes of the series layout (Phase 7 UI, docs/UI_REDESIGN.md): the dial diameter in pixels.
+// Knob sizes of the series layout (Phase 7 UI, docs/UI_REDESIGN.md): the dial diameter in pixels (the Kit's values).
 // L = macros / the page's main controls, M = the main values, S = secondary values. Never below S:
 // what does not fit moves to a sub-view. A test checks every visible dial.
 namespace knobSize
 {
-inline constexpr int L = 64, M = 46, S = 34;
-inline constexpr int XL = 92;   // only the Simple page's four main macros (the page's hero)
-inline constexpr int textH = 31; // caption above (15) + value below (16)
+inline constexpr int L = kit::knobSize::L, M = kit::knobSize::M, S = kit::knobSize::S;
+inline constexpr int XL = kit::knobSize::XL;               // only the Simple page's four main macros (the page's hero)
+inline constexpr int textH = kit::knobSize::textHeight;   // caption above (15) + value below (16)
 } // namespace knobSize
-
-// Rotary knob with caption above and editable value below.
-class Knob : public juce::Component
-{
-public:
-    explicit Knob (const juce::String& caption = {});
-    void resized() override;
-    void setCaption (const juce::String& text) { caption.setText (text, juce::dontSendNotification); }
-    SeriesSlider slider;
-    juce::Label caption;
-    bool large = false;
-};
 
 // Product adapter for modulation editing on knobs (SPEC 9.2, COMMON_ARCHITECTURE: the common UI only
 // sees this interface). An ancestor component (the editor) implements it.
@@ -58,6 +49,11 @@ public:
     virtual juce::String modulationSummary (const juce::String& paramId) = 0;
 };
 inline constexpr const char* modSourceDragPrefix = "modsrc:";
+
+// SONOVEIL's value text for a host parameter, as the Kit's ValueParser: the value typed (in the parameter's own units),
+// or nothing when the text is not a value, so the slider stays where it is and no automation gesture is sent
+// (Plugin/CheckedParameter.h).
+std::optional<float> parseParameterText (const juce::String& text, const juce::RangedAudioParameter& p);
 
 // Knob attached to a host (APVTS) parameter. Begin/end gestures are sent by the attachment.
 // Accepts modulation sources dropped on it and shows the modulation range as an outer ring.
@@ -89,72 +85,28 @@ private:
 // Calls refreshModulation() on every HostKnob below `root` (after routes changed).
 void refreshModulationRings (juce::Component& root);
 
-// Combo box attached to a host choice parameter, with a caption above (series layout).
-class HostCombo final : public juce::Component
-{
-public:
-    HostCombo (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, const juce::String& caption);
-    void resized() override;
-    juce::ComboBox combo;
-    juce::Label caption;
-
-private:
-    std::unique_ptr<juce::ComboBoxParameterAttachment> attachment;
-};
-
-// Toggle attached to a host bool parameter (series pill / rocker switch, caption = button text).
-class HostToggle final : public juce::ToggleButton
-{
-public:
-    HostToggle (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, const juce::String& text);
-
-private:
-    std::unique_ptr<juce::ButtonParameterAttachment> attachment;
-};
-
 // Creates the right control for a registry parameter (choice -> combo, toggle -> toggle, else knob).
 std::unique_ptr<juce::Component> makeControl (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, const juce::String& caption);
 
-// Wheel next to the on-screen keyboard (series control, from FMLUME / POLYBRISK). Pitch bend is
-// centred and springs back on release; modulation stays where it is left. Not a parameter:
-// values are reported through onChange (bend -1..1, modulation 0..1).
-class PerformanceWheel final : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    enum class Kind { pitchBend, modulation };
-    PerformanceWheel (Kind kind, const juce::String& labelText, const ThemeTokens& tokens);
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
-    std::function<void (float)> onChange;
-    static constexpr int labelHeight = 14;
-
-private:
-    juce::Rectangle<float> track() const;
-    void setValue (float newValue);
-    Kind kind;
-    juce::String label;
-    const ThemeTokens& tok;
-    float value = 0.0f, valueAtDown = 0.0f;
-};
-
 // A slider's "value from text" for a host parameter (the slider works in the parameter's own units):
-// the value typed, or `current` when the text is not a value, so the slider stays where it is and no
-// automation gesture is sent (Plugin/CheckedParameter.h).
+// the value typed, or `current` when the text is not a value (parseParameterText).
 double valueFromParameterText (const juce::RangedAudioParameter& p, const juce::String& text, double current);
 // The same for a slider that is not a parameter: a plain number, optionally followed by `unit`.
 double valueFromPlainText (const juce::String& text, const juce::String& unit, double current);
 
 // Sets a host parameter (normalised 0..1) as one complete automation gesture.
-inline void setHostParam (juce::RangedAudioParameter& p, float normalised)
+inline void setHostParam (juce::RangedAudioParameter& p, float normalised) { kit::setParameterAsGesture (p, normalised); }
+
+// A menu in the editor's theme (the Kit's showMenu: the menu takes `target`'s LookAndFeel; the result is dropped when
+// `target` has gone). Options as before: none = at the mouse, withTargetComponent = below that part.
+inline void showMenuFor (juce::Component& target, juce::PopupMenu menu, const juce::PopupMenu::Options& options, std::function<void (int)> onResult)
 {
-    p.beginChangeGesture();
-    p.setValueNotifyingHost (normalised);
-    p.endChangeGesture();
+    kit::showMenu (std::move (menu), target, std::move (onResult), options);
 }
 
 void layoutKnobRow (juce::Rectangle<int> row, const std::vector<juce::Component*>& items, int maxSize, int pad = 4);
-void styleLabel (juce::Label& l, float size = 12.0f, juce::Colour colour = col::textDim, juce::Justification j = juce::Justification::centredLeft);
+inline void styleLabel (juce::Label& l, float size = 12.0f, juce::Colour colour = col::textDim, juce::Justification j = juce::Justification::centredLeft)
+{
+    kit::styleLabel (l, size, colour, j);
+}
 } // namespace ui

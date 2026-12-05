@@ -13,7 +13,6 @@ SonoveilAudioProcessorEditor::SonoveilAudioProcessorEditor (SonoveilAudioProcess
     : AudioProcessorEditor (&p),
       audioProcessor (p),
       showKeyboard (p.wrapperType == juce::AudioProcessor::wrapperType_Standalone),
-      header (p.apvts, juce::String (std::string (sonoveil::params::masterOutputGain)), ui::sonoveilTokens(), SONOVEIL_DEV_IDENTITY != 0),
       simplePage (p, ui::sonoveilTokens()),
       advancedPage (p, ui::sonoveilTokens(), [&p] {
           // read-only listing of the current routes (editing UI: Phase 4B)
@@ -28,6 +27,7 @@ SonoveilAudioProcessorEditor::SonoveilAudioProcessorEditor (SonoveilAudioProcess
       browser (p, ui::sonoveilTokens())
 {
     setLookAndFeel (&lookAndFeel);
+    ui::setUpHeader (header, viewSwitch, p.apvts, juce::String (std::string (sonoveil::params::masterOutputGain)));
     addAndMakeVisible (header);
     addAndMakeVisible (simplePage);
     addChildComponent (advancedPage);
@@ -53,15 +53,17 @@ SonoveilAudioProcessorEditor::SonoveilAudioProcessorEditor (SonoveilAudioProcess
     };
     if (advancedPage.fx != nullptr) advancedPage.fx->onStatus = [this] (const juce::String& t, bool e) { setStatus (t, e); };
     if (advancedPage.motionPage != nullptr) advancedPage.motionPage->presets.onStatus = [this] (const juce::String& t, bool e) { setStatus (t, e); };
-    header.simpleBtn.onClick = [this] { if (header.simpleBtn.getToggleState()) showPage (false); };
-    header.advancedBtn.onClick = [this] { if (header.advancedBtn.getToggleState()) showPage (true); };
+    viewSwitch.onPress = [this] (int index) { showPage (index == 1); }; // pressing the shown view again closes the browser, as before
 
     header.onStep = [this] (int d) { audioProcessor.stepPreset (d); };
     header.onNameClicked = [this] { showBrowser (! showingBrowser); };
     refreshPresetInfo();
 
-    ui::styleLabel (status, 12.5f, ui::col::textDim);
-    status.setText (readyText, juce::dontSendNotification);
+    // the status line as before (a Label: 12.5 px, insets 1 / 5, the idle text dim)
+    status.fontSize = 12.5f;
+    status.textInsets = juce::BorderSize<int> (1, 5, 1, 5);
+    status.minimumHorizontalScale = 0.0f;
+    status.setIdleText (readyText);
     addAndMakeVisible (status);
 
     keyboardState.addListener (this);
@@ -79,6 +81,10 @@ SonoveilAudioProcessorEditor::SonoveilAudioProcessorEditor (SonoveilAudioProcess
         addChildComponent (c);
         c->setVisible (showKeyboard);
     }
+
+    ui::kit::markAsFocusSink (*this);
+    setWantsKeyboardFocus (false); // as before: the editor itself is not focused by a click (EDITOR_WANTS_KEYBOARD_FOCUS FALSE)
+    focusGuard = std::make_unique<ui::kit::KeyboardFocusGuard> (*this, *this);
 
     setResizable (true, true);
     // Standalone: the keyboard strip is added below, so the pages keep the plug-in's size (Phase 7 UI)
@@ -101,8 +107,7 @@ SonoveilAudioProcessorEditor::~SonoveilAudioProcessorEditor()
 void SonoveilAudioProcessorEditor::showPage (bool advanced)
 {
     showingAdvanced = advanced;
-    header.simpleBtn.setToggleState (! advanced, juce::dontSendNotification);
-    header.advancedBtn.setToggleState (advanced, juce::dontSendNotification);
+    viewSwitch.setSelectedIndex (advanced ? 1 : 0);
     showBrowser (false);
 }
 
@@ -110,8 +115,7 @@ void SonoveilAudioProcessorEditor::showBrowser (bool show)
 {
     if (showingBrowser && ! show) browser.closing();
     showingBrowser = show;
-    header.browserOpen = show;
-    header.repaint();
+    header.setPresetMenuOpen (show);
     browser.setVisible (show);
     simplePage.setVisible (! show && ! showingAdvanced);
     advancedPage.setVisible (! show && showingAdvanced);
@@ -120,15 +124,12 @@ void SonoveilAudioProcessorEditor::showBrowser (bool show)
 
 void SonoveilAudioProcessorEditor::saveDialog()
 {
-    auto* w = new juce::AlertWindow ("Save Preset", "Saved to your user preset folder. Factory presets are never overwritten.", juce::MessageBoxIconType::NoIcon, this);
-    w->addTextEditor ("name", audioProcessor.getCurrentPresetName(), "Name");
-    w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
     juce::Component::SafePointer<SonoveilAudioProcessorEditor> safe (this);
-    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int result) {
-        const auto name = w->getTextEditorContents ("name").trim();
-        if (safe == nullptr || result != 1 || name.isEmpty()) return;
-        ui::saveWithOverwriteCheck (safe.getComponent(), safe->audioProcessor, name, sonoveil::presets::Kind::fullSound,
+    dialogs.askText ("Save Preset", "Saved to your user preset folder. Factory presets are never overwritten.", audioProcessor.getCurrentPresetName(), "Save", "Cancel",
+                     [safe] (const juce::String& text) {
+        const auto name = text.trim();
+        if (safe == nullptr || name.isEmpty()) return;
+        ui::saveWithOverwriteCheck (safe->dialogs, safe->audioProcessor, name, sonoveil::presets::Kind::fullSound,
             [safe, name] (const juce::String* revision) { return safe != nullptr ? safe->audioProcessor.saveUserPreset (name, sonoveil::presets::Kind::fullSound, revision) : juce::String(); },
             [safe, name] (const juce::String& error, bool cancelled) {
                 if (safe == nullptr) return;
@@ -136,7 +137,7 @@ void SonoveilAudioProcessorEditor::saveDialog()
                 if (safe->browser.isVisible()) safe->browser.libraryChanged(); // the library was rescanned: the browser's rows point into it
             });
         if (safe != nullptr && safe->browser.isVisible()) safe->browser.libraryChanged(); // (also while the question is open)
-    }), true);
+    }, "Name");
 }
 
 void SonoveilAudioProcessorEditor::paint (juce::Graphics& g) { g.fillAll (ui::col::bg); }
@@ -163,9 +164,9 @@ void SonoveilAudioProcessorEditor::resized()
 
 void SonoveilAudioProcessorEditor::setStatus (const juce::String& text, bool error)
 {
-    status.setColour (juce::Label::textColourId, error ? ui::col::bad : ui::col::text);
-    status.setText ((error ? "! " : "") + text, juce::dontSendNotification);
-    statusCountdown = 30 * (error ? 30 : 5);
+    // as before: a message in the text colour for 5 s, an error in red with "! " for 30 s, then the idle text
+    if (error) status.show ("! " + text, ui::kit::StatusLine::Tone::error, 30000);
+    else status.show (text, ui::kit::StatusLine::Tone::info, 5000);
 }
 
 juce::String SonoveilAudioProcessorEditor::assignModulation (const juce::String& sourceId, const juce::String& paramId)
@@ -194,7 +195,7 @@ void SonoveilAudioProcessorEditor::timerCallback()
         simplePage.refreshAssigned (audioProcessor.getModRoutes());
     }
     if (simplePage.isVisible()) { simplePage.space.refresh(); simplePage.motion.refresh(); simplePage.fx.refresh(); }
-    header.tick (audioProcessor.getPeak (0), audioProcessor.getPeak (1));
+    header.setMeter (audioProcessor.getPeak (0), audioProcessor.getPeak (1));
 
     // a rejected state, or one loaded with something left out / switched off
     if (audioProcessor.getLastStateMessage() != shownStateMessage)
@@ -202,11 +203,6 @@ void SonoveilAudioProcessorEditor::timerCallback()
         shownStateMessage = audioProcessor.getLastStateMessage();
         if (audioProcessor.lastStateWasRejected()) setStatus (shownStateMessage + ". The current settings were kept.", true);
         else if (shownStateMessage.isNotEmpty()) setStatus ("Loaded with changes: " + shownStateMessage + ".", true);
-    }
-    if (statusCountdown > 0 && --statusCountdown == 0)
-    {
-        status.setColour (juce::Label::textColourId, ui::col::textDim);
-        status.setText (readyText, juce::dontSendNotification);
     }
 }
 

@@ -6,13 +6,16 @@
 
 #include "PluginProcessor.h"
 
+#include <cheebow/audio/ui/Popups.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace ui
 {
 // save (expectedRevision): the actual save; returns an error or empty.
 // done (error, cancelled): after the save, or after the user chose not to replace.
-void saveWithOverwriteCheck (juce::Component* parent, SonoveilAudioProcessor& proc, const juce::String& name, sonoveil::presets::Kind kind,
+// The question belongs to `dialogs` (the asking component's): it is drawn in the editor's theme and closes, unanswered,
+// with that component (the editor closed: nothing is saved, done is not called).
+void saveWithOverwriteCheck (cheebow::audio::ui::DialogOwner& dialogs, SonoveilAudioProcessor& proc, const juce::String& name, sonoveil::presets::Kind kind,
                              std::function<juce::String (const juce::String* expectedRevision)> save,
                              std::function<void (const juce::String& error, bool cancelled)> done);
 // The question's wording (tests).

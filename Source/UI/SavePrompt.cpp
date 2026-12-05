@@ -10,7 +10,7 @@ juce::String overwriteQuestion (const SonoveilAudioProcessor::SaveTarget& target
                                    : "A preset named \"" + target.name + "\" already exists. Replace it?";
 }
 
-void saveWithOverwriteCheck (juce::Component* parent, SonoveilAudioProcessor& proc, const juce::String& name, sonoveil::presets::Kind kind,
+void saveWithOverwriteCheck (cheebow::audio::ui::DialogOwner& dialogs, SonoveilAudioProcessor& proc, const juce::String& name, sonoveil::presets::Kind kind,
                              std::function<juce::String (const juce::String* expectedRevision)> save,
                              std::function<void (const juce::String& error, bool cancelled)> done)
 {
@@ -20,14 +20,12 @@ void saveWithOverwriteCheck (juce::Component* parent, SonoveilAudioProcessor& pr
         done (save (&target.revision), false); // nothing there, or the current sound saved again: if that changed in between, the save says so
         return;
     }
-    auto* w = new juce::AlertWindow ("Replace Preset", overwriteQuestion (target), juce::MessageBoxIconType::NoIcon, parent);
-    w->addButton ("Replace", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    // the callers' `save` and `done` hold safe pointers to their components; the processor outlives its editor's dialogs only
-    // while the editor exists, so nothing here touches `proc` after the question
-    w->enterModalState (true, juce::ModalCallbackFunction::create ([doSave = std::move (save), finished = std::move (done), revision = target.revision] (int result) {
-        if (result != 1) { finished ({}, true); return; }
-        finished (doSave (&revision), false);
-    }), true);
+    // the callers' `save` and `done` hold safe pointers to their components; the answer is dropped when the asking component
+    // has gone (DialogOwner), so nothing here touches `proc` after the editor closed
+    dialogs.confirm ("Replace Preset", overwriteQuestion (target), "Replace", "Cancel",
+        [doSave = std::move (save), finished = std::move (done), revision = target.revision] (bool replace) {
+            if (! replace) { finished ({}, true); return; }
+            finished (doSave (&revision), false);
+        }, juce::MessageBoxIconType::NoIcon);
 }
 } // namespace ui

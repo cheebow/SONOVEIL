@@ -466,7 +466,7 @@ void AssignPage::addRoute()
     auto ids = std::make_shared<std::vector<std::string>>();
     addDestinations (menu, *ids);
     juce::Component::SafePointer<AssignPage> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addTarget), [safe, ids] (int r) {
+    showMenuFor (*this, std::move (menu), juce::PopupMenu::Options().withTargetComponent (&addTarget), [safe, ids] (int r) {
         if (safe == nullptr || r <= 0 || r > (int) ids->size()) return;
         auto routes = safe->proc.getModRoutes();
         Route route;

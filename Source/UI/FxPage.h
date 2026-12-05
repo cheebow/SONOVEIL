@@ -83,5 +83,6 @@ private:
     juce::Rectangle<int> listArea, slotArea, routingArea;
     bool dragging = false;
     int dragPos = -1, dragTarget = -1, dragY = 0;
+    kit::DialogOwner dialogs { *this }; // save names, Replace Preset: closed with the page (declared last: goes first)
 };
 } // namespace ui

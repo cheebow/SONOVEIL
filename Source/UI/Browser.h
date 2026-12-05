@@ -141,5 +141,6 @@ private:
     juce::OwnedArray<juce::ToggleButton> locks; // Layer A..D, Motion, Space, FX
     juce::Label exploreInfo;
     juce::Rectangle<int> detailArea;
+    kit::DialogOwner dialogs { *this }; // Save As, Edit Tags, Replace Preset: closed with the browser (declared last: goes first)
 };
 } // namespace ui

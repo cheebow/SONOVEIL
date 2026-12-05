@@ -130,6 +130,9 @@ PresetBrowser::PresetBrowser (SonoveilAudioProcessor& p, const ThemeTokens& toke
     generateBtn.setWantsKeyboardFocus (false);
     addAndMakeVisible (exploreBtn);
     list.setRowHeight (30);
+    // the list takes the keys while it has the focus: Up / Down audition, Return keeps the sound and closes (as before; the
+    // editor's KeyboardFocusGuard hands every other part's keys to the host)
+    kit::allowKeyboardFocus (list);
     list.setColour (juce::ListBox::backgroundColourId, col::bg);
     list.setColour (juce::ListBox::outlineColourId, col::outline);
     list.setOutlineThickness (1);
@@ -529,19 +532,19 @@ void PresetBrowser::audition (int row)
 
 void PresetBrowser::saveAs()
 {
-    auto* w = new juce::AlertWindow ("Save Preset", "Saved to your user preset folder. Factory presets are never overwritten.", juce::MessageBoxIconType::NoIcon, this);
-    w->addTextEditor ("name", proc.getCurrentPresetName(), "Name");
-    w->addComboBox ("kind", { "Full Sound (everything)", "Sound only (layers, no motion)", "Motion (LFO, sequencer, arp / gate, LFO routes)", "Space (Space Designer only)", "FX (slots, sends, FX macro assignments)" }, "Save as");
-    w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    auto& w = dialogs.create ("Save Preset", "Saved to your user preset folder. Factory presets are never overwritten.");
+    w.addTextEditor ("name", proc.getCurrentPresetName(), "Name");
+    w.addComboBox ("kind", { "Full Sound (everything)", "Sound only (layers, no motion)", "Motion (LFO, sequencer, arp / gate, LFO routes)", "Space (Space Designer only)", "FX (slots, sends, FX macro assignments)" }, "Save as");
+    w.addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w.addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
     juce::Component::SafePointer<PresetBrowser> safe (this);
-    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int result) {
-        const auto name = w->getTextEditorContents ("name").trim();
+    dialogs.show (w, [safe] (juce::AlertWindow& win, int result) {
+        const auto name = win.getTextEditorContents ("name").trim();
         if (safe == nullptr || result != 1 || name.isEmpty()) return;
-        const auto kind = (Kind) juce::jlimit (0, 4, w->getComboBoxComponent ("kind")->getSelectedItemIndex());
+        const auto kind = (Kind) juce::jlimit (0, 4, win.getComboBoxComponent ("kind")->getSelectedItemIndex());
         safe->rows.clear(); // the rows point into the library, which is read again now
         safe->list.updateContent();
-        saveWithOverwriteCheck (safe.getComponent(), safe->proc, name, kind,
+        saveWithOverwriteCheck (safe->dialogs, safe->proc, name, kind,
             [safe, name, kind] (const juce::String* revision) { return safe != nullptr ? safe->proc.saveUserPreset (name, kind, revision) : juce::String(); },
             [safe, name] (const juce::String& error, bool cancelled) {
                 if (safe == nullptr) return;
@@ -549,7 +552,7 @@ void PresetBrowser::saveAs()
                 safe->refresh();
             });
         safe->refresh(); // while the question is open the list shows the folder as it is
-    }), true);
+    });
 }
 
 void PresetBrowser::editTags()
@@ -557,10 +560,10 @@ void PresetBrowser::editTags()
     auto meta = proc.getCurrentSound();
     juce::StringArray t;
     for (const auto& x : meta.tags) t.add (x.first + "=" + juce::String (x.second));
-    auto* w = new juce::AlertWindow ("Edit Tags", "Tags are a subjective description of the sound (0-100). Example: Cold=80, Airy=65, Background=70\n"
-                                                  "Changes apply to the current sound; save it to keep them.", juce::MessageBoxIconType::NoIcon, this);
-    w->addTextEditor ("tags", t.joinIntoString (", "), "Tags");
-    w->addTextEditor ("family", meta.familyName, "Sound Family (optional)");
+    auto& w = dialogs.create ("Edit Tags", "Tags are a subjective description of the sound (0-100). Example: Cold=80, Airy=65, Background=70\n"
+                                           "Changes apply to the current sound; save it to keep them.");
+    w.addTextEditor ("tags", t.joinIntoString (", "), "Tags");
+    w.addTextEditor ("family", meta.familyName, "Sound Family (optional)");
     {
         juce::StringArray names { "(none)" };
         int selected = 0;
@@ -569,16 +572,16 @@ void PresetBrowser::editTags()
             names.add (c.name);
             if (meta.category == c.id) selected = names.size() - 1;
         }
-        w->addComboBox ("category", names, "Category");
-        w->getComboBoxComponent ("category")->setSelectedItemIndex (selected, juce::dontSendNotification);
+        w.addComboBox ("category", names, "Category");
+        w.getComboBoxComponent ("category")->setSelectedItemIndex (selected, juce::dontSendNotification);
     }
-    w->addButton ("Apply", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w.addButton ("Apply", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w.addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
     juce::Component::SafePointer<PresetBrowser> safe (this);
-    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w, meta] (int result) mutable {
+    dialogs.show (w, [safe, meta] (juce::AlertWindow& win, int result) mutable {
         if (safe == nullptr || result != 1) return;
         meta.tags.clear();
-        for (const auto& item : juce::StringArray::fromTokens (w->getTextEditorContents ("tags"), ",", ""))
+        for (const auto& item : juce::StringArray::fromTokens (win.getTextEditorContents ("tags"), ",", ""))
         {
             const auto name = item.upToFirstOccurrenceOf ("=", false, false).trim();
             if (name.isEmpty()) continue;
@@ -586,10 +589,10 @@ void PresetBrowser::editTags()
             meta.tags.push_back ({ name, weight });
         }
         {
-            const int ci = w->getComboBoxComponent ("category")->getSelectedItemIndex();
+            const int ci = win.getComboBoxComponent ("category")->getSelectedItemIndex();
             meta.category = ci > 0 && ci <= (int) soundCategories().size() ? juce::String (soundCategories()[(size_t) ci - 1].id) : juce::String();
         }
-        const auto family = w->getTextEditorContents ("family").trim();
+        const auto family = win.getTextEditorContents ("family").trim();
         if (family != meta.familyName)
         {
             meta.familyName = family;
@@ -598,7 +601,7 @@ void PresetBrowser::editTags()
         }
         safe->proc.setCurrentSoundMetadata (meta);
         safe->refresh();
-    }), true);
+    });
 }
 
 void PresetBrowser::exportSound()

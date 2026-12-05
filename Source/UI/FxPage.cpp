@@ -138,7 +138,7 @@ struct FxPage::PatternEditor final : public juce::Component, public juce::Settab
             m.addItem (2, "Fill (all open)");
             m.addItem (3, "Clear (all closed)");
             m.addItem (4, "Invert");
-            m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<PatternEditor> (this)] (int r) {
+            showMenuFor (*this, std::move (m), juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<PatternEditor> (this)] (int r) {
                 if (safe == nullptr || r == 0) return;
                 safe->proc.pushUndoPoint();
                 if (r == 1)
@@ -361,13 +361,13 @@ void FxPage::showMenu (int pos)
     m.addSeparator();
     m.addSubMenu ("Load Slot Preset", load, ! slotPresets.empty());
     m.addItem (5, "Save Slot Preset...", slotType (slot) != 0);
-    m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<FxPage> (this), slot, pos, slotPresets] (int r) {
+    showMenuFor (*this, std::move (m), juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<FxPage> (this), slot, pos, slotPresets] (int r) {
         if (safe == nullptr || r == 0) return;
         if (r >= 1000) safe->loadPart (slotPresets[(size_t) (r - 1000)], slot);
         else if (r == 5)
             safe->askName ("Save Slot Preset", jstr (fxr::info (safe->slotType (slot)).name), [safe, slot] (const juce::String& name) {
                 if (safe == nullptr) return;
-                saveWithOverwriteCheck (safe.getComponent(), safe->proc, name, sonoveil::presets::Kind::fxSlot,
+                saveWithOverwriteCheck (safe->dialogs, safe->proc, name, sonoveil::presets::Kind::fxSlot,
                     [safe, slot, name] (const juce::String* revision) { return safe != nullptr ? safe->proc.saveUserPart (safe->proc.captureFxSlot (slot, name), revision) : juce::String(); },
                     [safe, name] (const juce::String& error, bool cancelled) {
                         if (safe != nullptr && ! cancelled && safe->onStatus) safe->onStatus (error.isEmpty() ? "Saved slot preset \"" + name + "\"." : "Save failed: " + error, error.isNotEmpty());
@@ -383,14 +383,10 @@ void FxPage::showMenu (int pos)
 
 void FxPage::askName (const juce::String& heading, const juce::String& suggestion, std::function<void (const juce::String&)> done)
 {
-    auto* w = new juce::AlertWindow (heading, "Saved to your user preset folder.", juce::MessageBoxIconType::NoIcon, this);
-    w->addTextEditor ("name", suggestion, "Name");
-    w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    w->enterModalState (true, juce::ModalCallbackFunction::create ([w, done] (int result) {
-        const auto name = w->getTextEditorContents ("name").trim();
-        if (result == 1 && name.isNotEmpty()) done (name);
-    }), true);
+    dialogs.askText (heading, "Saved to your user preset folder.", suggestion, "Save", "Cancel", [done] (const juce::String& text) {
+        const auto name = text.trim();
+        if (name.isNotEmpty()) done (name);
+    }, "Name");
 }
 
 void FxPage::loadPart (const sonoveil::presets::Preset& p, int slot)
@@ -434,14 +430,14 @@ void FxPage::showChainMenu()
     m.addSeparator();
     m.addItem (1, "Save This Chain...", count() > 0);
     m.addItem (2, "Save Whole FX as FX Preset...");
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&chainButton), [safe = juce::Component::SafePointer<FxPage> (this), chains] (int r) {
+    showMenuFor (*this, std::move (m), juce::PopupMenu::Options().withTargetComponent (&chainButton), [safe = juce::Component::SafePointer<FxPage> (this), chains] (int r) {
         if (safe == nullptr || r == 0) return;
         if (r >= 1000) safe->loadPart (chains[(size_t) (r - 1000)], -1);
         else if (r == 3) safe->applyModulation = ! safe->applyModulation;
         else if (r == 1)
             safe->askName ("Save Chain", jstr (fxr::busName (safe->bus)) + " Chain", [safe] (const juce::String& name) {
                 if (safe == nullptr) return;
-                saveWithOverwriteCheck (safe.getComponent(), safe->proc, name, Kind::fxChain,
+                saveWithOverwriteCheck (safe->dialogs, safe->proc, name, Kind::fxChain,
                     [safe, name] (const juce::String* revision) { return safe != nullptr ? safe->proc.saveUserPart (safe->proc.captureFxChain (safe->bus, name), revision) : juce::String(); },
                     [safe, name] (const juce::String& error, bool cancelled) {
                         if (safe != nullptr && ! cancelled && safe->onStatus) safe->onStatus (error.isEmpty() ? "Saved chain \"" + name + "\"." : "Save failed: " + error, error.isNotEmpty());
@@ -450,7 +446,7 @@ void FxPage::showChainMenu()
         else if (r == 2)
             safe->askName ("Save FX Preset", "My FX", [safe] (const juce::String& name) {
                 if (safe == nullptr) return;
-                saveWithOverwriteCheck (safe.getComponent(), safe->proc, name, Kind::fx,
+                saveWithOverwriteCheck (safe->dialogs, safe->proc, name, Kind::fx,
                     [safe, name] (const juce::String* revision) { return safe != nullptr ? safe->proc.saveUserPreset (name, Kind::fx, revision) : juce::String(); },
                     [safe, name] (const juce::String& error, bool cancelled) {
                         if (safe != nullptr && ! cancelled && safe->onStatus) safe->onStatus (error.isEmpty() ? "Saved FX preset \"" + name + "\"." : "Save failed: " + error, error.isNotEmpty());

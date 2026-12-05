@@ -341,7 +341,7 @@ private:
             menu.addItem (4, "Loop end", k > 0, m.loop != mod::MsegLoop::off && m.loopEnd == k);
             menu.addItem (5, "Straighten the segment");
             juce::Component::SafePointer<ShapeView> safe (this);
-            menu.showMenuAsync ({}, [safe, k] (int r) {
+            showMenuFor (*this, std::move (menu), juce::PopupMenu::Options(), [safe, k] (int r) {
                 if (safe == nullptr || r == 0) return;
                 auto d = safe->proc.getModData();
                 auto& mm = d.msegs[(size_t) (safe->source - mod::mseg1)];
@@ -451,7 +451,7 @@ private:
             menu.addSeparator();
             menu.addItem (10, "Glide into this step", true, st.glide);
             juce::Component::SafePointer<ShapeView> safe (this);
-            menu.showMenuAsync ({}, [safe, i] (int res) {
+            showMenuFor (*this, std::move (menu), juce::PopupMenu::Options(), [safe, i] (int res) {
                 if (safe == nullptr || res == 0) return;
                 auto d = safe->proc.getModData();
                 auto& s2 = d.seqs[(size_t) (safe->source - mod::seq1)].steps[(size_t) i];
@@ -678,13 +678,13 @@ private:
         menu.addSeparator();
         menu.addItem (1000, srcName (owner.selectedSource()) + " (the one being edited)");
         juce::Component::SafePointer<Matrix> safe (this);
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&add), [safe] (int picked) {
+        showMenuFor (*this, std::move (menu), juce::PopupMenu::Options().withTargetComponent (&add), [safe] (int picked) {
             if (safe == nullptr || picked <= 0) return;
             const int s = picked == 1000 ? safe->owner.selectedSource() + 1 : picked;
             juce::PopupMenu dests;
             auto ids = std::make_shared<std::vector<std::string>>();
             addDestinations (dests, *ids);
-            dests.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&safe->add), [safe, ids, s] (int d) {
+            showMenuFor (*safe, std::move (dests), juce::PopupMenu::Options().withTargetComponent (&safe->add), [safe, ids, s] (int d) {
                 if (safe == nullptr || d <= 0 || d > (int) ids->size()) return;
                 const auto problem = safe->proc.addModRoute (srcId (s - 1), juce::String ((*ids)[(size_t) d - 1]));
                 if (problem.isNotEmpty() && safe->owner.onStatus) safe->owner.onStatus ("Route not added: " + problem, true);

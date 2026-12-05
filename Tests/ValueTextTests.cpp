@@ -378,7 +378,7 @@ public:
             std::vector<ui::Header*> headers;
             collect (*editor, headers);
             expectEquals ((int) headers.size(), 1);
-            auto* outBox = textBoxOf (headers.front()->outputSlider());
+            auto* outBox = textBoxOf (*headers.front()->outputSlider());
             expect (outBox != nullptr);
             gain->setValueNotifyingHost (gain->convertTo0to1 (-12.0f));
             const float before = gain->getValue();
