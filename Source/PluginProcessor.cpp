@@ -101,7 +101,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SonoveilAudioProcessor::crea
                                  .withLabel (str (d.unit))
                                  .withAutomatable (d.automatable)
                                  .withStringFromValueFunction ([&d] (float v, int) { return formatValue (d, v); });
-                sonoveil::CheckedFloatParameter::Parser parser = [&d] (const juce::String& t) { return parseValue (d, t); };
+                sonoveil::TextParser parser = [&d] (const juce::String& t) { return parseValue (d, t); };
                 // FX slot P1..P8: the meaning depends on the slot type (Core/FxTypes.h)
                 const auto idText = str (d.id);
                 if (slotTypes != nullptr && idText.startsWith ("fx.") && idText.matchesWildcard ("fx.*.*.p?", true))
@@ -130,7 +130,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SonoveilAudioProcessor::crea
                         };
                     }
                 }
-                layout.add (std::make_unique<sonoveil::CheckedFloatParameter> (pid, str (d.name), rangeFor (d), d.defaultValue, attrs, std::move (parser)));
+                layout.add (std::make_unique<sonoveil::CheckedFloatParameter> (sonoveil::clampedToRange (std::move (parser)), pid, str (d.name), rangeFor (d), d.defaultValue, attrs));
                 break;
             }
             case sonoveil::ParamKind::toggle:

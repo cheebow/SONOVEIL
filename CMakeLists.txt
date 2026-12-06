@@ -44,9 +44,9 @@ endif()
 # 配布 (-DSONOVEIL_DISTRIBUTION_BUILD=ON、scripts/package.sh): 手元の Kit を使わない (キャッシュに残ったものも)、FetchContent の
 # 切り離しを使わない、製品版の識別子、自動コピーなし。取得したあと、固定した SDK のコミットそのもので、変更・追加・欠けがないこと
 # (SDK-MANIFEST.json) を確かめる。
-set(SONOVEIL_KIT_SDK_VERSION "0.8.0")
-set(SONOVEIL_KIT_SDK_COMMIT "8bfd0c805b9f82161692547cb6902fb2cca61889")
-set(SONOVEIL_KIT_SOURCE_COMMIT "f9443ec5127384fc77b83cadac455106b2425df9")
+set(SONOVEIL_KIT_SDK_VERSION "0.9.0")
+set(SONOVEIL_KIT_SDK_COMMIT "504490110bf89799e389581d85df63c52476db35")
+set(SONOVEIL_KIT_SOURCE_COMMIT "2217e0a90a480fd74cb9d172bab0c5a123b23a9c")
 set(SONOVEIL_KIT_SDK_REPOSITORY "https://github.com/cheebow/CheebowAudioKit-SDK.git" CACHE STRING
     "Git URL of the CheebowAudioKit SDK (the pinned commit decides the content)")
 option(SONOVEIL_DISTRIBUTION_BUILD "Distribution build (scripts/package.sh): release identity, no auto-copy, the pinned SDK only" OFF)
@@ -292,6 +292,7 @@ target_link_libraries(SONOVEIL
         sonoveil_core
         SonoveilFactoryPresets
         CheebowAudioKit::juce_ui
+        CheebowAudioKit::juce_parameters
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags
@@ -345,6 +346,7 @@ if(SONOVEIL_BUILD_TESTS)
             sonoveil_core
             SonoveilFactoryPresets
             CheebowAudioKit::juce_ui
+            CheebowAudioKit::juce_parameters
             juce::juce_audio_utils
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
@@ -361,7 +363,7 @@ if(SONOVEIL_BUILD_TESTS)
     target_sources(sonoveil_bench PRIVATE ${SONOVEIL_SHARED_SOURCES} tools/Bench.cpp)
     target_include_directories(sonoveil_bench PRIVATE Source tools)
     target_compile_definitions(sonoveil_bench PRIVATE ${SONOVEIL_JUCE_DEFINITIONS} SONOVEIL_DEV_IDENTITY=$<BOOL:${SONOVEIL_DEV_IDENTITY}>)
-    target_link_libraries(sonoveil_bench PRIVATE sonoveil_core SonoveilFactoryPresets CheebowAudioKit::juce_ui juce::juce_audio_utils
+    target_link_libraries(sonoveil_bench PRIVATE sonoveil_core SonoveilFactoryPresets CheebowAudioKit::juce_ui CheebowAudioKit::juce_parameters juce::juce_audio_utils
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
     # Offline renderer for listening tests (SPEC §18: WAV export of every audition patch).
@@ -375,6 +377,7 @@ if(SONOVEIL_BUILD_TESTS)
             sonoveil_core
             SonoveilFactoryPresets
             CheebowAudioKit::juce_ui
+            CheebowAudioKit::juce_parameters
             juce::juce_audio_utils
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)

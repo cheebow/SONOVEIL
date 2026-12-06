@@ -4,42 +4,34 @@
 //   - the UI (ui::valueFromParameterText) keeps the control where it is: no change, no gesture;
 //   - a host asking through the plug-in format gets the current value back (the format has no way
 //     to report a failure), so applying the answer changes nothing.
+// The parameter type is the Kit's (cheebow/audio/plugin/CheckedParameter.h, SDK 0.9.0): it keeps the current
+// value for text that is not one. What text means (units, choices, the FX slot's type) and the limit to the
+// range are SONOVEIL's, given to it as the rule below.
 #pragma once
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <cheebow/audio/plugin/CheckedParameter.h>
 
+#include <cmath>
 #include <functional>
 #include <optional>
 
 namespace sonoveil
 {
-class CheckedFloatParameter final : public juce::AudioParameterFloat
+using CheckedFloatParameter = cheebow::audio::plugin::CheckedFloatParameter;
+
+// Text -> value in the parameter's own (denormalised) units, or nothing.
+using TextParser = std::function<std::optional<float> (const juce::String&)>;
+
+// The rule of a SONOVEIL parameter: the value typed, clamped to the range and snapped, or nothing when the
+// text is not a value.
+inline cheebow::audio::plugin::ValueFromText clampedToRange (TextParser parser)
 {
-public:
-    // Text -> value in the parameter's own (denormalised) units, or nothing.
-    using Parser = std::function<std::optional<float> (const juce::String&)>;
-
-    CheckedFloatParameter (const juce::ParameterID& pid, const juce::String& parameterName, juce::NormalisableRange<float> r, float defaultValue,
-                           const juce::AudioParameterFloatAttributes& attributes, Parser textParser)
-        : juce::AudioParameterFloat (pid, parameterName, std::move (r), defaultValue, attributes), parser (std::move (textParser))
-    {
-    }
-
-    // The value typed, clamped to the range, or nothing when the text is not a value.
-    std::optional<float> valueForText (const juce::String& text) const
+    return [parser = std::move (parser)] (const juce::RangedAudioParameter& p, const juce::String& text) -> std::optional<float>
     {
         const auto v = parser (text);
         if (! v || ! std::isfinite (*v)) return std::nullopt;
+        const auto& range = p.getNormalisableRange();
         return range.snapToLegalValue (juce::jlimit (range.start, range.end, *v));
-    }
-
-    float getValueForText (const juce::String& text) const override
-    {
-        const auto v = valueForText (text);
-        return convertTo0to1 (v ? *v : get());
-    }
-
-private:
-    Parser parser;
-};
+    };
+}
 } // namespace sonoveil
