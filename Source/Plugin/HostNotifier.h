@@ -22,71 +22,22 @@
 // The processor forwards addListener / removeListener to this object and registers only the relay with
 // JUCE (both functions are virtual in JUCE 9.0.6). Calls from threads that are not collecting (a knob,
 // automation, a gesture) pass straight through, as before.
+//
+// The implementation is CheebowAudioKit's standard relay (cheebow/audio/plugin/HostNotifier.h, target
+// CheebowAudioKit::juce_host), which was made from this one: the same collecting per thread and per
+// processor, the same hand-over from a nested Deferral to the enclosing one, the same replacement of an
+// older value, call for call (docs/DECISIONS.md D-083). What stays SONOVEIL's is how the processor uses
+// it: ApplyLock / ApplyScope / ModelChange and applySerial (PluginProcessor.h).
+//   HostNotifier::add / remove      the wrapper's listeners
+//   HostNotifier::Deferral          while one is alive, what this processor would tell the host from this
+//                                   thread is collected; it is delivered when the outermost one of this
+//                                   owner on this thread goes away. Create it BEFORE taking the state lock
+//                                   (in an enclosing scope, or as an earlier member), so that the delivery
+//                                   happens after the lock is released.
+//   HostNotifier::soundApplied (s)  inside the state lock, when a whole sound (or a part of one) starts to
+//                                   be applied: `s` is the processor's applySerial. Values collected for an
+//                                   older serial are not passed on as they were.
 #pragma once
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <cheebow/audio/plugin/HostNotifier.h>
 
-#include <atomic>
-#include <cstdint>
-#include <vector>
-
-class HostNotifier final : public juce::AudioProcessorListener
-{
-public:
-    HostNotifier() = default;
-
-    void add (juce::AudioProcessorListener* listener);
-    void remove (juce::AudioProcessorListener* listener);
-
-    // While one of these is alive, what this processor would tell the host from this thread is
-    // collected; it is delivered when the outermost one of this owner on this thread goes away. Create
-    // it BEFORE taking the state lock (in an enclosing scope, or as an earlier member), so that the
-    // delivery happens after the lock is released.
-    class Deferral final
-    {
-    public:
-        explicit Deferral (HostNotifier& owner);
-        ~Deferral();
-
-    private:
-        friend class HostNotifier;
-        enum class Kind : std::uint8_t { gestureBegin, changed, gestureEnd, processorChanged };
-        struct Entry
-        {
-            juce::AudioProcessor* processor;
-            int index;
-            float value;
-            Kind kind;
-            ChangeDetails details;
-            std::uint64_t serial; // the sound that was current when the call was collected
-        };
-
-        HostNotifier& owner;
-        Deferral* previous = nullptr; // the enclosing one on this thread (any owner)
-        Deferral* outer = nullptr;    // the enclosing one of the same owner: it delivers
-        std::vector<Entry> pending;
-
-        JUCE_DECLARE_NON_COPYABLE (Deferral)
-    };
-
-    // Inside the state lock, when a whole sound (or a part of one) starts to be applied: `serial` is the
-    // processor's applySerial. Values collected for an older serial are not passed on as they were.
-    void soundApplied (std::uint64_t serial) noexcept { appliedSerial.store (serial); }
-
-    void audioProcessorParameterChanged (juce::AudioProcessor*, int parameterIndex, float newValue) override;
-    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override;
-    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int parameterIndex) override;
-    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int parameterIndex) override;
-
-private:
-    juce::AudioProcessorListener* listenerAt (int index) const;
-    int numListeners() const;
-    Deferral* collecting() const noexcept;
-    void pass (Deferral::Entry);
-    void deliver (const Deferral::Entry&);
-
-    mutable juce::CriticalSection listenerLock; // only while the list is touched, never during a call
-    juce::Array<juce::AudioProcessorListener*> listeners;
-    std::atomic<std::uint64_t> appliedSerial { 0 };
-
-    JUCE_DECLARE_NON_COPYABLE (HostNotifier)
-};
+using HostNotifier = cheebow::audio::plugin::HostNotifier;
