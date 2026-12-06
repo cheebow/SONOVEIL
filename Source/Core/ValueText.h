@@ -1,6 +1,8 @@
 // SONOVEIL — typed values (a knob's text box, a host's "set value from text") and numbers in files.
 // JUCE-free. Text is accepted only when all of it is understood: "loud" is not 0 and "12abc34" is not
 // 1234. A caller that gets no value keeps the value it has.
+// The numbers are parsed by the CheebowAudioKit SDK's strict parsing with SONOVEIL's rule for long exponents
+// (LongExponent::readAsWritten; Kit stage 6F-5, docs/DECISIONS.md D-080). The meanings (choices, on / off, -inf, units) are here.
 #pragma once
 
 #include "Core/ParameterDescriptor.h"

@@ -1,15 +1,22 @@
 #include "Core/ValueText.h"
 
+#include <cheebow/audio/StrictNumberText.h>
+
 #include <algorithm>
-#include <locale>
-#include <sstream>
+#include <cmath>
 #include <string>
 
 namespace sonoveil
 {
 namespace
 {
-bool isDigit (char c) noexcept { return c >= '0' && c <= '9'; }
+namespace strict = cheebow::audio::strict;
+
+// The numbers are those of the CheebowAudioKit SDK's strict parsing (cheebow/audio/StrictNumberText.h, SDK 0.8.0; Kit K-8,
+// its D-058; Kit stage 6F-5, docs/DECISIONS.md D-080), with SONOVEIL's rule for long exponents: an exponent of 5 digits or
+// more is a number as written ("0e99999" is 0, "1e99999" is out of range: no value). FMLUME, POLYBRISK and FXtend refuse it.
+constexpr strict::Policy numbers { strict::LongExponent::readAsWritten };
+
 bool isSpace (char c) noexcept { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 
 std::string_view trimmed (std::string_view t) noexcept
@@ -28,42 +35,12 @@ std::string lowered (std::string_view t)
 }
 
 // Length of the decimal number at the start of `t` (0 = none).
-std::size_t numberPrefix (std::string_view t) noexcept
-{
-    std::size_t i = 0;
-    if (i < t.size() && (t[i] == '+' || t[i] == '-')) ++i;
-    std::size_t digits = 0;
-    while (i < t.size() && isDigit (t[i])) { ++i; ++digits; }
-    if (i < t.size() && t[i] == '.')
-    {
-        ++i;
-        while (i < t.size() && isDigit (t[i])) { ++i; ++digits; }
-    }
-    if (digits == 0) return 0;
-    if (i < t.size() && (t[i] == 'e' || t[i] == 'E'))
-    {
-        std::size_t j = i + 1;
-        if (j < t.size() && (t[j] == '+' || t[j] == '-')) ++j;
-        const std::size_t first = j;
-        while (j < t.size() && isDigit (t[j])) ++j;
-        if (j > first) i = j; // otherwise the 'e' belongs to what follows the number
-    }
-    return i;
-}
+std::size_t numberPrefix (std::string_view t) noexcept { return strict::decimalPrefixLength (t, numbers); }
 } // namespace
 
-bool isDecimalNumber (std::string_view text) noexcept { return ! text.empty() && numberPrefix (text) == text.size(); }
+bool isDecimalNumber (std::string_view text) noexcept { return strict::isDecimal (text, numbers); }
 
-std::optional<double> parseDecimalNumber (std::string_view text)
-{
-    if (! isDecimalNumber (text)) return std::nullopt;
-    std::istringstream in { std::string (text) };
-    in.imbue (std::locale::classic());
-    double v = 0.0;
-    in >> v;
-    if (in.fail() || ! std::isfinite (v)) return std::nullopt; // out of the range of a double
-    return v;
-}
+std::optional<double> parseDecimalNumber (std::string_view text) { return strict::parseDecimal (text, numbers); }
 
 bool minimumIsSilence (const ParameterDescriptor& d) noexcept
 {

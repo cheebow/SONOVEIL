@@ -158,6 +158,27 @@ public:
             expect (! parseDecimalNumber ("1e999").has_value(), "beyond a double: no value, not infinity");
         }
 
+        beginTest ("numbers: a long exponent is read as written (SONOVEIL's rule; FMLUME, POLYBRISK and FXtend refuse it)");
+        {
+            // the form is a number whatever the length of the exponent; the value is what a double holds of it
+            for (const char* t : { "0e99999", "0e-99999", "0E+0000099999", "1e99999", "1e-99999", "-2.5e00000000001" })
+                expect (isDecimalNumber (t), t);
+            expect (parseDecimalNumber ("0e99999") == std::optional<double> (0.0), "0e99999 is 0");
+            expect (parseDecimalNumber ("0E+0000099999") == std::optional<double> (0.0));
+            expect (parseDecimalNumber ("-2.5e00000000001") == std::optional<double> (-25.0), "leading zeros do not count");
+            expect (! parseDecimalNumber ("1e99999").has_value(), "beyond a double: no value");
+            expect (! parseDecimalNumber ("1e-99999").has_value(), "below the smallest normal double: no value, not 0");
+            for (const char* t : { "1e-400", "4.9e-324", "1e-310", "2.2250738585072011e-308" })
+                expect (! parseDecimalNumber (t).has_value(), juce::String (t) + ": below the normal doubles");
+            expect (parseDecimalNumber ("2.2250738585072014e-308").has_value(), "the smallest normal double");
+            ParameterDescriptor d;
+            d.minValue = -60.0f;
+            d.maxValue = 6.0f;
+            d.unit = "dB";
+            expect (parseValueText (d, "0e99999 dB") == std::optional<float> (0.0f), "with a unit too");
+            expect (! parseValueText (d, "1e99999 dB").has_value());
+        }
+
         beginTest ("numbers: the decimal point is '.' whatever the process locale is");
         {
             const std::string previous = std::setlocale (LC_ALL, nullptr);
