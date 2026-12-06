@@ -10,14 +10,11 @@
 
 #include <SonoveilFactoryPresets.h>
 
+#include <cheebow/audio/FolderLock.h>
 #include <cheebow/audio/JsonSafety.h>
+#include <cheebow/audio/SafeFile.h>
 
-#if ! JUCE_WINDOWS
- #include <cerrno>
- #include <fcntl.h>
- #include <sys/file.h>
- #include <unistd.h>
-#endif
+#include <optional>
 
 namespace sonoveil::presets
 {
@@ -412,23 +409,36 @@ juce::String toJson (const Preset& p)
     return juce::JSON::toString (juce::var (root), juce::JSON::FormatOptions{}.withSpacing (juce::JSON::Spacing::multiLine));
 }
 
-FileFaults& fileFaults()
-{
-    static FileFaults faults;
-    return faults;
-}
-
 // The bytes a text file gets: UTF-8, "\n" line ends (JUCE's JSON writer uses "\r\n").
 static std::string fileBytes (const juce::String& text) { return text.replace ("\r\n", "\n").toStdString(); }
 
-juce::String writeAtomically (const juce::File& file, const juce::String& text, juce::int64 maxBytes)
+namespace
 {
+namespace files = cheebow::audio::files;
+
+// How the finished temporary file gets its name (cheebow/audio/SafeFile.h has the guarantees of each).
+enum class Publish
+{
+    asNew,     // only if nothing has the name. The caller holds the folder lock (exFAT and the like need it)
+    replacing, // only if the file is still `agreed`
+    over       // whatever is there. The caller holds the folder lock and has just read the file again,
+               // or the user confirmed this very name in the system's save dialog
+};
+
+// One write, start to finish. status (when given): what the Kit said, for the callers that decide by it
+// (targetExists, targetChanged); it is ioError for everything that failed before the Kit was asked.
+juce::String writeFile (const juce::File& file, const juce::String& text, juce::int64 maxBytes, Publish how,
+                        const files::FileStamp* agreed = nullptr, files::Status* status = nullptr)
+{
+    if (status != nullptr) *status = files::Status::ioError;
     const auto bytes = fileBytes (text);
     if (maxBytes > 0 && (juce::int64) bytes.size() > maxBytes)
         return "too large to save (" + juce::String ((juce::int64) bytes.size()) + " bytes; the limit is " + juce::String (maxBytes) + ")";
     const auto folder = file.getParentDirectory();
     if (! folder.createDirectory() && ! folder.isDirectory()) return "cannot create " + folder.getFullPathName();
    #if JUCE_WINDOWS
+    // The Kit's SafeFile is for POSIX. Windows keeps the writer it had (one way for all three).
+    juce::ignoreUnused (how, agreed);
     const auto temp = folder.getChildFile (".sv-" + juce::Uuid().toString().substring (0, 16) + ".tmp");
     if (temp.exists()) return "cannot create a temporary file in " + folder.getFullPathName();
     {
@@ -438,52 +448,42 @@ juce::String writeAtomically (const juce::File& file, const juce::String& text, 
         if (out.getStatus().failed()) { temp.deleteFile(); return "cannot write " + temp.getFullPathName(); }
     }
     if (! temp.moveFileTo (file)) { temp.deleteFile(); return "cannot replace " + file.getFullPathName(); }
+    if (status != nullptr) *status = files::Status::ok;
     return {};
    #else
-    // A temporary file of this call's own, in the same folder (the rename is then atomic): created with
-    // O_EXCL, so a file that is already there - another writer's, or anything else - is never opened,
-    // truncated or removed. The short name leaves room for long preset names.
-    juce::File temp;
-    int handle = -1;
-    for (int attempt = 0; attempt < 16 && handle < 0; ++attempt)
+    // The temporary file is this call's own (O_EXCL, O_NOFOLLOW; the short name leaves room for long preset
+    // names); the write, the fsync and the close are all checked; no fallback to copying. On any failure
+    // only that temporary file is removed.
+    const files::WriterOptions options { ".sv-" };
+    const auto path = file.getFullPathName().toStdString();
+    const auto result = how == Publish::asNew       ? files::writeNewFile (path, bytes, files::NewFileGuarantee::cooperative, options)
+                      : how == Publish::replacing   ? files::replaceFile (path, bytes, agreed != nullptr ? *agreed : files::FileStamp {}, 2000, options)
+                                                    : files::writeOver (path, bytes, options);
+    if (status != nullptr) *status = result.status;
+    if (result.ok()) return {};
+    // SONOVEIL's messages, by the step that failed
+    switch (result.stage)
     {
-        temp = folder.getChildFile (attempt < fileFaults().tempNameCollisions.load() ? juce::String (".sv-collision.tmp")
-                                                                                     : ".sv-" + juce::Uuid().toString().substring (0, 16) + ".tmp");
-        handle = ::open (temp.getFullPathName().toRawUTF8(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
-        if (handle < 0 && errno != EEXIST) break;
+        case files::Stage::createTemporary: return "cannot create a temporary file in " + folder.getFullPathName();
+        case files::Stage::write:           return "cannot write " + file.getFileName() + " (the disk may be full)";
+        case files::Stage::sync:
+        case files::Stage::close:           return "cannot write " + file.getFileName();
+        case files::Stage::none:
+        case files::Stage::publish:
+        case files::Stage::check:
+        case files::Stage::lock:
+        case files::Stage::remove:
+        case files::Stage::lockFolder:
+        case files::Stage::lockFile:        break;
     }
-    if (handle < 0) return "cannot create a temporary file in " + folder.getFullPathName();
-    // Everything from here on fails the same way: this call's temporary file is removed, `file` is untouched.
-    const auto fail = [&] (const juce::String& what) {
-        if (handle >= 0) ::close (handle);
-        ::unlink (temp.getFullPathName().toRawUTF8());
-        return what;
-    };
-    auto& faults = fileFaults();
-    std::size_t written = 0;
-    while (written < bytes.size())
-    {
-        std::size_t chunk = bytes.size() - written;
-        if (const auto limit = faults.failWriteAfterBytes.load(); limit >= 0)
-        {
-            if ((juce::int64) written >= limit) return fail ("cannot write " + file.getFileName() + " (the disk may be full)");
-            chunk = std::min (chunk, (std::size_t) (limit - (juce::int64) written));
-        }
-        const auto n = ::write (handle, bytes.data() + written, chunk);
-        if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) return fail ("cannot write " + file.getFileName() + " (the disk may be full)");
-        written += (std::size_t) n;
-    }
-    if (::fsync (handle) != 0) return fail ("cannot write " + file.getFileName());
-    const int closed = ::close (handle);
-    handle = -1;
-    if (closed != 0) return fail ("cannot write " + file.getFileName());
-    // rename(2) replaces `file` in one step or leaves it as it was. No fallback to copying: a copy that
-    // fails half-way would leave a broken file where a good one was.
-    if (faults.failRename.load() || ::rename (temp.getFullPathName().toRawUTF8(), file.getFullPathName().toRawUTF8()) != 0)
-        return fail ("cannot replace " + file.getFullPathName());
-    return {};
+    return "cannot replace " + file.getFullPathName();
    #endif
+}
+} // namespace
+
+juce::String writeAtomically (const juce::File& file, const juce::String& text, juce::int64 maxBytes)
+{
+    return writeFile (file, text, maxBytes, Publish::over);
 }
 
 // ============================================================================ UserLibrary
@@ -522,29 +522,26 @@ struct FolderLock
        #else
         // (two instances creating it at the same moment: one of them is told it failed, and the folder is there)
         if (! folderRoot.createDirectory() && ! folderRoot.isDirectory()) { reason = "the preset folder cannot be created; nothing was changed"; return; }
-        handle = ::open (folderRoot.getChildFile (".lock").getFullPathName().toRawUTF8(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-        if (handle < 0) { reason = "the preset folder cannot be written; nothing was changed"; return; }
-        const auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) waitMs;
-        for (;;)
+        // The same file and the same wait as before the Kit's lock was used: older versions exclude with it too.
+        lock.emplace (folderRoot.getFullPathName().toStdString(), ".lock", waitMs);
+        held = lock->held();
+        if (held) return;
+        const auto& outcome = lock->outcome();
+        switch (outcome.status)
         {
-            int error = fileFaults().lockError.load();
-            if (error == 0)
-            {
-                if (::flock (handle, LOCK_EX | LOCK_NB) == 0) { held = true; return; }
-                error = errno;
-            }
-            if (error == EINTR) continue;
-            if (error == EWOULDBLOCK)
-            {
-                if (juce::Time::getMillisecondCounter() < deadline) { juce::Thread::sleep (5); continue; }
-                reason = busy;
-                return;
-            }
-            reason = error == ENOTSUP || error == EOPNOTSUPP ? "the disk the preset folder is on does not support file locks, so presets cannot be changed there safely; nothing was changed"
-                   : error == ENOLCK                         ? "the system has no file lock to spare at the moment; nothing was changed. Try again"
-                                                             : "the preset folder could not be locked (error " + juce::String (error) + "); nothing was changed";
-            return;
+            case files::Status::lockTimeout:     reason = busy; return;
+            case files::Status::lockUnsupported: reason = "the disk the preset folder is on does not support file locks, so presets cannot be changed there safely; nothing was changed"; return;
+            case files::Status::lockUnavailable: reason = "the system has no file lock to spare at the moment; nothing was changed. Try again"; return;
+            case files::Status::ok:
+            case files::Status::targetExists:
+            case files::Status::targetChanged:
+            case files::Status::lockRecursive:
+            case files::Status::unsupported:
+            case files::Status::ioError:         break;
         }
+        reason = outcome.stage == files::Stage::lockFolder ? juce::String ("the preset folder cannot be created; nothing was changed")
+               : outcome.stage == files::Stage::lockFile   ? juce::String ("the preset folder cannot be written; nothing was changed")
+                                                           : "the preset folder could not be locked (error " + juce::String (outcome.systemError) + "); nothing was changed";
        #endif
     }
     ~FolderLock()
@@ -552,7 +549,7 @@ struct FolderLock
        #if JUCE_WINDOWS
         if (held) fallback->exit();
        #else
-        if (handle >= 0) ::close (handle); // closing the file releases the lock; the file itself stays
+        lock.reset(); // releases the lock; the file ".lock" itself stays
        #endif
     }
     FolderLock (const FolderLock&) = delete;
@@ -567,7 +564,7 @@ private:
    #if JUCE_WINDOWS
     std::unique_ptr<juce::InterProcessLock> fallback;
    #else
-    int handle = -1;
+    std::optional<files::FolderLock> lock;
    #endif
 };
 
@@ -592,13 +589,17 @@ void UserLibrary::rescan()
     loadSettings(); // favourites set in another instance
     userPresets.clear();
     scanErrors.clear();
+    scannedFiles.clear();
     for (const auto& f : presetDirectory().findChildFiles (juce::File::findFiles, false, "*.json"))
     {
         if (f.getSize() > maxPresetFileBytes) { scanErrors.add (f.getFileName() + ": too large to be a preset"); continue; }
         Preset p;
+        // (taken before the file is read: a change after this point is one the stamp does not have)
+        const auto stamp = files::FileStamp::of (f.getFullPathName().toStdString());
         const auto text = f.loadFileAsString();
         const auto error = parse (text, p);
         if (error.isNotEmpty()) { scanErrors.add (f.getFileName() + ": " + error); continue; }
+        scannedFiles[f.getFullPathName()] = stamp;
         p.isFactory = false;
         p.file = f;
         p.revision = revisionOf (p, text);
@@ -662,14 +663,31 @@ juce::String UserLibrary::writePreset (const Preset& preset, juce::File file, Pr
         const auto suffix = preset.kind == Kind::fullSound ? juce::String() : " (" + kindId (preset.kind) + ")";
         auto base = juce::File::createLegalFileName (preset.name).substring (0, 96).trim(); // room for the suffix and a number
         if (base.isEmpty() || base.containsOnly (".")) base = "Preset";
+        // A new file is created only where nothing is: a name that is taken - also by a file the scan could not
+        // read, or one that appeared this moment - is somebody's, never overwritten; the next number is tried.
         for (int n = 1; n < 1000; ++n)
         {
-            file = presetDirectory().getChildFile (base + suffix + (n > 1 ? " " + juce::String (n) : juce::String()) + ".json");
-            if (! file.exists()) break; // also a file the scan could not read: it is somebody's, never overwritten
+            const auto candidate = presetDirectory().getChildFile (base + suffix + (n > 1 ? " " + juce::String (n) : juce::String()) + ".json");
+            if (candidate.exists()) continue;
+            files::Status status;
+            const auto error = writeFile (candidate, text, maxPresetFileBytes, Publish::asNew, nullptr, &status);
+            if (status == files::Status::targetExists) continue;
+            if (error.isNotEmpty()) return error;
+            file = candidate;
+            break;
         }
-        if (file.exists()) return "no free file name for \"" + preset.name + "\"";
+        if (file == juce::File()) return "no free file name for \"" + preset.name + "\"";
     }
-    if (auto error = writeAtomically (file, text, maxPresetFileBytes); error.isNotEmpty()) return error;
+    else
+    {
+        // The preset's own file: replaced only while it is still the file this scan (under the lock) read.
+        const auto scanned = scannedFiles.find (file.getFullPathName());
+        const auto agreed = scanned != scannedFiles.end() ? scanned->second : files::FileStamp {};
+        files::Status status;
+        const auto error = writeFile (file, text, maxPresetFileBytes, Publish::replacing, &agreed, &status);
+        if (status == files::Status::targetChanged) return changedElsewhere (preset.name);
+        if (error.isNotEmpty()) return error;
+    }
     rescan();
     for (const auto& p : userPresets)
         if (p.uuid == preset.uuid && p.kind == preset.kind && p.file == file)
@@ -722,7 +740,15 @@ juce::String UserLibrary::remove (const juce::String& uuid, const juce::String* 
     if (matches == 0) return "not found (it may have been deleted in another instance)";
     if (expectedRevision == nullptr && matches > 1) return "more than one preset has this uuid; nothing was deleted";
     if (target == nullptr) return "the preset was changed in another SONOVEIL a moment ago; it was not deleted";
+   #if JUCE_WINDOWS
     if (! target->file.deleteFile()) return "cannot delete " + target->file.getFullPathName();
+   #else
+    // Only the file this scan (under the lock) read is removed: one that was changed or replaced since stays.
+    const auto scanned = scannedFiles.find (target->file.getFullPathName());
+    const auto removed = files::removeIfUnchanged (target->file.getFullPathName().toStdString(), scanned != scannedFiles.end() ? scanned->second : files::FileStamp {});
+    if (removed.status == files::Status::targetChanged) return "the preset was changed in another SONOVEIL a moment ago; it was not deleted";
+    if (! removed.ok()) return "cannot delete " + target->file.getFullPathName();
+   #endif
     rescan();
     return {};
 }
@@ -744,7 +770,8 @@ juce::String UserLibrary::saveSettings()
     juce::Array<juce::var> list;
     for (const auto& f : favourites) list.add (f);
     o->setProperty ("favorites", list);
-    return writeAtomically (root.getChildFile ("settings.json"), juce::JSON::toString (juce::var (o)), maxPresetFileBytes);
+    // (setFavourite holds the folder lock and has just read the file again)
+    return writeFile (root.getChildFile ("settings.json"), juce::JSON::toString (juce::var (o)), maxPresetFileBytes, Publish::over);
 }
 
 juce::String UserLibrary::setFavourite (const juce::String& uuid, bool favourite)

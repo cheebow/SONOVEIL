@@ -8,6 +8,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include <cheebow/testing/FileFaults.h>
+
 #include <cerrno>
 #include <fcntl.h>
 #include <sys/file.h>
@@ -59,15 +61,15 @@ ino_t inodeOf (const juce::File& f)
     return ::stat (f.getFullPathName().toRawUTF8(), &info) == 0 ? info.st_ino : 0;
 }
 
+// The folder is written with CheebowAudioKit's SafeFile; the test program compiles it with its test hooks
+// (CMakeLists.txt). The plug-in has none (CTest sonoveil_no_test_hooks).
+cheebow::audio::files::testing::FileFaults& kitFaults() { return cheebow::audio::files::testing::fileFaults(); }
+
 struct FaultReset
 {
     ~FaultReset()
     {
-        auto& f = presets::fileFaults();
-        f.failWriteAfterBytes = -1;
-        f.failRename = false;
-        f.lockError = 0;
-        f.tempNameCollisions = 0;
+        kitFaults().reset();
     }
 };
 
@@ -100,7 +102,7 @@ public:
             p.description = "version 2 " + juce::String::repeatedString ("x", 4000);
             for (const juce::int64 stopAfter : { (juce::int64) 0, (juce::int64) 1, (juce::int64) 100, (juce::int64) 3000 })
             {
-                presets::fileFaults().failWriteAfterBytes = stopAfter;
+                kitFaults().failWriteAfterBytes = stopAfter;
                 const auto error = lib.save (p);
                 expect (error.contains ("cannot write"), "a write that stopped after " + juce::String (stopAfter) + " bytes was reported as: " + error);
                 expect (folderBytes (root) == before, "the folder changed (write stopped after " + juce::String (stopAfter) + " bytes)");
@@ -108,28 +110,73 @@ public:
                 expect (lib.setFavourite ("another", true).isNotEmpty(), "the settings file too");
                 expect (folderBytes (root) == before, "settings.json changed");
             }
-            presets::fileFaults().failWriteAfterBytes = -1;
-            presets::fileFaults().failRename = true;
+            kitFaults().failWriteAfterBytes = -1;
+            kitFaults().failPublish = true;
             expect (lib.save (p).contains ("cannot replace"));
             expect (lib.setFavourite ("another", true).contains ("cannot replace"));
             expect (folderBytes (root) == before, "the folder changed (rename failed)");
             // Export goes through the same writer
             const auto exported = root.getChildFile ("exported.json");
-            presets::fileFaults().failRename = false;
+            kitFaults().failPublish = false;
             expectEquals (presets::writeAtomically (exported, "first export"), juce::String());
-            presets::fileFaults().failWriteAfterBytes = 3;
+            kitFaults().failWriteAfterBytes = 3;
             expect (presets::writeAtomically (exported, "second export, longer").isNotEmpty());
-            presets::fileFaults().failWriteAfterBytes = -1;
-            presets::fileFaults().failRename = true;
+            kitFaults().failWriteAfterBytes = -1;
+            kitFaults().failPublish = true;
             expect (presets::writeAtomically (exported, "third export").isNotEmpty());
             expectEquals (exported.loadFileAsString(), juce::String ("first export"));
             expectEquals (root.findChildFiles (juce::File::findFiles, false, ".sv-*").size(), 0, "a temporary file was left beside the export");
             // without the faults the same save goes through, and the list shows what is on disk
-            presets::fileFaults().failRename = false;
+            kitFaults().failPublish = false;
             expectEquals (lib.save (p), juce::String());
             expect (find (lib, p.uuid) != nullptr && find (lib, p.uuid)->description.startsWith ("version 2"));
             expect (lib.isFavourite (p.uuid) && ! lib.isFavourite ("another"));
             expect (foreign.loadFileAsString() == "another writer's" && foreignOld.loadFileAsString() == "an older writer's");
+        }
+
+        beginTest ("6F-7: a new preset is created only where nothing is; a file that changed since the scan is neither replaced nor deleted");
+        {
+            const FaultReset reset;
+            const auto root = freshRoot();
+            presets::UserLibrary lib (root);
+            // a name that is taken by something the scan does not see as a file (a link that leads nowhere): not replaced
+            lib.presetDirectory().createDirectory();
+            const auto taken = lib.presetDirectory().getChildFile ("Pad.json");
+            expect (::symlink ("/nonexistent/sonoveil-6f7", taken.getFullPathName().toRawUTF8()) == 0);
+            auto p = preset ("Pad", "version 1");
+            expectEquals (lib.save (p), juce::String());
+            expectEquals (find (lib, p.uuid)->file.getFileName(), juce::String ("Pad 2.json"), "the next free name");
+            struct stat link {};
+            expect (::lstat (taken.getFullPathName().toRawUTF8(), &link) == 0 && S_ISLNK (link.st_mode), "the link was replaced");
+            expect (::unlink (taken.getFullPathName().toRawUTF8()) == 0);
+
+            // another program (one that takes no lock) rewrites the preset's file after the scan, before the rename
+            const auto file = find (lib, p.uuid)->file;
+            kitFaults().beforeReplace = [file] { file.replaceWithText ("somebody else's, written in between"); };
+            p.description = "version 2";
+            const auto error = lib.save (p);
+            kitFaults().beforeReplace = nullptr;
+            expectEquals (error, presets::UserLibrary::changedElsewhere ("Pad"));
+            expectEquals (file.loadFileAsString(), juce::String ("somebody else's, written in between"), "the other program's file was replaced");
+            expectEquals (lib.presetDirectory().findChildFiles (juce::File::findFiles, false, ".sv-*").size(), 0, "a temporary file was left");
+
+            // the same save again, with the folder as it is now: the file is not a preset any more, so this is a new one beside it
+            expectEquals (lib.save (p), juce::String());
+            expectEquals (file.loadFileAsString(), juce::String ("somebody else's, written in between"));
+            expect (find (lib, p.uuid) != nullptr && find (lib, p.uuid)->file != file && find (lib, p.uuid)->description == "version 2");
+
+            // a failing write of a new preset leaves no file and no reserved name
+            const auto before = folderBytes (root);
+            for (const juce::int64 stopAfter : { (juce::int64) 0, (juce::int64) 10 })
+            {
+                kitFaults().failWriteAfterBytes = stopAfter;
+                expect (lib.save (preset ("Brand New", "x")).contains ("cannot write"));
+                expect (folderBytes (root) == before, "a failed new preset changed the folder");
+            }
+            kitFaults().failWriteAfterBytes = -1;
+            kitFaults().failPublish = true;
+            expect (lib.save (preset ("Brand New", "x")).contains ("cannot replace"));
+            expect (folderBytes (root) == before, "a failed new preset changed the folder (publish)");
         }
 
         beginTest ("R-04: the temporary file is created exclusively: a file with that name is never opened or removed");
@@ -139,14 +186,14 @@ public:
             presets::UserLibrary lib (root);
             auto p = preset ("Pad", "version 1");
             expectEquals (lib.save (p), juce::String());
-            const auto taken = lib.presetDirectory().getChildFile (".sv-collision.tmp");
+            const auto taken = lib.presetDirectory().getChildFile (cheebow::audio::files::testing::FileFaults::collisionName);
             taken.replaceWithText ("somebody is writing here");
-            presets::fileFaults().tempNameCollisions = 3; // three attempts meet the existing name, the fourth is free
+            kitFaults().temporaryNameCollisions = 3; // three attempts meet the existing name, the fourth is free
             p.description = "version 2";
             expectEquals (lib.save (p), juce::String());
             expectEquals (taken.loadFileAsString(), juce::String ("somebody is writing here"));
             expectEquals (find (lib, p.uuid)->description, juce::String ("version 2"));
-            presets::fileFaults().tempNameCollisions = 1000; // never a free name
+            kitFaults().temporaryNameCollisions = 1000; // never a free name
             const auto before = folderBytes (root);
             p.description = "version 3";
             expect (lib.save (p).contains ("temporary file"));
@@ -205,7 +252,7 @@ public:
                                                              { ENOLCK, "no file lock to spare" }, { EIO, "could not be locked" }, { EWOULDBLOCK, "in use by another SONOVEIL" } };
             for (const auto& [code, reason] : failures)
             {
-                presets::fileFaults().lockError = code;
+                kitFaults().lockError = code;
                 auto changed = p;
                 changed.description = "version 2";
                 for (const auto& error : { lib.save (changed), lib.save (preset ("New", "x")), lib.remove (p.uuid), lib.importFile (importable), lib.setFavourite (p.uuid, false),
@@ -215,7 +262,7 @@ public:
                 lib.rescan(); // reading needs no lock
                 expect (find (lib, p.uuid) != nullptr && find (lib, p.uuid)->description == "version 1" && lib.isFavourite (p.uuid));
             }
-            presets::fileFaults().lockError = 0;
+            kitFaults().lockError = 0;
             expectEquals (lib.remove (p.uuid), juce::String());
             expectEquals (inodeOf (root.getChildFile (".lock")), lockInode, "the lock file was replaced");
         }

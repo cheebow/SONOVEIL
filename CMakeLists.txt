@@ -335,12 +335,17 @@ if(SONOVEIL_BUILD_TESTS)
         Tests/ExploreLifecycleTests.cpp
         Tests/RealtimeTests.cpp
         Tests/HostNotificationTests.cpp
-        Tests/KitCoreTests.cpp)
-    target_include_directories(sonoveil_tests PRIVATE Source Tests)
+        Tests/KitCoreTests.cpp
+        # ユーザープリセットのフォルダーの書き込みは CheebowAudioKit の SafeFile (Kit 段階 6F-7、D-082)。テストのプログラムだけが、
+        # それを失敗の注入口つき (CHEEBOW_AUDIO_FILE_FAULTS=1) でコンパイルして持つ: プログラム自身のオブジェクトが先に使われ、
+        # CheebowAudioKit::core (注入口なし) の SafeFile は取り込まれない。注入が効いていることは PresetGuardTests が確かめる
+        ${CHEEBOW_CORE_SAFEFILE_SOURCES})
+    target_include_directories(sonoveil_tests PRIVATE Source Tests "${cheebowaudiokit_SOURCE_DIR}/testing/core/include")
     target_compile_definitions(sonoveil_tests PRIVATE
         ${SONOVEIL_JUCE_DEFINITIONS}
         SONOVEIL_DEV_IDENTITY=$<BOOL:${SONOVEIL_DEV_IDENTITY}>
-        SONOVEIL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+        SONOVEIL_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+        CHEEBOW_AUDIO_FILE_FAULTS=1)
     target_link_libraries(sonoveil_tests
         PRIVATE
             sonoveil_core
@@ -351,7 +356,7 @@ if(SONOVEIL_BUILD_TESTS)
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
     add_test(NAME sonoveil_tests COMMAND sonoveil_tests)
-    # 製品のバイナリーに CheebowAudioKit のテストの注入口がないこと (D-078。SONOVEIL は注入口を使わない)。
+    # 製品のバイナリーに CheebowAudioKit のテストの注入口がないこと (D-078。注入口を持つのは sonoveil_tests だけ、D-082)。
     # プラグインのターゲットもビルドしたフォルダーで実行する
     add_test(NAME sonoveil_no_test_hooks
         COMMAND "${CMAKE_SOURCE_DIR}/Tests/no_test_hooks.sh" "${cheebowaudiokit_SOURCE_DIR}"

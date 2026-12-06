@@ -26,9 +26,9 @@ using TextParser = std::function<std::optional<float> (const juce::String&)>;
 // text is not a value.
 inline cheebow::audio::plugin::ValueFromText clampedToRange (TextParser parser)
 {
-    return [parser = std::move (parser)] (const juce::RangedAudioParameter& p, const juce::String& text) -> std::optional<float>
+    return [parse = std::move (parser)] (const juce::RangedAudioParameter& p, const juce::String& text) -> std::optional<float>
     {
-        const auto v = parser (text);
+        const auto v = parse (text);
         if (! v || ! std::isfinite (*v)) return std::nullopt;
         const auto& range = p.getNormalisableRange();
         return range.snapToLegalValue (juce::jlimit (range.start, range.end, *v));

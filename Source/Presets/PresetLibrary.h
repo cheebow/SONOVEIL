@@ -4,6 +4,10 @@
 // Message thread only.
 #pragma once
 
+#include <cheebow/audio/SafeFile.h>
+
+#include <map>
+
 #include "Core/FxData.h"
 #include "Core/ModData.h"
 #include "Core/ModRouting.h"
@@ -161,23 +165,21 @@ private:
     juce::File root;
     std::vector<Preset> userPresets;
     juce::StringArray scanErrors, favourites;
+    std::map<juce::String, cheebow::audio::files::FileStamp> scannedFiles; // path -> the file the last scan read (before it read it)
 };
 
 inline constexpr juce::int64 maxPresetFileBytes = 8 * 1024 * 1024; // a real preset is far below 1 MB; larger files are neither read nor written
 
-// Writes `text` (UTF-8, "\n" line ends) to `file`: all of it into a temporary file of this call's own in
-// the same folder, then one rename. Returns an error or empty. On any error - the size limit (maxBytes,
-// 0 = none), a write that stops short, the flush, the close, the rename - `file` is exactly what it was
-// and only this call's temporary file is removed.
+// Export, and files a test sets up: writes `text` (UTF-8, "\n" line ends) to `file`, replacing what has that
+// name - all of it into a temporary file of this call's own in the same folder, then one rename. The caller
+// has the user's word for this very name (the system's save dialog asked before replacing). Returns an
+// error or empty. On any error - the size limit (maxBytes, 0 = none), a write that stops short, the flush,
+// the close, the rename - `file` is exactly what it was and only this call's temporary file is removed.
+// The user preset folder itself is written by UserLibrary only, which never replaces without a check:
+//   a new preset, an import   created only if nothing has the name (never replaces)
+//   a preset that is there    replaced only if the file is still the one the scan under the lock read
+//   settings.json             replaced under the lock, after reading it again
+//   delete                    removed only if the file is still the one the scan under the lock read
+// On macOS all of these are CheebowAudioKit's SafeFile (cheebow/audio/SafeFile.h); the messages are SONOVEIL's.
 juce::String writeAtomically (const juce::File& file, const juce::String& text, juce::int64 maxBytes = 0);
-
-// Tests: make the next file operations fail (process-wide; reset to the defaults afterwards).
-struct FileFaults
-{
-    std::atomic<juce::int64> failWriteAfterBytes { -1 }; // >= 0: writeAtomically writes this many bytes, then the write fails
-    std::atomic<bool> failRename { false };              // the final rename fails
-    std::atomic<int> lockError { 0 };                    // != 0: taking the folder lock fails with this errno
-    std::atomic<int> tempNameCollisions { 0 };           // the first n attempts at a temporary file use the name ".sv-collision.tmp"
-};
-FileFaults& fileFaults();
 } // namespace sonoveil::presets
