@@ -10,6 +10,8 @@
 //   - dialogs (Save, Browser Save As / Edit Tags, Replace Preset): in the editor's theme; closing the editor closes them
 //     unanswered (nothing is saved, no callback reaches the gone editor)
 //   - two editors: pages, browser, status line and LookAndFeel are each editor's own
+//   - a disabled value control (an FM operator the algorithm leaves out, a VA pulse width): double-click, Option-click and
+//     right-click change nothing, open nothing and tell the host nothing (Kit SDK 0.7.0; Kit stage 6F-5)
 // Typed values (and text that is no value) are checked by ValueTextTests; the dial sizes by UiTests; the pictures by the
 // snapshots (Tests/TestMain.cpp --snapshot).
 #include "PluginEditor.h"
@@ -17,6 +19,7 @@
 
 #include <cheebow/audio/ui/Focus.h>
 #include <cheebow/audio/ui/Theme.h>
+#include <cheebow/audio/ui/Widgets.h>
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <cstdio>
@@ -250,6 +253,91 @@ public:
                 ed.showBrowser (false);
                 ed.showPage (false);
             }
+        }
+
+        beginTest ("a disabled value control (Kit SDK 0.7.0): double-click, Option-click and right-click change nothing, open nothing and tell nobody");
+        {
+            // disabled knobs: a layer on FM with the algorithm "2>1" (operators 3 and 4 do nothing; a carrier's Index and a
+            // modulator's Level are off) and the VA pulse widths (off unless the wave is Pulse)
+            auto* engine = p.apvts.getParameter ("layer.a.engine");
+            const float engineBefore = engine->getValue();
+            engine->setValueNotifyingHost (engine->convertTo0to1 (1.0f));
+            ed.showPage (true);
+            auto& adv = ed.getAdvancedPage();
+            for (int i = 0; i < adv.tabs.getNumTabs(); ++i)
+            {
+                adv.tabs.setCurrentTabIndex (i);
+                pump (0.3);
+            }
+            adv.tabs.setCurrentTabIndex (0);
+            if (auto* layers = dynamic_cast<ui::LayersPage*> (adv.tabs.getTabContentComponent (0))) { layers->select (0); layers->showRhythm (false); }
+            pump (0.5);
+            std::vector<kit::ValueSlider*> sliders;
+            collect (ed, sliders);
+            for (int i = 0; i < adv.tabs.getNumTabs(); ++i)
+                if (auto* content = adv.tabs.getTabContentComponent (i); content != nullptr && content->getParentComponent() == nullptr) collect (*content, sliders);
+
+            struct HostEvents final : juce::AudioProcessorListener
+            {
+                int changes = 0, gestures = 0;
+                void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override { ++changes; }
+                void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+                void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override { ++gestures; }
+                void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override { ++gestures; }
+            } events;
+            juce::MemoryBlock stateBefore, stateAfter;
+            p.getStateInformation (stateBefore);
+            p.addListener (&events);
+            const auto event = [] (juce::Slider& s, juce::ModifierKeys mods, int clicks) {
+                const auto at = s.getLocalBounds().toFloat().getCentre();
+                const auto now = juce::Time::getCurrentTime();
+                return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods, juce::MouseInputSource::defaultPressure,
+                                         juce::MouseInputSource::defaultOrientation, juce::MouseInputSource::defaultRotation,
+                                         juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY, &s, &s, now, at, now, clicks, false);
+            };
+            const auto editing = [] (juce::Slider& s) {
+                for (auto* c : s.getChildren())
+                    if (auto* box = dynamic_cast<juce::Label*> (c); box != nullptr && box->getCurrentTextEditor() != nullptr) return true;
+                return false;
+            };
+            using MK = juce::ModifierKeys;
+            int disabled = 0, pulseWidth = 0, fm = 0;
+            for (auto* s : sliders)
+            {
+                if (s->isEnabled()) continue;
+                ++disabled;
+                if (auto* knob = dynamic_cast<ui::HostKnob*> (s->getParentComponent()); knob != nullptr && knob->getParameter() != nullptr)
+                {
+                    const auto id = knob->getParameter()->getParameterID();
+                    if (id.contains (".pw")) ++pulseWidth;
+                    if (id.contains (".fm.op")) ++fm;
+                }
+                const double value = s->getValue();
+                s->mouseDown (event (*s, MK (MK::leftButtonModifier | MK::altModifier), 1)); // Option-click: the default value
+                s->mouseUp (event (*s, MK (MK::altModifier), 1));
+                s->mouseDown (event (*s, MK (MK::leftButtonModifier), 1));                  // double-click: the text box
+                s->mouseUp (event (*s, {}, 1));
+                s->mouseDown (event (*s, MK (MK::leftButtonModifier), 2));
+                s->mouseDoubleClick (event (*s, MK (MK::leftButtonModifier), 2));
+                s->mouseUp (event (*s, {}, 2));
+                expect (! editing (*s), "no text box");
+                s->hideTextBox (true);
+                s->mouseDown (event (*s, MK (MK::rightButtonModifier), 1));                  // right-click: the menu
+                s->mouseUp (event (*s, {}, 1));
+                expect (! juce::PopupMenu::dismissAllActiveMenus(), "no menu");
+                expect (juce::exactlyEqual (s->getValue(), value), "the value stays");
+            }
+            pump (0.3);
+            p.removeListener (&events);
+            p.getStateInformation (stateAfter);
+            logMessage ("disabled value controls: " + juce::String (disabled) + " (VA pulse width " + juce::String (pulseWidth) + ", FM operators " + juce::String (fm) + ")");
+            expect (pulseWidth >= 1 && fm >= 1, "both kinds were found");
+            expectEquals (events.changes, 0);
+            expectEquals (events.gestures, 0);
+            expect (stateAfter == stateBefore, "the state is as it was");
+            engine->setValueNotifyingHost (engineBefore);
+            ed.showPage (false);
+            pump (0.1);
         }
 
         beginTest ("two editors: pages, browser, status line and LookAndFeel are each editor's own");

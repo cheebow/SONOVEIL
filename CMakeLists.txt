@@ -44,9 +44,9 @@ endif()
 # 配布 (-DSONOVEIL_DISTRIBUTION_BUILD=ON、scripts/package.sh): 手元の Kit を使わない (キャッシュに残ったものも)、FetchContent の
 # 切り離しを使わない、製品版の識別子、自動コピーなし。取得したあと、固定した SDK のコミットそのもので、変更・追加・欠けがないこと
 # (SDK-MANIFEST.json) を確かめる。
-set(SONOVEIL_KIT_SDK_VERSION "0.5.0")
-set(SONOVEIL_KIT_SDK_COMMIT "601dc090805433c33ab1a1f22972323829490899")
-set(SONOVEIL_KIT_SOURCE_COMMIT "0f08386d5405122d5eb3098c2708480b8bd337b2")
+set(SONOVEIL_KIT_SDK_VERSION "0.8.0")
+set(SONOVEIL_KIT_SDK_COMMIT "8bfd0c805b9f82161692547cb6902fb2cca61889")
+set(SONOVEIL_KIT_SOURCE_COMMIT "f9443ec5127384fc77b83cadac455106b2425df9")
 set(SONOVEIL_KIT_SDK_REPOSITORY "https://github.com/cheebow/CheebowAudioKit-SDK.git" CACHE STRING
     "Git URL of the CheebowAudioKit SDK (the pinned commit decides the content)")
 option(SONOVEIL_DISTRIBUTION_BUILD "Distribution build (scripts/package.sh): release identity, no auto-copy, the pinned SDK only" OFF)
