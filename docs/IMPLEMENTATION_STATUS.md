@@ -479,3 +479,8 @@ Git管理外の不要なものを削除した（ユーザーの指示）：`buil
 - 配布候補は `1606997`（版の変更）のソースから、`scripts/package.sh` と同じ CMake の引数・ジェネレーター（Unix Makefiles）で、Universal、製品版の識別子でビルドした（CheebowAudioKit `build/rc-sv011/`、自動コピー OFF）。テストの修正 `65c86c9`（x86_64 で定数の畳み込みと実行時の計算を比べていた 4 件。製品のコードは同じ）を足した。
 - 検証、署名・公証、pkg の SHA-256、インストール前のバックアップ、既知の制限は `CheebowAudioKit/docs/SONOVEIL_RELEASE_CANDIDATE_REPORT.md`。サイト（`site/index.html`）の記述を 0.1.1 に合わせた（FX 54 種類、129 音色、Universal、レイテンシーの意味）。サイトは公開していない。
 - インストール、公開リポジトリーへの push、タグ、リリースはしていない。
+
+## CheebowAudioKit SDK 0.8.0 と厳密な数値の解析（2026-12-06、D-080）
+Kit の段階 6F-5。SDK を 0.5.0 → 0.8.0（`1351eb3`。無効な値の欄は操作で何もしない）、数値の解析を Kit の strict（`readAsWritten`）の上の薄い層に（`c74d513`）。
+- 検証（CheebowAudioKit `build/s6f5/`、自動コピー OFF、公開 SDK から取得）：全テスト arm64・x86_64 で失敗 0、音声の回帰 442 件、pluginval strictness 10（VST3）合格、構成の検査 8 / 8。PluginLab（音声 358・状態 167、全 129 音色、旧状態からの移行 14 件）、パラメーターの一覧、画面 62 枚（等倍・2 倍）、ホストの全 1,175 パラメーターと FX の枠の表示と入力、画面の値の欄の操作が移行前と一致（無効な欄の意図した変更を除く）。詳細は `CheebowAudioKit/docs/COMMONIZATION_6F_5_SONOVEIL_REPORT.md`。
+- 版（0.1.1）、識別子、パラメーター、形式、音色、DSP は変えていない。リリース、署名、公証、インストールはしていない。
