@@ -39,6 +39,7 @@ cmake -S "$ROOT" -B "$BUILD" \
       -DSONOVEIL_DISTRIBUTION_BUILD=ON \
       -DSONOVEIL_DEV_IDENTITY=OFF \
       -DSONOVEIL_COPY_PLUGIN=OFF \
+      -DCHEEBOW_FORBID_PLUGIN_COPY=ON \
       -DSONOVEIL_BUILD_TESTS=OFF > "$BUILD/configure.log" 2>&1 || { tail -30 "$BUILD/configure.log"; exit 1; }
 # 配布物は固定版の JUCE (CMakeLists.txt のコミット) だけで作る。以前の構成で指定したローカルの JUCE が
 # キャッシュに残っていたら、確認されていないソースで配布物ができてしまうので止める。
