@@ -365,6 +365,26 @@ public:
             }
         }
 
+        beginTest ("a finite number that no float holds is out of range like any other: the nearer end of the range, not the default (SDK 0.12.0, K-3)");
+        {
+            // "1e300" passes the number check (a double holds it). It used to be converted to float as it was -
+            // infinity, and so the default; it is now limited as a double first, as "1000" always was.
+            // Values inside the range are the same floats as before.
+            const auto range = SonoveilAudioProcessor().apvts.getParameterRange ("macro.sound.1");
+            const float inside = range.start + 0.375f * (range.end - range.start);
+            const std::pair<juce::String, float> cases[] = { { "1e300", range.end }, { "-1e300", range.start }, { "1e39", range.end }, { "-1e39", range.start },
+                                                             { juce::String (range.end + 900.0f), range.end }, { juce::String (range.start - 900.0f), range.start },
+                                                             { juce::String (inside, 6), inside } };
+            for (const auto& [number, expected] : cases)
+            {
+                const auto blob = xmlBlob ("<SONOVEIL_STATE stateVersion=\"1\"><PARAMS><PARAM id=\"macro.sound.1\" value=\"" + number + "\"/></PARAMS></SONOVEIL_STATE>");
+                SonoveilAudioProcessor q;
+                q.setStateInformation (blob.getData(), (int) blob.getSize());
+                expect (! q.lastStateWasRejected(), number + ": " + q.getLastStateMessage());
+                expectWithinAbsoluteError (valueOf (q, "macro.sound.1"), expected, 1.0e-4f * (range.end - range.start), number);
+            }
+        }
+
         beginTest ("R-02: an element that is there holds an object: empty, blank or wrong MODDATA / FXDATA reject the state; numbers in them are checked too");
         {
             SonoveilAudioProcessor p;

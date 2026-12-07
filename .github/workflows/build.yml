@@ -1,9 +1,9 @@
 # ビルドとテスト (macOS)。製品ページの公開 (pages.yml) とは別。pages.yml の成功は、製品のビルドの検証ではない。
-#   - 構成: 自動コピーは OFF (別の引数で渡す。SONOVEIL_COPY_PLUGIN の既定は ON)。CheebowAudioKit SDK は CMakeLists.txt で
+#   - 構成: 自動コピーは OFF (別の引数で渡す。SONOVEIL_COPY_PLUGIN の既定も OFF で、CI では ON は構成が止まる)。CheebowAudioKit SDK は CMakeLists.txt で
 #     固定したコミットを公開リポジトリーから取得し、SDK-MANIFEST.json と全ファイルのハッシュを確かめる (sonoveil-kit-source.txt の kind=sdk)
 #   - ビルド: 全体 (AU / VST3 / Standalone は Dev 版の識別子、テスト、開発ツール)
 #   - テスト: CTest (sonoveil_tests、製品のバイナリーにテストの注入口がないこと sonoveil_no_test_hooks、全 Factory 音色の音の回帰 render_regression)
-#   - 構成の検査: scripts/test_cmake_guards.sh (配布用ビルドの前提)
+#   - 構成の検査: scripts/test_cmake_guards.sh (自動コピーの誤った渡し方、配布用ビルドの前提。シリーズ共通の検査)
 name: build
 
 # 実行するのは、枝への push と、fork からの pull request (このリポジトリーの枝からの pull request は、その push で既にビルドされる)。

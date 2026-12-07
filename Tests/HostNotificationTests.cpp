@@ -722,6 +722,10 @@ public:
         beginTest ("the relay: nested collectors, two processors on one thread, a newer sound, another thread");
         {
             SonoveilAudioProcessor p; // only as the `processor` of the calls (and for the parameters' current values)
+            // What JUCE tells the relay is always the value the parameter has. The calls below do the same: the
+            // relay compares the last value it passed for a parameter with the parameter (SDK 0.12.0, review M-4)
+            // and passes the current one again if they differ, so a made-up value would add a correction.
+            const auto valueOf = [&p] (int index) { return p.getParameters()[index]->getValue(); };
             HostNotifier one, two;
             MockHost hostOne, hostTwo;
             one.add (&hostOne);
@@ -729,15 +733,15 @@ public:
             const juce::AudioProcessorListener::ChangeDetails latency = juce::AudioProcessorListener::ChangeDetails().withLatencyChanged (true);
             {
                 const HostNotifier::Deferral outer (one);
-                one.audioProcessorParameterChanged (&p, 5, 0.5f);
+                one.audioProcessorParameterChanged (&p, 5, valueOf (5));
                 {
                     const HostNotifier::Deferral inner (one);
                     one.audioProcessorParameterChangeGestureBegin (&p, 6);
-                    one.audioProcessorParameterChanged (&p, 6, 0.6f);
+                    one.audioProcessorParameterChanged (&p, 6, valueOf (6));
                     one.audioProcessorParameterChangeGestureEnd (&p, 6);
                     {
                         const HostNotifier::Deferral other (two); // another processor's, inside
-                        two.audioProcessorParameterChanged (&p, 7, 0.7f);
+                        two.audioProcessorParameterChanged (&p, 7, valueOf (7));
                         one.audioProcessorChanged (&p, latency);
                         expectEquals ((int) hostTwo.events.size(), 0);
                     }
@@ -745,9 +749,9 @@ public:
                     expectEquals ((int) hostOne.events.size(), 0);
                 }
                 expectEquals ((int) hostOne.events.size(), 0);     // the inner one handed everything to the outer one
-                onOtherThread ([&] { one.audioProcessorParameterChanged (&p, 9, 0.9f); }); // a thread that is not collecting
+                onOtherThread ([&] { one.audioProcessorParameterChanged (&p, 9, valueOf (9)); }); // a thread that is not collecting
                 expectEquals ((int) hostOne.events.size(), 1);
-                one.audioProcessorParameterChanged (&p, 8, 0.8f);
+                one.audioProcessorParameterChanged (&p, 8, valueOf (8));
             }
             const auto events = hostOne.taken();
             expectEquals ((int) events.size(), 7);
@@ -756,7 +760,7 @@ public:
                 const int indices[] = { 9, 5, 6, 6, 6, -1, 8 };
                 const Event::Kind kinds[] = { Event::changed, Event::changed, Event::gestureBegin, Event::changed, Event::gestureEnd, Event::processorChanged, Event::changed };
                 for (size_t i = 0; i < 7; ++i) expect (events[i].index == indices[i] && events[i].kind == kinds[i], "order " + juce::String ((int) i));
-                expect (juce::exactlyEqual (events[1].value, 0.5f) && juce::exactlyEqual (events[3].value, 0.6f) && juce::exactlyEqual (events[6].value, 0.8f));
+                expect (juce::exactlyEqual (events[1].value, valueOf (5)) && juce::exactlyEqual (events[3].value, valueOf (6)) && juce::exactlyEqual (events[6].value, valueOf (8)));
                 expect (events[5].latencyChanged);
             }
             expect (hostTwo.events.size() == 1 && hostTwo.events[0].index == 7);
@@ -769,7 +773,7 @@ public:
                 one.audioProcessorParameterChanged (&p, 5, now > 0.5f ? 0.125f : 0.875f);
                 one.audioProcessorChanged (&p, latency);
                 one.soundApplied (2);
-                one.audioProcessorParameterChanged (&p, 6, 0.33f); // collected for the newer sound: as it is
+                one.audioProcessorParameterChanged (&p, 6, valueOf (6)); // collected for the newer sound: as it is
             }
             const auto stale = hostOne.taken();
             expectEquals ((int) stale.size(), 3);
@@ -777,8 +781,32 @@ public:
             {
                 expect (juce::exactlyEqual (stale[0].value, now), "an older value was passed on");
                 expect (stale[1].kind == Event::processorChanged);
-                expect (juce::exactlyEqual (stale[2].value, 0.33f));
+                expect (juce::exactlyEqual (stale[2].value, valueOf (6)));
             }
+
+            // The same sound, but the parameter no longer has the collected value (another thread's sound was
+            // settled and told to the host between the collecting and the passing on): the collected value is
+            // passed in its place, then at once the value as it is now - the host's picture ends as the parameter is.
+            {
+                const float other = now > 0.5f ? 0.125f : 0.875f;
+                {
+                    const HostNotifier::Deferral d (one);
+                    one.audioProcessorParameterChangeGestureBegin (&p, 5);
+                    one.audioProcessorParameterChanged (&p, 5, other);
+                    one.audioProcessorParameterChangeGestureEnd (&p, 5);
+                }
+                const auto corrected = hostOne.taken();
+                expectEquals ((int) corrected.size(), 4);
+                if (corrected.size() == 4)
+                {
+                    // the correction follows its value at once: inside the gesture, which stays one begin and one end
+                    expect (corrected[0].kind == Event::gestureBegin && corrected[3].kind == Event::gestureEnd, "the gesture is not as collected");
+                    expect (corrected[1].kind == Event::changed && juce::exactlyEqual (corrected[1].value, other));
+                    expect (corrected[2].kind == Event::changed && corrected[2].index == 5 && juce::exactlyEqual (corrected[2].value, now), "the host was left with an older value");
+                }
+            }
+            expectEquals (hostOne.viewMismatches (p), 0);
+            expectEquals (hostTwo.viewMismatches (p), 0);
         }
 
         beginTest ("listeners: removed ones are not told; a listener may remove itself or add another while it is told; the processor may go with one registered");
@@ -794,8 +822,8 @@ public:
             b.onEvent = [&] (const Event&, int ordinal) { if (ordinal == 1) { relay.remove (&b); relay.add (&late); } };
             {
                 const HostNotifier::Deferral d (relay);
-                relay.audioProcessorParameterChanged (&p, 1, 0.1f);
-                relay.audioProcessorParameterChanged (&p, 2, 0.2f);
+                relay.audioProcessorParameterChanged (&p, 1, p.getParameters()[1]->getValue()); // the values the parameters have, as JUCE passes them
+                relay.audioProcessorParameterChanged (&p, 2, p.getParameters()[2]->getValue());
             }
             expectEquals ((int) a.events.size(), 0);
             expectEquals ((int) b.events.size(), 1);  // removed itself in its first call

@@ -58,7 +58,7 @@ cmake --build build/out --parallel
 ctest --test-dir build/out --output-on-failure
 ```
 
-- `-DSONOVEIL_COPY_PLUGIN=OFF` は、ビルドしたプラグインを `~/Library/Audio/Plug-Ins` へ自動でコピーしないための指定です（付けないとコピーされます）。オプションは 1 つずつ別の引数で渡してください。
+- `-DSONOVEIL_COPY_PLUGIN=OFF` は、ビルドしたプラグインを `~/Library/Audio/Plug-Ins` へ自動でコピーしないための指定です（付けなくてもコピーしません。既定は OFF です。明示しておくと、前の構成が残ったビルドフォルダーでも OFF になります）。オプションは 1 つずつ別の引数で渡してください。
 - できるもの（`build/out/SONOVEIL_artefacts/Release/` の下）: `VST3/SONOVEIL Dev.vst3`、`AU/SONOVEIL Dev.component`、`Standalone/SONOVEIL Dev.app`。DAW で使うときは、VST3 と AU を自分で `~/Library/Audio/Plug-Ins/VST3`・`~/Library/Audio/Plug-Ins/Components` へコピーします。
 - 既定では、開発用の「SONOVEIL Dev」になります。製品版（インストーラーで入れるもの）とは名前も識別子も別で、DAW には別のプラグインとして並びます。
 
@@ -74,11 +74,11 @@ CheebowAudioKit-Shared は、CHEEBOW のプラグインシリーズの共有ラ�
 ### 開発用のスクリプト
 
 ```sh
-scripts/build.sh debug      # ビルド。~/Library/Audio/Plug-Ins に「SONOVEIL Dev」をコピーする
+scripts/build.sh debug      # ビルド (コピーしない)。SONOVEIL_COPY_PLUGIN=ON scripts/build.sh debug は ~/Library/Audio/Plug-Ins に「SONOVEIL Dev」をコピーする
 scripts/test.sh debug       # ユニットテスト
 scripts/validate.sh Debug   # auval + pluginval
 ```
 
-`scripts/build.sh` は、ビルドの後にプラグインをコピーします。コピーしないビルドは、上の「ソースからビルドする」です。
+`scripts/build.sh` は、既定ではプラグインをどこへもコピーしません。`SONOVEIL_COPY_PLUGIN=ON` を付けたときだけ、ビルドの後に「SONOVEIL Dev」をコピーします（`scripts/validate.sh` の auval は、コピーした AU を使います）。
 
 ライセンス：AGPL-3.0（[`LICENSE`](LICENSE)。当面。`docs/DECISIONS.md` D-002）。使っているソフトウェアの表記は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

@@ -12,21 +12,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(SONOVEIL_COPY_PLUGIN "Copy built AU/VST3 into ~/Library/Audio/Plug-Ins" ON)
+option(SONOVEIL_COPY_PLUGIN "Development builds only: copy the built AU/VST3 into ~/Library/Audio/Plug-Ins (the default is OFF)" OFF)
 # 開発用ビルドは製品版とは別のプラグイン「SONOVEIL Dev」(D-004)。
 # 製品版の識別子は予約のみで未確定 (SPEC §17)。外部製品との衝突確認前に配布しない。
 option(SONOVEIL_DEV_IDENTITY "Build as the separate plugin 'SONOVEIL Dev'" ON)
 option(SONOVEIL_BUILD_TESTS "Build the unit test runner" ON)
 
-# ビルド後のコピーは開発用の「SONOVEIL Dev」だけ。製品版のID (SONOVEIL_DEV_IDENTITY=OFF) では、
-# SONOVEIL_COPY_PLUGIN がONのまま (既定値、またはキャッシュに残った値) でもコピーしない。
-# 製品版はインストーラー (scripts/package.sh) で入れるもので、ビルドのついでに
-# ~/Library/Audio/Plug-Ins へ入ると、インストール済みの製品版と入れ替わってしまう。
-set(SONOVEIL_COPY_AFTER_BUILD ${SONOVEIL_COPY_PLUGIN})
-if(NOT SONOVEIL_DEV_IDENTITY AND SONOVEIL_COPY_PLUGIN)
-    message(STATUS "SONOVEIL: product identity - built plug-ins are not copied into ~/Library/Audio/Plug-Ins")
-    set(SONOVEIL_COPY_AFTER_BUILD OFF)
-endif()
+# ビルド後のコピーの可否 (開発用の「SONOVEIL Dev」を、明示したときだけ) は、共有ライブラリーの検査が決める (下の cheebow_product_check_copy)。
 
 # ---------------------------------------------------------------------------
 # CheebowAudioKit SDK (Core だけ。docs/DECISIONS.md D-078)
@@ -44,9 +36,9 @@ endif()
 # 配布 (-DSONOVEIL_DISTRIBUTION_BUILD=ON、scripts/package.sh): 手元の Kit を使わない (キャッシュに残ったものも)、FetchContent の
 # 切り離しを使わない、製品版の識別子、自動コピーなし。取得したあと、固定した SDK のコミットそのもので、変更・追加・欠けがないこと
 # (SDK-MANIFEST.json) を確かめる。
-set(SONOVEIL_KIT_SDK_VERSION "0.11.0")
-set(SONOVEIL_KIT_SDK_COMMIT "f14bdfa9110244aa5ad7723ca2236e686ded6295")
-set(SONOVEIL_KIT_SOURCE_COMMIT "24d9741bedfaa1cc561954799add925c3c04f8ab")
+set(SONOVEIL_KIT_SDK_VERSION "0.13.0")
+set(SONOVEIL_KIT_SDK_COMMIT "e2b208dc9d1d7857a54d88dcc471c0bee55d10cf")
+set(SONOVEIL_KIT_SOURCE_COMMIT "7da353c3c7123b994c9ae7714f6a701116761957")
 # The public repository was renamed from CheebowAudioKit-SDK to CheebowAudioKit-Shared (2026-12-07); the old URL
 # redirects, history, tags and commit SHAs are the same. The name inside SDK-MANIFEST.json ("CheebowAudioKit-SDK",
 # checked below) identifies the manifest and was not renamed.
@@ -54,17 +46,13 @@ set(SONOVEIL_KIT_SDK_REPOSITORY "https://github.com/cheebow/CheebowAudioKit-Shar
     "Git URL of the CheebowAudioKit SDK (the pinned commit decides the content)")
 option(SONOVEIL_DISTRIBUTION_BUILD "Distribution build (scripts/package.sh): release identity, no auto-copy, the pinned SDK only" OFF)
 
+# Before the shared library is fetched (so these cannot come from it): a distribution build does not use a local
+# CheebowAudioKit (also not one left in the cache) and does not skip the fetch of the pinned commit.
 set(_sonoveil_kit_override "")
 if(DEFINED FETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT AND NOT "${FETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT}" STREQUAL "")
     set(_sonoveil_kit_override "${FETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT}")
 endif()
 if(SONOVEIL_DISTRIBUTION_BUILD)
-    if(SONOVEIL_DEV_IDENTITY)
-        message(FATAL_ERROR "SONOVEIL_DISTRIBUTION_BUILD=ON needs SONOVEIL_DEV_IDENTITY=OFF (the release identity)")
-    endif()
-    if(NOT SONOVEIL_COPY_PLUGIN STREQUAL "OFF")
-        message(FATAL_ERROR "SONOVEIL_DISTRIBUTION_BUILD=ON needs SONOVEIL_COPY_PLUGIN=OFF")
-    endif()
     if(NOT _sonoveil_kit_override STREQUAL "")
         message(FATAL_ERROR "A distribution build does not accept the local CheebowAudioKit FETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT="
                             "\"${_sonoveil_kit_override}\" (possibly left in the CMake cache): it builds from the pinned SDK only. "
@@ -78,112 +66,57 @@ if(SONOVEIL_DISTRIBUTION_BUILD)
 endif()
 
 # ---------------------------------------------------------------------------
+# CheebowAudioKit-Shared: fetch, the build checks it brings (cmake/CheebowProductBuild.cmake), and the dependencies
+# ---------------------------------------------------------------------------
+# The shared library is fetched here and added further down, after JUCE (SOURCE_SUBDIR names a folder without a
+# CMakeLists.txt, so FetchContent_MakeAvailable fetches and does not add it): its checks run before anything else
+# is fetched or configured. The checks are the same for every product of the series:
+#   - the auto-copy of built plug-ins is OFF unless an explicit development build asks for it (never a
+#     distribution build, CI, or a build with -DCHEEBOW_FORBID_PLUGIN_COPY=ON); values that are not exactly
+#     ON / OFF, several -D options in one string and contradicting settings stop the configuration
+#   - the fetched library is the pinned export (SDK-MANIFEST.json), or it says what it is instead
+#   - the dependencies are the pinned ones
+# 依存の取得先 (Debug / Release のビルドフォルダーで共有)。include(FetchContent) より前に設定する
+set(FETCHCONTENT_BASE_DIR "${CMAKE_SOURCE_DIR}/external/_deps" CACHE PATH "")
+include(FetchContent)
+FetchContent_Declare(CheebowAudioKit GIT_REPOSITORY "${SONOVEIL_KIT_SDK_REPOSITORY}" GIT_TAG "${SONOVEIL_KIT_SDK_COMMIT}" SOURCE_SUBDIR cmake)
+FetchContent_MakeAvailable(CheebowAudioKit)
+if(SONOVEIL_DISTRIBUTION_BUILD)
+    # Before any code of the fetched tree runs: it is the pinned commit, with nothing changed or added.
+    find_package(Git REQUIRED)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${cheebowaudiokit_SOURCE_DIR}" rev-parse HEAD
+                    OUTPUT_VARIABLE _sonoveil_kit_head OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${cheebowaudiokit_SOURCE_DIR}" status --porcelain --untracked-files=all
+                    OUTPUT_VARIABLE _sonoveil_kit_status OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(NOT _sonoveil_kit_head STREQUAL SONOVEIL_KIT_SDK_COMMIT OR NOT _sonoveil_kit_status STREQUAL "")
+        message(FATAL_ERROR "The CheebowAudioKit SDK in ${cheebowaudiokit_SOURCE_DIR} is not the pinned commit ${SONOVEIL_KIT_SDK_COMMIT}: "
+                            "it is at \"${_sonoveil_kit_head}\", changed or added files: \"${_sonoveil_kit_status}\"")
+    endif()
+endif()
+if(NOT EXISTS "${cheebowaudiokit_SOURCE_DIR}/cmake/CheebowProductBuild.cmake")
+    message(FATAL_ERROR "SONOVEIL needs CheebowAudioKit-Shared 0.13.0 or later (cmake/CheebowProductBuild.cmake), "
+                        "which ${cheebowaudiokit_SOURCE_DIR} does not have")
+endif()
+include("${cheebowaudiokit_SOURCE_DIR}/cmake/CheebowProductBuild.cmake")
+cheebow_product_check_copy(PREFIX SONOVEIL COPY_VARIABLE SONOVEIL_COPY_PLUGIN DEV_VARIABLE SONOVEIL_DEV_IDENTITY DISTRIBUTION_VARIABLE SONOVEIL_DISTRIBUTION_BUILD)
+cheebow_product_verify_shared(PREFIX SONOVEIL DISTRIBUTION_VARIABLE SONOVEIL_DISTRIBUTION_BUILD)
+
+# ---------------------------------------------------------------------------
 # JUCE 9.0.6 (コミット固定。POLYBRISK / FMLUME と同一。D-001)
 # オフライン時は -DFETCHCONTENT_SOURCE_DIR_JUCE=<既存の JUCE 9.0.6 チェックアウト> で上書き可。
 # ---------------------------------------------------------------------------
-set(FETCHCONTENT_BASE_DIR "${CMAKE_SOURCE_DIR}/external/_deps" CACHE PATH "")
-include(FetchContent)
 set(SONOVEIL_JUCE_TAG "9.0.6")
 set(SONOVEIL_JUCE_COMMIT "654bdbc7a9db0dae90849b44abe91f339e9f0768")
 # アーカイブの SHA-256 (2026-11-30 に取得済みのものから計算。CheebowAudioKit の記録と同じ値)。
 # 取得したものが違えば、黙って別の JUCE でビルドせずに止まる。
 set(SONOVEIL_JUCE_ARCHIVE_SHA256 "152ac7a137bf738454ee49309ae969d0ae3abdeef7ebf1fb0c479c1f9ccc39b9")
-FetchContent_Declare(JUCE
-    URL "https://github.com/juce-framework/JUCE/archive/${SONOVEIL_JUCE_COMMIT}.tar.gz"
-    URL_HASH "SHA256=${SONOVEIL_JUCE_ARCHIVE_SHA256}"
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_MakeAvailable(JUCE)
+# 手元の JUCE (-DFETCHCONTENT_SOURCE_DIR_JUCE) を使うときも、固定した版 (Git の作業ツリーならコミットも) でなければ止まる。
+cheebow_product_fetch_dependency(NAME JUCE REPOSITORY https://github.com/juce-framework/JUCE VERSION "${SONOVEIL_JUCE_TAG}"
+    COMMIT "${SONOVEIL_JUCE_COMMIT}" SHA256 "${SONOVEIL_JUCE_ARCHIVE_SHA256}")
 
-# ---------------------------------------------------------------------------
-# CheebowAudioKit SDK の取得と検証 (固定と配布用ビルドの前提の検査は、JUCE の取得より前。上)
-# ---------------------------------------------------------------------------
-# Core と共通 UI (CheebowAudioKit::juce_ui)、ホストへの通知の中継 (CheebowAudioKit::juce_host。D-083)。JUCE は上で取得した SONOVEIL のものを Kit が検証して使う (二重に取得しない)
-set(CHEEBOW_KIT_WITH_JUCE ON CACHE BOOL "SONOVEIL uses the Kit's Core and common UI (with SONOVEIL's JUCE)" FORCE)
-FetchContent_Declare(CheebowAudioKit GIT_REPOSITORY "${SONOVEIL_KIT_SDK_REPOSITORY}" GIT_TAG "${SONOVEIL_KIT_SDK_COMMIT}" EXCLUDE_FROM_ALL)
-FetchContent_MakeAvailable(CheebowAudioKit)
-find_package(Git REQUIRED)
-
-# <dir> は、SDK-MANIFEST.json が記述するとおりの、SONOVEIL_KIT_SOURCE_COMMIT から書き出した SDK か
-function(sonoveil_check_sdk dir out_problem)
-    set(_problem "")
-    file(READ "${dir}/SDK-MANIFEST.json" _manifest)
-    string(JSON _name GET "${_manifest}" name)
-    string(JSON _version GET "${_manifest}" version)
-    string(JSON _source GET "${_manifest}" source commit)
-    if(NOT _name STREQUAL "CheebowAudioKit-SDK" OR NOT _version STREQUAL SONOVEIL_KIT_SDK_VERSION OR NOT _source STREQUAL SONOVEIL_KIT_SOURCE_COMMIT)
-        set(_problem "it is ${_name} ${_version} from ${_source}, not CheebowAudioKit-SDK ${SONOVEIL_KIT_SDK_VERSION} from ${SONOVEIL_KIT_SOURCE_COMMIT}")
-    endif()
-    set(_listed "SDK-MANIFEST.json")
-    string(JSON _count LENGTH "${_manifest}" files)
-    math(EXPR _last "${_count} - 1")
-    foreach(_i RANGE ${_last})
-        string(JSON _path GET "${_manifest}" files ${_i} path)
-        string(JSON _sha GET "${_manifest}" files ${_i} sha256)
-        list(APPEND _listed "${_path}")
-        if(NOT EXISTS "${dir}/${_path}")
-            string(APPEND _problem " ${_path} is missing;")
-        else()
-            file(SHA256 "${dir}/${_path}" _actual)
-            if(NOT _actual STREQUAL _sha)
-                string(APPEND _problem " ${_path} differs from SDK-MANIFEST.json;")
-            endif()
-        endif()
-    endforeach()
-    file(GLOB_RECURSE _present LIST_DIRECTORIES false RELATIVE "${dir}" "${dir}/*")
-    list(FILTER _present EXCLUDE REGEX "^\\.git/")
-    list(REMOVE_ITEM _present ".git")
-    list(REMOVE_ITEM _present ${_listed})
-    if(_present)
-        string(APPEND _problem " files that are not part of the SDK: ${_present};")
-    endif()
-    set(${out_problem} "${_problem}" PARENT_SCOPE)
-endfunction()
-
-set(_sonoveil_kit_dir "${cheebowaudiokit_SOURCE_DIR}")
-execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${_sonoveil_kit_dir}" rev-parse HEAD
-                OUTPUT_VARIABLE _sonoveil_kit_head OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${_sonoveil_kit_dir}" status --porcelain --untracked-files=all
-                OUTPUT_VARIABLE _sonoveil_kit_status OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(EXISTS "${_sonoveil_kit_dir}/SDK-MANIFEST.json")
-    sonoveil_check_sdk("${_sonoveil_kit_dir}" _sonoveil_sdk_problem)
-    if(NOT _sonoveil_kit_head STREQUAL SONOVEIL_KIT_SDK_COMMIT)
-        string(APPEND _sonoveil_sdk_problem " the commit is ${_sonoveil_kit_head}, not the pinned ${SONOVEIL_KIT_SDK_COMMIT};")
-    endif()
-    if(NOT _sonoveil_kit_status STREQUAL "")
-        string(APPEND _sonoveil_sdk_problem " it has uncommitted changes;")
-    endif()
-    if(_sonoveil_sdk_problem STREQUAL "")
-        set(SONOVEIL_KIT_SOURCE_KIND "sdk")
-        message(STATUS "CheebowAudioKit: the pinned SDK ${SONOVEIL_KIT_SDK_VERSION} (${SONOVEIL_KIT_SDK_COMMIT}, from CheebowAudioKit ${SONOVEIL_KIT_SOURCE_COMMIT}), verified")
-    elseif(SONOVEIL_DISTRIBUTION_BUILD)
-        message(FATAL_ERROR "The CheebowAudioKit SDK in ${_sonoveil_kit_dir} is not the pinned one:${_sonoveil_sdk_problem}")
-    else()
-        set(SONOVEIL_KIT_SOURCE_KIND "other-sdk")
-        message(WARNING "CheebowAudioKit: ${_sonoveil_kit_dir} is not the pinned SDK:${_sonoveil_sdk_problem} (development only)")
-    endif()
-elseif(SONOVEIL_DISTRIBUTION_BUILD)
-    message(FATAL_ERROR "A distribution build needs the CheebowAudioKit SDK, but ${_sonoveil_kit_dir} is not an SDK (no SDK-MANIFEST.json)")
-else()
-    # 開発用のリポジトリー (手元の override): 固定した SDK の元と同じソースか
-    execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${_sonoveil_kit_dir}" diff --quiet "${SONOVEIL_KIT_SOURCE_COMMIT}" --
-                            core testing/core cmake CMakeLists.txt sdk/template sdk/sdk.json
-                    RESULT_VARIABLE _sonoveil_kit_differs ERROR_QUIET)
-    if(_sonoveil_kit_differs EQUAL 0)
-        set(SONOVEIL_KIT_SOURCE_KIND "local-kit-matching")
-        message(STATUS "CheebowAudioKit: local development checkout ${_sonoveil_kit_dir}; its core/, testing/core/, cmake/, sdk/template/, "
-                       "sdk/sdk.json and CMakeLists.txt are those of ${SONOVEIL_KIT_SOURCE_COMMIT}, the source of the pinned SDK ${SONOVEIL_KIT_SDK_VERSION}")
-    else()
-        set(SONOVEIL_KIT_SOURCE_KIND "local-kit-different")
-        message(WARNING "CheebowAudioKit: the local development checkout ${_sonoveil_kit_dir} differs from ${SONOVEIL_KIT_SOURCE_COMMIT}, the "
-                        "source of the pinned SDK ${SONOVEIL_KIT_SDK_VERSION} (or does not have that commit). Fine while the Kit and SONOVEIL "
-                        "are changed together; distribution builds use the pinned SDK only.")
-    endif()
-endif()
-# このビルドフォルダーが使う CheebowAudioKit (人とスクリプトが読む。バイナリーには入らない)
-file(WRITE "${CMAKE_BINARY_DIR}/sonoveil-kit-source.txt"
-     "kind=${SONOVEIL_KIT_SOURCE_KIND}\npath=${_sonoveil_kit_dir}\nhead=${_sonoveil_kit_head}\n"
-     "pinnedSdkVersion=${SONOVEIL_KIT_SDK_VERSION}\npinnedSdkCommit=${SONOVEIL_KIT_SDK_COMMIT}\nsourceCommit=${SONOVEIL_KIT_SOURCE_COMMIT}\n"
-     "distribution=${SONOVEIL_DISTRIBUTION_BUILD}\n")
+# The shared library itself: Core, and the parts built with this product's JUCE (added above).
+set(CHEEBOW_KIT_WITH_JUCE ON CACHE BOOL "SONOVEIL uses the Kit's Core and the parts built with SONOVEIL's JUCE" FORCE)
+add_subdirectory("${cheebowaudiokit_SOURCE_DIR}" "${cheebowaudiokit_BINARY_DIR}" EXCLUDE_FROM_ALL)
 
 
 # ---------------------------------------------------------------------------
@@ -283,12 +216,17 @@ juce_add_plugin(SONOVEIL
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
-    COPY_PLUGIN_AFTER_BUILD ${SONOVEIL_COPY_AFTER_BUILD})
+    COPY_PLUGIN_AFTER_BUILD ${SONOVEIL_COPY_PLUGIN})
+# What JUCE will do agrees with SONOVEIL_COPY_PLUGIN (also for each format target)
+cheebow_product_verify_copy_targets(SONOVEIL COPY_VARIABLE SONOVEIL_COPY_PLUGIN)
 
 target_sources(SONOVEIL PRIVATE ${SONOVEIL_SHARED_SOURCES})
 target_include_directories(SONOVEIL PRIVATE Source)
 target_compile_definitions(SONOVEIL PUBLIC ${SONOVEIL_JUCE_DEFINITIONS}
     SONOVEIL_DEV_IDENTITY=$<BOOL:${SONOVEIL_DEV_IDENTITY}>)
+# Linked into the plug-in as static libraries: their symbols are not exported from it (the plug-in exports only the
+# entry points of its formats), so that two plug-ins in one host cannot share, or clash over, a copy (review S-1).
+cheebow_hide_symbols(sonoveil_core SonoveilFactoryPresets)
 target_link_libraries(SONOVEIL
     PRIVATE
         sonoveil_core
