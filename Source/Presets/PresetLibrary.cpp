@@ -753,15 +753,27 @@ juce::String UserLibrary::remove (const juce::String& uuid, const juce::String* 
     return {};
 }
 
-void UserLibrary::loadSettings()
+// false: there is a settings file whose content could not be read as settings (too large, not a file, not JSON, an unsafe
+// number, not the expected shape). What it holds is then not known, so nothing may replace it (setFavourite). A missing or
+// empty file holds no favourites and is fine.
+bool UserLibrary::loadSettings()
 {
     favourites.clear();
-    // A settings file with a number the JSON parser would overflow on is read as no settings, as invalid JSON is (Q02)
-    const auto text = root.getChildFile ("settings.json").loadFileAsString();
-    if (cheebow::audio::jsonHasUnsafeNumber (text.toStdString())) return;
-    const auto v = juce::JSON::parse (text);
-    if (auto* list = v["favorites"].getArray())
-        for (const auto& f : *list) favourites.addIfNotAlreadyThere (f.toString());
+    const auto file = root.getChildFile ("settings.json");
+    if (! file.exists()) return true;
+    juce::MemoryBlock bytes;
+    if (! file.existsAsFile() || file.getSize() > maxPresetFileBytes || ! file.loadFileAsData (bytes)) return false;
+    const auto text = bytes.toString();
+    if (text.trim().isEmpty()) return true;
+    // A settings file with a number the JSON parser would overflow on is not read, as invalid JSON is not (Q02)
+    if (cheebow::audio::jsonHasUnsafeNumber (text.toStdString())) return false;
+    juce::var v;
+    if (juce::JSON::parse (text, v).failed() || v.getDynamicObject() == nullptr) return false;
+    const auto& list = v["favorites"];
+    if (list.isVoid()) return true;
+    if (! list.isArray()) return false;
+    for (const auto& f : *list.getArray()) favourites.addIfNotAlreadyThere (f.toString());
+    return true;
 }
 
 juce::String UserLibrary::saveSettings()
@@ -778,7 +790,11 @@ juce::String UserLibrary::setFavourite (const juce::String& uuid, bool favourite
 {
     const FolderLock lock (root);
     if (! lock.held) return lock.reason;
-    loadSettings(); // another instance may have changed the list since: change only this entry
+    // another instance may have changed the list since: change only this entry. A file that cannot be read is left as it
+    // is - writing the one entry over it would throw away every favourite it holds (independent review 1, V-1)
+    if (! loadSettings())
+        return "The favourites file could not be read, so favourites were not changed (" + root.getChildFile ("settings.json").getFullPathName()
+             + "). Move or repair that file to use favourites again";
     if (favourite) favourites.addIfNotAlreadyThere (uuid);
     else favourites.removeString (uuid);
     auto error = saveSettings();

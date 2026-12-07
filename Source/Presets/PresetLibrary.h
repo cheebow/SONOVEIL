@@ -159,7 +159,7 @@ public:
     juce::File presetDirectory() const { return root.getChildFile ("Presets").getChildFile ("User"); }
 
 private:
-    void loadSettings();
+    bool loadSettings(); // false: settings.json is there but could not be read as settings (it is then never replaced)
     juce::String saveSettings();
     juce::String writePreset (const Preset& preset, juce::File file, Preset* saved);
     juce::File root;

@@ -67,6 +67,44 @@ public:
             expect (again.isFavourite ("def") && ! again.isFavourite ("abc"));
         }
 
+        beginTest ("V-1: a settings file that cannot be read is never replaced; a missing or empty one is");
+        {
+            const auto settings = root.getChildFile ("settings.json");
+            const auto keep = settings.loadFileAsString();
+            const juce::StringArray unreadable { "{\"favorites\":[\"old-1\",\"old-2\"]", "not json at all", "[1,2,3]", "{\"favorites\":\"old-1\"}",
+                                                 "{\"favorites\":[\"old-1\"],\"n\":-x99999999999999999999}" };
+            for (const auto& text : unreadable)
+            {
+                expect (settings.replaceWithText (text));
+                presets::UserLibrary lib (root);
+                expect (! lib.isFavourite ("old-1"), "nothing is shown from a file that is not read");
+                const auto error = lib.setFavourite ("new", true);
+                expect (error.contains ("could not be read") && error.contains ("settings.json"), error);
+                expectEquals (settings.loadFileAsString(), text, "the file is as it was");
+                expect (lib.setFavourite ("old-1", false).isNotEmpty() && settings.loadFileAsString() == text, "removing does not write either");
+                expect (! lib.isFavourite ("new"));
+            }
+            expect (settings.deleteFile() && settings.createDirectory().wasOk()); // something that is not a file at all
+            {
+                presets::UserLibrary lib (root);
+                expect (lib.setFavourite ("new", true).contains ("could not be read") && settings.isDirectory());
+            }
+            expect (settings.deleteRecursively());
+            for (const auto& text : { juce::String(), juce::String ("  \n"), juce::String ("{}"), juce::String ("{\"other\":1}") })
+            {
+                expect (settings.replaceWithText (text));
+                presets::UserLibrary lib (root);
+                expectEquals (lib.setFavourite ("new", true), juce::String(), "a file that holds no favourites is written");
+                expect (presets::UserLibrary (root).isFavourite ("new"));
+            }
+            expect (settings.deleteFile());
+            {
+                presets::UserLibrary lib (root);
+                expectEquals (lib.setFavourite ("new", true), juce::String(), "no file: the first favourite makes it");
+            }
+            expect (settings.replaceWithText (keep));
+        }
+
         beginTest ("user presets never overwrite each other by file name; a part does not take the sound's uuid");
         {
             SonoveilAudioProcessor a;
