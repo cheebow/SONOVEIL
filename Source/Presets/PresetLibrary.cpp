@@ -608,8 +608,14 @@ void UserLibrary::rescan()
     std::sort (userPresets.begin(), userPresets.end(), [] (const Preset& a, const Preset& b) { return a.name.compareNatural (b.name) < 0; });
 }
 
-const Preset* UserLibrary::findByName (const juce::String& name, Kind kind) const
+const Preset* UserLibrary::findByName (const juce::String& name, Kind kind, const juce::String& preferRevision, const juce::String& preferFile) const
 {
+    if (preferRevision.isNotEmpty() && preferFile.isNotEmpty())
+        for (const auto& p : userPresets)
+            if (p.name.equalsIgnoreCase (name) && p.kind == kind && p.revision == preferRevision && p.file.getFileName() == preferFile) return &p;
+    if (preferRevision.isNotEmpty())
+        for (const auto& p : userPresets)
+            if (p.name.equalsIgnoreCase (name) && p.kind == kind && p.revision == preferRevision) return &p;
     for (const auto& p : userPresets)
         if (p.name.equalsIgnoreCase (name) && p.kind == kind) return &p;
     return nullptr;
@@ -629,12 +635,39 @@ juce::String UserLibrary::save (Preset preset, SaveRequest request, Preset* save
     if (! lock.held) return lock.reason;
     rescan(); // what the folder holds now, not what it held when this instance last looked
     if (request.replaceSameName)
-        if (const auto* sameName = findByName (preset.name, preset.kind)) preset.uuid = sameName->uuid;
+        if (const auto* sameName = findByName (preset.name, preset.kind, request.expectedRevision != nullptr ? *request.expectedRevision : juce::String(), request.preferFile))
+            preset.uuid = sameName->uuid;
     // The same preset (uuid and kind) keeps its file.
     juce::File file;
     juce::String revisionNow;
-    for (const auto& p : userPresets)
-        if (p.uuid == preset.uuid && p.kind == preset.kind) { file = p.file; revisionNow = p.revision; }
+    {
+        // Usually one file. A preset file copied by hand gives two with the same uuid and kind: then the file
+        // to write is the one in the version the caller saw - never "the last one found", which made every
+        // save fail with "changed in another SONOVEIL" once the two differed (independent review 1, M-3).
+        // If none of them is that version, nothing is written and the message names the files.
+        std::vector<const Preset*> same;
+        for (const auto& p : userPresets)
+            if (p.uuid == preset.uuid && p.kind == preset.kind) same.push_back (&p);
+        const Preset* target = same.size() == 1 ? same.front() : nullptr;
+        if (same.size() > 1)
+        {
+            if (request.expectedRevision != nullptr)
+            {
+                for (const auto* p : same) // copies that are still byte for byte the same: the file the sound came from
+                    if (target == nullptr && p->revision == *request.expectedRevision && request.preferFile.isNotEmpty() && p->file.getFileName() == request.preferFile) target = p;
+                for (const auto* p : same)
+                    if (target == nullptr && p->revision == *request.expectedRevision) target = p;
+            }
+            if (target == nullptr)
+            {
+                juce::StringArray names;
+                for (const auto* p : same) names.add (p->file.getFileName());
+                return "\"" + preset.name + "\" is in more than one file (" + names.joinIntoString (", ") + "); nothing was saved. "
+                       "Remove the copy from the preset folder, or save under another name";
+            }
+        }
+        if (target != nullptr) { file = target->file; revisionNow = target->revision; }
+    }
     // The caller decided with one version in view (or with none): only that is replaced. A preset that
     // changed, appeared or was deleted since is not this decision's - one that is gone is not written again.
     if (request.expectedRevision != nullptr && revisionNow != *request.expectedRevision)

@@ -702,7 +702,9 @@ SonoveilAudioProcessor::SaveTarget SonoveilAudioProcessor::userSaveTarget (const
     lib.rescan(); // another instance may have saved or deleted since this one last looked
     SaveTarget target;
     target.name = name.trim();
-    const auto* existing = lib.findByName (target.name, kind);
+    // several files of that name (a preset file copied by hand): the one this instance loaded or saved, if it is there
+    const bool sound = kind == sonoveil::presets::Kind::fullSound;
+    const auto* existing = lib.findByName (target.name, kind, sound ? soundOwnRevision : juce::String(), sound ? soundOwn.file.getFileName() : juce::String());
     if (existing == nullptr) return target;
     target.exists = true;
     target.name = existing->name;
@@ -728,10 +730,13 @@ juce::String SonoveilAudioProcessor::saveUserPreset (const juce::String& name, s
     p.status = "user";
     p.isFactory = false;
     sonoveil::presets::Preset saved;
-    if (auto error = lib.save (p, { true, expectedRevision }, &saved); error.isNotEmpty()) return error;
+    // several files with this preset (one copied by hand): the one this sound was loaded from or saved to
+    const auto ownFile = ownName ? soundOwn.file.getFileName() : juce::String();
+    if (auto error = lib.save (p, { true, expectedRevision, ownFile }, &saved); error.isNotEmpty()) return error;
     if (kind != sonoveil::presets::Kind::fullSound) return {}; // the current sound keeps its identity
     p.uuid = saved.uuid;
     p.revision = saved.revision;
+    p.file = saved.file;
     adoptSoundOwn (p);
     rememberOwnedRevision (p);
     currentSound = p;

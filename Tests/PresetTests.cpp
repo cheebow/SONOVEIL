@@ -134,6 +134,61 @@ public:
             expect (a.userLibrary().findByName ("Clash 1") != nullptr, "deleting the part leaves the sound");
         }
 
+        // Independent review 1, M-3. The user copies a preset file in the Finder: two files with the same uuid,
+        // kind and name. Before the fix the prompt asked about the first of them and the save compared with the
+        // last, so once the two differed every save ended in "changed in another SONOVEIL ... nothing was saved".
+        beginTest ("M-3: a preset file copied by hand: the sound is still saved, to the file it came from; the copy is not written");
+        {
+            SonoveilAudioProcessor a;
+            a.loadFactoryPreset (1);
+            set (a, "layer.a.filter.cutoff", 1111.0f);
+            expect (a.saveUserPreset ("Twin").isEmpty());
+            const auto* first = a.userLibrary().findByName ("Twin");
+            expect (first != nullptr);
+            if (first == nullptr) return;
+            const auto original = first->file;
+            const auto copy = original.getSiblingFile ("Twin copy.json"), copyAfter = original.getSiblingFile ("A Twin copy.json");
+            expect (original.copyFileTo (copy) && original.copyFileTo (copyAfter)); // one sorts before, one after: no order saves the day
+            const auto copyText = copy.loadFileAsString();
+
+            // the way the editor saves: ask what is there (SavePrompt), then save with the version it saw
+            auto saveAsTheEditorDoes = [&]
+            {
+                const auto target = a.userSaveTarget ("Twin", presets::Kind::fullSound);
+                expect (target.exists);
+                expect (! target.needsConfirmation, "the current sound saved again: no question");
+                return a.saveUserPreset ("Twin", presets::Kind::fullSound, &target.revision);
+            };
+            for (const float cutoff : { 2222.0f, 3333.0f, 4444.0f }) // the first save made the files differ; the later ones used to be refused
+            {
+                set (a, "layer.a.filter.cutoff", cutoff);
+                expectEquals (saveAsTheEditorDoes(), juce::String());
+                expect (copy.loadFileAsString() == copyText && copyAfter.loadFileAsString() == copyText, "the copies are not written");
+                SonoveilAudioProcessor b;
+                presets::Preset onDisk;
+                expect (presets::parse (original.loadFileAsString(), onDisk).isEmpty() && b.loadPreset (onDisk));
+                expectWithinAbsoluteError (value (b, "layer.a.filter.cutoff"), cutoff, 0.5f);
+            }
+            expectEquals (a.userLibrary().presetDirectory().getNumberOfChildFiles (juce::File::findFiles, "*Twin*.json"), 3);
+
+            // a version none of the files has (or no version at all): nothing is written, and the message names the files
+            const juce::String unknown ("not-a-version");
+            const auto before = original.loadFileAsString();
+            auto preset = *a.userLibrary().findByName ("Twin");
+            for (const juce::String* expected : { &unknown, (const juce::String*) nullptr })
+            {
+                const auto error = a.userLibrary().save (preset, { true, expected });
+                expect (error.contains ("more than one file") && error.contains ("Twin copy.json") && error.contains ("nothing was saved"), error);
+            }
+            expect (original.loadFileAsString() == before && copy.loadFileAsString() == copyText);
+
+            // with the copies gone it is one preset again
+            expect (copy.deleteFile() && copyAfter.deleteFile());
+            set (a, "layer.a.filter.cutoff", 5555.0f);
+            expectEquals (saveAsTheEditorDoes(), juce::String());
+            expect (a.userLibrary().remove (a.userLibrary().findByName ("Twin")->uuid).isEmpty());
+        }
+
         beginTest ("saved user preset is self-contained and restores the exact sound");
         {
             SonoveilAudioProcessor a;

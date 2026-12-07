@@ -140,6 +140,9 @@ public:
         // one (deleted) - nothing is written and save says so: the user decides again with the folder as it
         // is in view. nullptr: no check (replace whatever is there).
         const juce::String* expectedRevision = nullptr;
+        // Only when several files hold the preset in that very version (a file copied by hand, not yet
+        // changed): the name of the file the sound was loaded from or saved to, which is then the one written.
+        juce::String preferFile;
     };
     juce::String save (Preset preset, SaveRequest request, Preset* saved = nullptr); // saved: the preset as it is in the folder now
     // A preset file from elsewhere, added as a new preset: it never replaces one that is here. A uuid that
@@ -151,7 +154,12 @@ public:
     // expectedRevision: the version the user chose to delete; another version by now is not deleted. Without
     // it the uuid alone must name one preset.
     juce::String remove (const juce::String& uuid, const juce::String* expectedRevision = nullptr);
-    const Preset* findByName (const juce::String& name, Kind kind = Kind::fullSound) const; // same name and kind (case-insensitive)
+    // The same name and kind (case-insensitive). When several files hold that name - the user copied a preset
+    // file in the Finder - the one in the version preferRevision names (the version this instance loaded or
+    // saved) comes first, and among those the file named preferFile (two copies can be byte for byte the same),
+    // so that what is asked about and what is written is the file the sound came from.
+    const Preset* findByName (const juce::String& name, Kind kind = Kind::fullSound, const juce::String& preferRevision = {},
+                              const juce::String& preferFile = {}) const;
 
     bool isFavourite (const juce::String& uuid) const { return favourites.contains (uuid); }
     juce::String setFavourite (const juce::String& uuid, bool favourite); // an error message or empty
