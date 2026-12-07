@@ -16,12 +16,6 @@ std::optional<float> parseParameterText (const juce::String& text, const juce::R
     return p.convertFrom0to1 (p.getValueForText (text)); // choices and toggles are not typed
 }
 
-double valueFromParameterText (const juce::RangedAudioParameter& p, const juce::String& text, double current)
-{
-    const auto v = parseParameterText (text, p);
-    return v ? (double) *v : current;
-}
-
 double valueFromPlainText (const juce::String& text, const juce::String& unit, double current)
 {
     auto t = text.trim();

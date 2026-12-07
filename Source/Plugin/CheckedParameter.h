@@ -1,7 +1,7 @@
 // SONOVEIL — a float parameter whose "value from text" can say no (Core/ValueText.h).
 // juce::AudioParameterFloat turns any text into a number; text that is not a value ("loud", "12abc34")
 // then moves the parameter and is reported to the host as automation. Here such text gives no value:
-//   - the UI (ui::valueFromParameterText) keeps the control where it is: no change, no gesture;
+//   - the UI (ui::parseParameterText, bound by kit::bindParameterText) keeps the control where it is: no change, no gesture;
 //   - a host asking through the plug-in format gets the current value back (the format has no way
 //     to report a failure), so applying the answer changes nothing.
 // The parameter type is the Kit's (cheebow/audio/plugin/CheckedParameter.h, SDK 0.9.0): it keeps the current

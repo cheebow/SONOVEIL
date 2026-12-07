@@ -88,10 +88,8 @@ void refreshModulationRings (juce::Component& root);
 // Creates the right control for a registry parameter (choice -> combo, toggle -> toggle, else knob).
 std::unique_ptr<juce::Component> makeControl (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, const juce::String& caption);
 
-// A slider's "value from text" for a host parameter (the slider works in the parameter's own units):
-// the value typed, or `current` when the text is not a value (parseParameterText).
-double valueFromParameterText (const juce::RangedAudioParameter& p, const juce::String& text, double current);
-// The same for a slider that is not a parameter: a plain number, optionally followed by `unit`.
+// A slider's "value from text" for a slider that is not a host parameter: a plain number, optionally followed by `unit`;
+// the value typed, or `current` when the text is not a value. (Host parameters: parseParameterText, bound by kit::bindParameterText.)
 double valueFromPlainText (const juce::String& text, const juce::String& unit, double current);
 
 // Sets a host parameter (normalised 0..1) as one complete automation gesture.
