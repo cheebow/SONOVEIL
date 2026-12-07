@@ -47,7 +47,10 @@ endif()
 set(SONOVEIL_KIT_SDK_VERSION "0.11.0")
 set(SONOVEIL_KIT_SDK_COMMIT "f14bdfa9110244aa5ad7723ca2236e686ded6295")
 set(SONOVEIL_KIT_SOURCE_COMMIT "24d9741bedfaa1cc561954799add925c3c04f8ab")
-set(SONOVEIL_KIT_SDK_REPOSITORY "https://github.com/cheebow/CheebowAudioKit-SDK.git" CACHE STRING
+# The public repository was renamed from CheebowAudioKit-SDK to CheebowAudioKit-Shared (2026-12-07); the old URL
+# redirects, history, tags and commit SHAs are the same. The name inside SDK-MANIFEST.json ("CheebowAudioKit-SDK",
+# checked below) identifies the manifest and was not renamed.
+set(SONOVEIL_KIT_SDK_REPOSITORY "https://github.com/cheebow/CheebowAudioKit-Shared.git" CACHE STRING
     "Git URL of the CheebowAudioKit SDK (the pinned commit decides the content)")
 option(SONOVEIL_DISTRIBUTION_BUILD "Distribution build (scripts/package.sh): release identity, no auto-copy, the pinned SDK only" OFF)
 
