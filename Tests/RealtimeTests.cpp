@@ -14,6 +14,8 @@
 
 #include <atomic>
 
+#include <pthread.h>
+
 #if JUCE_MAC
 extern "C" void (*malloc_logger) (uint32_t type, uintptr_t arg1, uintptr_t arg2, uintptr_t arg3, uintptr_t result, uint32_t numHotFramesToSkip);
 #endif
@@ -23,12 +25,19 @@ namespace
 using namespace sonoveil;
 
 #if JUCE_MAC
-thread_local bool watchingThisThread = false;
+// Which thread is watched: an atomic pthread_t compared with pthread_self(), not a thread_local. The hook runs on every
+// thread of the process, and a thread's first touch of a thread_local can itself allocate - inside the hook that recurses
+// (a bus error in one CI run, Kit stage 6H-1; the same fault as in FXtend 0.1.4 and what CheebowAudioKit's AllocationWatch
+// avoids). pthread_self() only reads the thread's register.
+static_assert (std::atomic<pthread_t>::is_always_lock_free, "the watched thread must be read without a lock");
+std::atomic<bool> watching { false };
+std::atomic<pthread_t> watchedThread {};
 std::atomic<int> heapEvents { 0 };
 
 void countHeapEvent (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
 {
-    if (watchingThisThread) heapEvents.fetch_add (1, std::memory_order_relaxed);
+    if (watching.load (std::memory_order_relaxed) && pthread_equal (watchedThread.load (std::memory_order_relaxed), pthread_self()) != 0)
+        heapEvents.fetch_add (1, std::memory_order_relaxed);
 }
 
 // Counts the heap calls made by this thread while it is alive.
@@ -36,23 +45,26 @@ struct HeapWatch
 {
     HeapWatch()
     {
-        watchingThisThread = false; // touch the thread-local before the hook can run
         heapEvents = 0;
+        watchedThread.store (pthread_self(), std::memory_order_relaxed);
         previous = malloc_logger;
         malloc_logger = countHeapEvent;
-        watchingThisThread = true;
+        watching.store (true, std::memory_order_relaxed);
+        active = true;
     }
     ~HeapWatch() { stop(); }
     int stop()
     {
-        if (watchingThisThread)
+        if (active)
         {
-            watchingThisThread = false;
+            watching.store (false, std::memory_order_relaxed);
             malloc_logger = previous;
+            active = false;
         }
         return heapEvents.load();
     }
     void (*previous) (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t) = nullptr;
+    bool active = false;
 };
 
 // Does the hook see operator new and a direct malloc here? (Not under the sanitizers.)

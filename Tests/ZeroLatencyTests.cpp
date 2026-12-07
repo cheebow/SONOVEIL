@@ -30,6 +30,8 @@
 #include <random>
 #include <thread>
 
+#include <pthread.h>
+
 #if JUCE_MAC
 extern "C" void (*malloc_logger) (uint32_t type, uintptr_t arg1, uintptr_t arg2, uintptr_t arg3, uintptr_t result, uint32_t numHotFramesToSkip);
 #endif
@@ -177,25 +179,28 @@ struct ReadingListener final : juce::AudioProcessorListener
 };
 
 #if JUCE_MAC
-thread_local bool watchingThisThread = false;
+// The watched thread is an atomic pthread_t, not a thread_local (see Tests/RealtimeTests.cpp: the hook runs on every thread)
+std::atomic<bool> watching { false };
+std::atomic<pthread_t> watchedThread {};
 std::atomic<int> heapEvents { 0 };
 void countHeapEvent (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
 {
-    if (watchingThisThread) heapEvents.fetch_add (1, std::memory_order_relaxed);
+    if (watching.load (std::memory_order_relaxed) && pthread_equal (watchedThread.load (std::memory_order_relaxed), pthread_self()) != 0)
+        heapEvents.fetch_add (1, std::memory_order_relaxed);
 }
 // As Tests/RealtimeTests.cpp: counts the heap calls of this thread; -1 when the hook is not called (sanitizers).
 int heapCallsDuring (const std::function<void()>& work)
 {
     auto* previous = malloc_logger;
-    watchingThisThread = false;
     heapEvents = 0;
+    watchedThread.store (pthread_self(), std::memory_order_relaxed);
     malloc_logger = countHeapEvent;
-    watchingThisThread = true;
+    watching.store (true, std::memory_order_relaxed);
     void* volatile probe = std::malloc (64); // the hook must see this one
     std::free (probe);
     const int probeEvents = heapEvents.exchange (0);
     work();
-    watchingThisThread = false;
+    watching.store (false, std::memory_order_relaxed);
     malloc_logger = previous;
     return probeEvents >= 2 ? heapEvents.load() : -1;
 }
