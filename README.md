@@ -10,7 +10,7 @@
 
 [最新のリリース](https://github.com/cheebow/SONOVEIL/releases/latest) からインストーラー（`.pkg`）をダウンロードして開き、画面の案内に沿って進めてください。VST3、Audio Unit、Standalone アプリの中から、入れたいものを選べます。
 
-最新版は **0.1.1**（2026-12-04。最初の公開版。[リリースノート](https://github.com/cheebow/SONOVEIL/releases/tag/v0.1.1)）。ダウンロードしたファイルは、リリースページの SHA-256 と照らし合わせられます。
+最新版は **0.1.2**（2026-12-08。不具合を直したメンテナンスアップデート。[リリースノート](https://github.com/cheebow/SONOVEIL/releases/tag/v0.1.2)）。0.1.1 の上からそのままインストールできます。ダウンロードしたファイルは、リリースページの SHA-256 と照らし合わせられます。
 
 - macOS 13 以降
 - Universal（Apple Silicon / Intel）。Apple Silicon の Mac で確認しています。Intel 向けの部分は Rosetta 2 で自動検証しましたが、Intel Mac の実機ではまだ試せていません。
@@ -32,7 +32,7 @@
 
 ここから下は、ソースからビルドする人向けの説明です。仕様は `SPEC.md`、進捗は `docs/IMPLEMENTATION_STATUS.md`。
 
-**現在の状態: 0.1.1 を公開しました（2026-12-04）。** VST3 と Audio Unit は、自動検証（製品のテスト、PluginLab、pluginval、auval）で確かめました。個々の DAW での動作と聴感、Intel Mac の実機は未確認です。
+**現在の状態: 0.1.2 を公開しました（2026-12-08）。** VST3 と Audio Unit は、自動検証（製品のテスト、PluginLab、pluginval、auval）で確かめました。0.1.2 は Cubase（VST3）で、発音・プリセットの切り替え・サイドチェーン・プロジェクトの保存と復元も確かめました。ほかの DAW と Intel Mac の実機は未確認です。
 
 開発のフェーズ（`SPEC.md` §15）は Phase 0〜7 で、**すべて完了しました**（進捗の記録は `docs/IMPLEMENTATION_STATUS.md`）。
 
