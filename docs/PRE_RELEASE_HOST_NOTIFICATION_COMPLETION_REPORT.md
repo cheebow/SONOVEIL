@@ -141,7 +141,7 @@ hostnotify: 224 passed, 3 failed
 
 ## 8. 全自動テストとサニタイザーの結果
 
-コードコミットを `git archive` で書き出し、新しい検証専用のフォルダー（`build/host-notify-final/`）でビルドして実行しました。自動コピーは OFF、テストは一時的な `HOME` で実行しています。
+コードコミットを `git archive` で書き出し、新しい検証専用のフォルダー（`../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-final/`）でビルドして実行しました。自動コピーは OFF、テストは一時的な `HOME` で実行しています。
 
 **再実行したもの：**
 
@@ -246,7 +246,7 @@ hostnotify: 224 passed, 3 failed
 
 ## 14. 前後比較
 
-作業の前と、すべての検証を終えたあとに、ファイルの一覧、更新時刻、サイズ、SHA-256 を記録して比べました（`build/host-notify-final/evidence/` の `files-*-before.txt`、`files-*-after.txt`、`installed-*.txt`）。
+作業の前と、すべての検証を終えたあとに、ファイルの一覧、更新時刻、サイズ、SHA-256 を記録して比べました（`../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-final/evidence/` の `files-*-before.txt`、`files-*-after.txt`、`installed-*.txt`）。
 
 | 対象 | 結果 |
 |---|---|
@@ -258,7 +258,7 @@ hostnotify: 224 passed, 3 failed
 
 守ったこと：
 
-- ビルドは、すべて新しい検証専用のフォルダーで行いました（`build/host-notify-final/` の `build-release`、`build-mut`、`build-tsan`、`build-asan`、`pre-release`、`latency-race`、`latency-race-2`）。既存の製品用のビルドフォルダーはビルドしていません。
+- ビルドは、すべて新しい検証専用のフォルダーで行いました（`../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-final/` の `build-release`、`build-mut`、`build-tsan`、`build-asan`、`pre-release`、`latency-race`、`latency-race-2`）。既存の製品用のビルドフォルダーはビルドしていません。
 - CMake の引数は配列で渡し、`CMakeCache.txt` で `SONOVEIL_COPY_PLUGIN:BOOL=OFF`、`JUCE_COPY_PLUGIN_AFTER_BUILD:BOOL=OFF` を確かめました。Release のビルドの記録に `Plug-Ins` へのコピーはありません。
 - JUCE は既存の `external/_deps/juce-src` を読み取りだけで使いました。
 - バージョンの変更、インストール、署名、公証、タグの作成、リリースはしていません。

@@ -11,7 +11,7 @@
 ## 1. レビューの方法と範囲
 
 - R-01〜R-07 の修正箇所のソースと、対応する回帰テストを読んで確認しました。
-- テスト、レンダリング、ビルドは再実行していません。`build/qa-evidence/fix/` の既存の証跡を使いました。
+- テスト、レンダリング、ビルドは再実行していません。`../CheebowAudioKit/evidence/SONOVEIL/build/qa-evidence/fix/` の既存の証跡を使いました。
 - 証跡が現在のソースのものであることは、時刻で確かめました。ソースとテストの最終更新は 16:29、証跡は 16:31 以降です。
 - 変更したのは本書だけです。実装コードの変更、コミット、インストール、push は行っていません。
 
@@ -23,7 +23,7 @@
 | `tests-asan.log` | 1,094,610 件成功、失敗 0 |
 | `tests-tsan-*.log`（6カテゴリ） | 77 / 701 / 424 / 5 / 62 / 36 件成功、失敗 0、ThreadSanitizer の警告 0 |
 | `regress.log` | 442 ケース、失敗 0 |
-| `wav-hashes.txt`、`params.txt` | 基準（`build/qa-evidence/base/`）とバイト単位で一致 |
+| `wav-hashes.txt`、`params.txt` | 基準（`../CheebowAudioKit/evidence/SONOVEIL/build/qa-evidence/base/`）とバイト単位で一致 |
 | `pluginval-vst3.log` | SUCCESS |
 | `mutation.log` | 修正を1か所ずつ外した12通りのすべてで、対応するテストが失敗 |
 

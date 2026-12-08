@@ -119,7 +119,7 @@ SONOVEIL のソースには、この点の説明が残っています（`PluginP
 | E10b | 同上 | 同じスレッドの状態復元 | 戻る。残ったのは**復元した状態でもプリセットでもない音色** |
 | E11 | プロセッサーのタイマー → レイテンシーの通知 | メッセージループを 1.5 秒回す | **メッセージスレッドが戻らず**（10 秒後に監視スレッドがプロセスを終了）。止まった位置は、入れ子の `timerCallback` の `std::mutex::lock()` |
 
-記録（Git 管理外）：`build/host-notify-review/evidence/` の `exp-hostnotify.log`、`exp-nested.log`、`exp-nested-sample.txt`（止まった時点のスタック）、`configure.log`、`build.log`。
+記録（Git 管理外）：`../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-review/evidence/` の `exp-hostnotify.log`、`exp-nested.log`、`exp-nested-sample.txt`（止まった時点のスタック）、`configure.log`、`build.log`。
 
 実験の限界：
 
@@ -191,7 +191,7 @@ SONOVEIL のソースには、この点の説明が残っています（`PluginP
 
 ## 9. インストール済み製品とユーザーデータの前後比較
 
-作業の前と、すべての実験を終えたあとに、次の場所のファイルの一覧、更新時刻、サイズ、SHA-256 を記録して比べました。**変更はありません**（2 つの記録がバイト単位で一致。`build/host-notify-review/evidence/installed-before.txt`、`installed-after.txt`、どちらも SHA-256 `9bc794c2…25aa8ea`）。
+作業の前と、すべての実験を終えたあとに、次の場所のファイルの一覧、更新時刻、サイズ、SHA-256 を記録して比べました。**変更はありません**（2 つの記録がバイト単位で一致。`../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-review/evidence/installed-before.txt`、`installed-after.txt`、どちらも SHA-256 `9bc794c2…25aa8ea`）。
 
 - `/Library/Audio/Plug-Ins/VST3/SONOVEIL.vst3`、`/Library/Audio/Plug-Ins/Components/SONOVEIL.component`、`/Applications/SONOVEIL.app`
 - `~/Library/Audio/Plug-Ins/VST3/SONOVEIL Dev.vst3`、`~/Library/Audio/Plug-Ins/Components/SONOVEIL Dev.component`

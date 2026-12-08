@@ -334,7 +334,7 @@ ASan が、`Tests/FxTests.cpp` と `Tests/Mod4BTests.cpp` の2か所を検出し
 
 修正後の件数が増えているのは、追加したテストの分です（丸めの一致を約40万点で確かめています）。
 
-証跡は、Git 管理外の `build/qa-evidence/` にあります（`base/` が修正前、`after/` が修正後）。ビルドは、プラグインをコピーしない設定で、`build/qa*` という別のフォルダーに作りました。既存の `build/Debug` などには触っていません。
+証跡は、Git 管理外の `../CheebowAudioKit/evidence/SONOVEIL/build/qa-evidence/` にあります（`base/` が修正前、`after/` が修正後）。ビルドは、プラグインをコピーしない設定で、`build/qa*` という別のフォルダーに作りました。既存の `build/Debug` などには触っていません。
 
 ## 9. 未検証
 

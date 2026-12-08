@@ -5,7 +5,7 @@
 - 対象：作業ツリーの未コミットの変更（`Source/Plugin/HostNotifier.*`、`Source/PluginProcessor.*`、`CMakeLists.txt`、`Tests/HostNotificationTests.cpp`、`Tests/TestMain.cpp`、関連文書）
 - JUCE：9.0.6（`654bdbc7…`）。変更していません。
 - 範囲：今回のホスト通知の修正だけです。以前の品質改善の全面的な再レビューはしていません。
-- このレビューで追加したのは、この報告書だけです。製品のソースとテストは変更していません。実験は Git 管理外の `build/host-notify-final-review/` で行いました。
+- このレビューで追加したのは、この報告書だけです。製品のソースとテストは変更していません。実験は Git 管理外の `../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-final-review/` で行いました。
 
 ## 0. 最終判定
 
@@ -261,7 +261,7 @@ L-2 は、対象になり得るパラメーターが 1 件から複数件へ増�
 
 ## 9. 実際に再実行した検証と、記録を確認したもの
 
-**再実行したもの**（すべて `build/host-notify-final-review/`、arm64）：
+**再実行したもの**（すべて `../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-final-review/`、arm64）：
 
 | 検証 | 結果 |
 |---|---|
@@ -287,7 +287,7 @@ L-2 は、対象になり得るパラメーターが 1 件から複数件へ増�
 | レイアウト | `sizeof` の比較 | §3 B |
 | JUCE パッチ | 写しに 2 行のパッチ。TSan と Release でビルドして実行 | §3 B |
 
-記録は `build/host-notify-final-review/evidence/` にあります（各ログ、`juce-atomic.patch`、ビルドと実行のスクリプト）。
+記録は `../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-final-review/evidence/` にあります（各ログ、`juce-atomic.patch`、ビルドと実行のスクリプト）。
 
 ## 11. コミット前・リリース前に必要なこと
 

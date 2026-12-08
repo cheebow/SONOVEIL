@@ -4,7 +4,7 @@
 - 基準コミット：`70907e6eac2b644ca7d212b819a6e2809c2bfd1c`（`main`）。修正は作業ツリーにあり、**コミットしていません**。
 - 対象：`docs/PRE_RELEASE_HOST_NOTIFICATION_REVIEW.md` の判定 C（状態のロックを持ったままのホスト通知によるデッドロックと、再入時の状態の混在）。
 - JUCE：9.0.6（変更なし）。
-- 検証の記録は、Git 管理外の `build/host-notify-fix/evidence/` にあります。
+- 検証の記録は、Git 管理外の `../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-fix/evidence/` にあります。
 
 ## 訂正（2026-12-02、独立最終レビューのあと）
 
@@ -275,7 +275,7 @@ M1 で E4〜E6（Undo）と E8（ホストの復元）が失敗しないのは�
 
 ## 11. 全テストとサニタイザーの結果
 
-すべて、自動コピーを OFF にした新しいビルドフォルダー（`build/host-notify-fix/` の下）で行いました。
+すべて、自動コピーを OFF にした新しいビルドフォルダー（`../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-fix/` の下）で行いました。
 
 | 検証 | 結果 |
 |---|---|
@@ -392,7 +392,7 @@ L-1 について：実機で問題が起きなくても、データ競合がな�
 
 守ったことです。
 
-- ビルドは、すべて新しい検証専用のフォルダーで行いました（`build/host-notify-fix/` の `build-release`、`build-asan`、`build-tsan`、基準の `base-build`、変異検証の `mut-build`）。
+- ビルドは、すべて新しい検証専用のフォルダーで行いました（`../CheebowAudioKit/evidence/SONOVEIL/build/host-notify-fix/` の `build-release`、`build-asan`、`build-tsan`、基準の `base-build`、変異検証の `mut-build`）。
 - CMake の引数は配列で渡しました。5 つのフォルダーすべてで、`CMakeCache.txt` の `SONOVEIL_COPY_PLUGIN:BOOL=OFF`、`JUCE_COPY_PLUGIN_AFTER_BUILD:BOOL=OFF` を確かめました。Release のフォルダーでは、生成されたビルド設定とビルドの記録に `Plug-Ins` へのコピーがないことも確かめました。
 - JUCE は取得し直さず、既存の `external/_deps/juce-src` を読み取りだけで使いました。
 - テスト、レンダラー、pluginval は、`HOME` と `CFFIXED_USER_HOME` を一時フォルダーに向けて実行しました。
