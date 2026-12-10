@@ -67,6 +67,8 @@ SonoveilAudioProcessorEditor::SonoveilAudioProcessorEditor (SonoveilAudioProcess
     addAndMakeVisible (status);
 
     keyboardState.addListener (this);
+    if (showKeyboard)
+        audioProcessor.getKeyboardDisplay().start (keyboardState); // MIDI notes light the keys (shown from the timer)
     keyboard.setAvailableRange (lowestKey, highestKey);
     keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colour (0xffd9dde6));
     keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, ui::sonoveilTokens().accent.withAlpha (0.75f));
@@ -97,6 +99,8 @@ SonoveilAudioProcessorEditor::SonoveilAudioProcessorEditor (SonoveilAudioProcess
 SonoveilAudioProcessorEditor::~SonoveilAudioProcessorEditor()
 {
     stopTimer();
+    if (showKeyboard)
+        audioProcessor.getKeyboardDisplay().stop (keyboardState);
     keyboardState.allNotesOff (0); // keys may still be held on screen when the window closes
     audioProcessor.setUiPitchBend (0.0f);
     audioProcessor.monitorMono.store (false); // MONO is a listening aid of the open editor: never left on for a bounce
@@ -179,8 +183,18 @@ juce::String SonoveilAudioProcessorEditor::assignModulation (const juce::String&
     return error;
 }
 
+void SonoveilAudioProcessorEditor::showMidiOnKeyboard()
+{
+    if (! showKeyboard) return;
+    audioProcessor.getKeyboardDisplay().show (keyboardState);
+    float v = 0.0f;
+    if (audioProcessor.takeMidiPitchBend (v)) bendWheel.setDisplayValue (v); // (does not send the value back)
+    if (audioProcessor.takeMidiModWheel (v)) modWheel.setDisplayValue (v);
+}
+
 void SonoveilAudioProcessorEditor::timerCallback()
 {
+    showMidiOnKeyboard(); // also while hidden: the keys must not show stale notes when the window comes back
     if (! isShowing()) return; // meters only while visible (SPEC §11)
     if (audioProcessor.presetGeneration.load() != seenPresetGeneration) refreshPresetInfo();
     header.setDirty (audioProcessor.isPresetDirty());
@@ -220,5 +234,19 @@ void SonoveilAudioProcessorEditor::refreshPresetInfo()
     simplePage.refreshAssigned (audioProcessor.getModRoutes());
 }
 
-void SonoveilAudioProcessorEditor::handleNoteOn (juce::MidiKeyboardState*, int, int note, float velocity) { audioProcessor.pushUiNote (note, velocity, true); }
-void SonoveilAudioProcessorEditor::handleNoteOff (juce::MidiKeyboardState*, int, int note, float) { audioProcessor.pushUiNote (note, 0.0f, false); }
+// Keys played on screen. A key lit for a MIDI note (KeyboardDisplayFeed::show) is not played again.
+void SonoveilAudioProcessorEditor::handleNoteOn (juce::MidiKeyboardState*, int channel, int note, float velocity)
+{
+    auto& display = audioProcessor.getKeyboardDisplay();
+    if (display.isShowing()) return;
+    display.screenKeyDown (channel, note);
+    audioProcessor.pushUiNote (note, velocity, true);
+}
+
+void SonoveilAudioProcessorEditor::handleNoteOff (juce::MidiKeyboardState*, int channel, int note, float)
+{
+    auto& display = audioProcessor.getKeyboardDisplay();
+    if (display.isShowing()) return;
+    display.screenKeyUp (channel, note);
+    audioProcessor.pushUiNote (note, 0.0f, false);
+}

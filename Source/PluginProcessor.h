@@ -8,6 +8,7 @@
 #include "Core/ModRouting.h"
 #include "Core/LatestValue.h"
 #include "Plugin/HostNotifier.h"
+#include "Plugin/KeyboardDisplayFeed.h"
 #include "Plugin/StateIO.h"
 #include "Presets/PresetLibrary.h"
 #include "DSP/Engine.h"
@@ -191,6 +192,12 @@ public:
     void pushUiNote (int note, float velocity, bool isOn);
     void setUiPitchBend (float v) { uiPitchBend.store (v); }   // -1..1
     void setUiModWheel (float v) { uiModWheel.store (v); }     // 0..1
+    // The values last received over MIDI, for the wheels' display (as in POLYBRISK, D-067). Reading clears the mark.
+    bool takeMidiPitchBend (float& v) noexcept { if (! midiPitchBendDirty.exchange (false)) return false; v = midiPitchBend.load(); return true; }
+    bool takeMidiModWheel (float& v) noexcept { if (! midiModWheelDirty.exchange (false)) return false; v = midiModWheel.load(); return true; }
+    // Notes received as MIDI, for the on-screen keyboard's display. The editor starts and stops it and shows it from
+    // its timer (message thread); processBlock feeds it.
+    KeyboardDisplayFeed& getKeyboardDisplay() noexcept { return keyboardDisplay; }
     double getCpuLoad() const { return loadMeasurer.getLoadAsProportion(); }
 
     // Result of the last setStateInformation (message thread only).
@@ -236,6 +243,9 @@ private:
     std::array<UiNote, uiNoteCapacity> uiNoteBuffer {};
     std::atomic<float> uiPitchBend { 0.0f }, uiModWheel { 0.0f };
     std::atomic<bool> uiNotesOverflowed { false };
+    std::atomic<float> midiPitchBend { 0.0f }, midiModWheel { 0.0f };       // received over MIDI (display only)
+    std::atomic<bool> midiPitchBendDirty { false }, midiModWheelDirty { false };
+    KeyboardDisplayFeed keyboardDisplay;
     int numCarried = 0; // audio thread: events received in a 0-sample block
     std::array<std::uint8_t, 128> keyPressure {}; // audio thread: polyphonic aftertouch per key
     bool usesKeyPressure = false;

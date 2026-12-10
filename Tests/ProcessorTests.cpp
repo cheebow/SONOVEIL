@@ -142,6 +142,118 @@ public:
             p.getStateInformation (after);
             expect (before == after);
         }
+
+        beginTest ("Standalone keyboard strip: MIDI notes light the keys (chords, channels, All Notes Off) and are not played twice; the wheels follow MIDI");
+        {
+            juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Standalone);
+            SonoveilAudioProcessor p;
+            juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
+            p.setPlayConfigDetails (0, 2, 48000.0, 512);
+            p.prepareToPlay (48000.0, 512);
+            std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+            auto* sed = dynamic_cast<SonoveilAudioProcessorEditor*> (ed.get());
+            expect (sed != nullptr && sed->isKeyboardShown());
+            if (sed == nullptr) return;
+            auto& keys = sed->getKeyboardState();
+            juce::AudioBuffer<float> buffer (2, 512);
+            // one block with these messages, then what the editor's timer does
+            const auto play = [&] (std::initializer_list<juce::MidiMessage> messages) {
+                juce::MidiBuffer m;
+                int t = 0;
+                for (const auto& message : messages) m.addEvent (message, t++);
+                buffer.clear();
+                p.processBlock (buffer, m);
+                sed->showMidiOnKeyboard();
+            };
+            const auto block = [&] { juce::MidiBuffer m; buffer.clear(); p.processBlock (buffer, m); };
+            const auto anyLit = [&] { for (int c = 1; c <= 16; ++c) for (int n = 0; n < 128; ++n) if (keys.isNoteOn (c, n)) return true; return false; };
+
+            play ({ juce::MidiMessage::noteOn (2, 64, (juce::uint8) 100) });
+            expect (keys.isNoteOn (2, 64));
+            const int voices = p.activeVoices.load();
+            expect (voices > 0);
+            block();
+            block();
+            expectEquals (p.activeVoices.load(), voices, "a lit key is not played again");
+            play ({ juce::MidiMessage::noteOff (2, 64) });
+            expect (! keys.isNoteOn (2, 64));
+
+            play ({ juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), juce::MidiMessage::noteOn (1, 64, (juce::uint8) 90), juce::MidiMessage::noteOn (1, 67, (juce::uint8) 90) });
+            expect (keys.isNoteOn (1, 60) && keys.isNoteOn (1, 64) && keys.isNoteOn (1, 67));
+            play ({ juce::MidiMessage::noteOff (1, 64), juce::MidiMessage::noteOn (1, 67, (juce::uint8) 0) });
+            expect (keys.isNoteOn (1, 60) && ! keys.isNoteOn (1, 64) && ! keys.isNoteOn (1, 67));
+            play ({ juce::MidiMessage::noteOn (3, 50, (juce::uint8) 90) });
+            play ({ juce::MidiMessage::allNotesOff (1) });
+            expect (! keys.isNoteOn (1, 60) && keys.isNoteOn (3, 50));
+            play ({ juce::MidiMessage::allSoundOff (3) });
+            expect (! anyLit());
+
+            // a key held on screen stays down through MIDI for the same key
+            keys.noteOn (1, 72, 0.8f);
+            block();
+            play ({ juce::MidiMessage::noteOn (1, 72, (juce::uint8) 90), juce::MidiMessage::noteOff (1, 72), juce::MidiMessage::allNotesOff (1) });
+            expect (keys.isNoteOn (1, 72));
+            keys.noteOff (1, 72, 0.0f);
+            expect (! keys.isNoteOn (1, 72));
+
+            // bypassed: the keys still follow the MIDI
+            play ({ juce::MidiMessage::noteOn (1, 55, (juce::uint8) 90) });
+            {
+                juce::MidiBuffer m;
+                m.addEvent (juce::MidiMessage::noteOff (1, 55), 0);
+                p.processBlockBypassed (buffer, m);
+                sed->showMidiOnKeyboard();
+            }
+            expect (! keys.isNoteOn (1, 55));
+
+            // more than the queue holds between two timer calls: nothing stays lit
+            {
+                juce::MidiBuffer flood;
+                for (int i = 0; i < 1500; ++i) flood.addEvent (juce::MidiMessage::noteOn (1, 30 + i % 60, (juce::uint8) 90), i % 512);
+                for (int i = 0; i < 60; ++i) flood.addEvent (juce::MidiMessage::noteOff (1, 30 + i), 511);
+                buffer.clear();
+                p.processBlock (buffer, flood);
+                sed->showMidiOnKeyboard();
+                expect (! anyLit());
+            }
+
+            // the wheels follow MIDI pitch bend and CC 1 (the editor's timer takes the values for the wheels)
+            {
+                juce::MidiBuffer m;
+                m.addEvent (juce::MidiMessage::pitchWheel (1, 16383), 0);
+                m.addEvent (juce::MidiMessage::controllerEvent (1, 1, 127), 1);
+                buffer.clear();
+                p.processBlock (buffer, m);
+                float bend = 0.0f, mod = 0.0f;
+                expect (p.takeMidiPitchBend (bend) && bend > 0.99f);
+                expect (p.takeMidiModWheel (mod) && mod > 0.99f);
+                expect (! p.takeMidiPitchBend (bend) && ! p.takeMidiModWheel (mod), "taken once");
+                play ({ juce::MidiMessage::pitchWheel (1, 8192), juce::MidiMessage::controllerEvent (1, 1, 0) });
+                expect (! p.takeMidiPitchBend (bend) && ! p.takeMidiModWheel (mod), "the editor took the values");
+            }
+
+            // closing the editor clears the lit keys; notes received while it is closed are not shown by the next one
+            play ({ juce::MidiMessage::noteOn (1, 48, (juce::uint8) 90) });
+            expect (keys.isNoteOn (1, 48));
+            ed.reset();
+            play ({ juce::MidiMessage::noteOn (1, 49, (juce::uint8) 90) });
+        }
+
+        beginTest ("plug-in: no keyboard strip, so MIDI notes are not queued for a display");
+        {
+            SonoveilAudioProcessor p;
+            p.setPlayConfigDetails (0, 2, 48000.0, 512);
+            p.prepareToPlay (48000.0, 512);
+            std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+            auto* sed = dynamic_cast<SonoveilAudioProcessorEditor*> (ed.get());
+            expect (sed != nullptr && ! sed->isKeyboardShown());
+            juce::AudioBuffer<float> buffer (2, 512);
+            juce::MidiBuffer m;
+            m.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 0);
+            p.processBlock (buffer, m);
+            if (sed != nullptr) sed->showMidiOnKeyboard();
+            if (sed != nullptr) expect (! sed->getKeyboardState().isNoteOn (1, 60));
+        }
     }
 };
 

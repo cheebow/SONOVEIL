@@ -457,6 +457,7 @@ bool SonoveilAudioProcessor::loadPreset (const sonoveil::presets::Preset& source
 void SonoveilAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     buffer.clear();           // all channels: the side-chain input shares this buffer and must not reach the output
+    for (const auto meta : midi) keyboardDisplay.push (meta.data, meta.numBytes); // the keys still follow the MIDI
     midi.clear();
     panicRequested = true;    // un-bypassed with a clean engine (no hung notes, no old tails)
 }
@@ -1151,6 +1152,8 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     if (uiNotesOverflowed.exchange (false)) push ({ 0, EType::allNotesOff, 0, 0.0f });
     if (const float b = uiPitchBend.load(); ! juce::exactlyEqual (b, lastUiPitchBend)) { lastUiPitchBend = b; push ({ 0, EType::pitchBend, 0, b }); }
     if (const float w = uiModWheel.load(); ! juce::exactlyEqual (w, lastUiModWheel)) { lastUiModWheel = w; push ({ 0, EType::modWheel, 0, w }); }
+    // The on-screen keyboard shows the notes received as MIDI (display only: a lock-free queue to the editor)
+    for (const auto meta : midi) keyboardDisplay.push (meta.data, meta.numBytes);
     for (const auto meta : midi)
     {
         // Only channel messages (2 or 3 bytes) are used. A juce::MidiMessage of more than 8 bytes allocates
@@ -1170,9 +1173,21 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         }
         else if (m.isSustainPedalOn()) push ({ t, EType::sustain, 0, 1.0f });
         else if (m.isSustainPedalOff()) push ({ t, EType::sustain, 0, 0.0f });
-        else if (m.isPitchWheel()) push ({ t, EType::pitchBend, 0, (float) (m.getPitchWheelValue() - 8192) / 8192.0f });
+        else if (m.isPitchWheel())
+        {
+            const float bend = (float) (m.getPitchWheelValue() - 8192) / 8192.0f;
+            push ({ t, EType::pitchBend, 0, bend });
+            midiPitchBend.store (bend, std::memory_order_relaxed); // the on-screen wheel's display
+            midiPitchBendDirty.store (true, std::memory_order_relaxed);
+        }
         else if (m.isAllNotesOff()) push ({ t, EType::allNotesOff, 0, 0.0f });
-        else if (m.isControllerOfType (1)) push ({ t, EType::modWheel, 0, (float) m.getControllerValue() / 127.0f });
+        else if (m.isControllerOfType (1))
+        {
+            const float wheel = (float) m.getControllerValue() / 127.0f;
+            push ({ t, EType::modWheel, 0, wheel });
+            midiModWheel.store (wheel, std::memory_order_relaxed);
+            midiModWheelDirty.store (true, std::memory_order_relaxed);
+        }
         else if (m.isChannelPressure()) push ({ t, EType::aftertouch, 0, (float) m.getChannelPressureValue() / 127.0f });
         else if (m.isAftertouch())
         {

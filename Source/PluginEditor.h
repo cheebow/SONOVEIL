@@ -39,6 +39,9 @@ public:
     bool isBrowserVisible() const { return browser.isVisible(); }
     ui::PresetBrowser& getBrowser() { return browser; }
     bool isKeyboardShown() const { return showKeyboard; }
+    juce::MidiKeyboardState& getKeyboardState() { return keyboardState; } // tests
+    // MIDI notes and wheels -> the keyboard strip (from the timer; tests call it instead of a message loop)
+    void showMidiOnKeyboard();
     void showBrowser (bool show); // public for the UI snapshots
     ui::AdvancedPage& getAdvancedPage() { return advancedPage; }
     ui::SimplePage& getSimplePage() { return simplePage; }
