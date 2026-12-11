@@ -16,6 +16,9 @@ namespace sonoveil::params
 {
 // Ids (string constants so call sites cannot drift from the registry).
 inline constexpr std::string_view masterOutputGain = "master.outputGainDb";
+// The sound's own level trim (D-088): saved with a Full Sound and the host state, kept through Motion / Space / FX
+// loads. A plain gain next to OUT (after every FX); OUT stays the mix level of the project.
+inline constexpr std::string_view presetLevel = "preset.level";
 
 inline constexpr int numSoundMacros = 8;
 inline constexpr int numFxMacros = 8;

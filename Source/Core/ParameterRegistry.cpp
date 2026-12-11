@@ -491,6 +491,17 @@ std::vector<ParameterDescriptor> build()
         cs.toggle ("voice.chordSmooth", "Chord Smoothing", false);
         cs.add ("voice.chordSmoothTime", "Chord Smoothing Time", 30.0f, 2000.0f, 300.0f, "ms", 300.0f, 0.0f, 0.0f, false);
     }
+
+    // Preset Level (D-088, as POLYBRISK / FMLUME / KAWAIIWAVE): the level trim of the sound, 0 dB = no change.
+    // The first parameter added after a public release (0.1.2): appended at the end, with version hint 2
+    // (docs/PARAMETER_IDS.md: the hint is the number of the release that added the parameter; the AU wrapper
+    // orders parameters by it, so the released ones keep their places). Not a modulation destination: it is
+    // a correction of the finished sound, like OUT.
+    {
+        Builder pl { list, "Master" };
+        auto& d = pl.add (std::string (presetLevel), "Preset Level", -24.0f, 24.0f, 0.0f, "dB", std::numeric_limits<float>::quiet_NaN(), 0.0f, 20.0f, false);
+        d.versionHint = 2;
+    }
     return list;
 }
 

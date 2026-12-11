@@ -228,6 +228,9 @@ private:
     std::vector<float> currentValues() const;
     std::vector<std::atomic<float>*> rawValues;
     std::atomic<float>* outputGainDb = nullptr;
+    std::atomic<float>* presetLevelDb = nullptr; // the sound's level trim (D-088): one gain together with OUT
+    float outputMinDb = -60.0f;                  // OUT's lower end, shown as -inf dB: silence
+    float outputGainTarget() const noexcept;     // OUT (its minimum = silence) x Preset Level; at 0 dB exactly OUT alone
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> outputGain { 1.0f };
 
     juce::AudioProcessLoadMeasurer loadMeasurer;

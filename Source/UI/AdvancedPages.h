@@ -178,13 +178,15 @@ private:
     std::array<juce::ComboBox, 4> engineBoxes; // the selected layer's engine choice
     std::array<std::unique_ptr<juce::ComboBoxParameterAttachment>, 4> engineAttachments;
     std::array<std::unique_ptr<SlotEditor>, 4> editors;
-    // voice settings shared by all layers (Phase 6-1): polyphony, Chord Smoothing on / time
+    // settings shared by all layers (Phase 6-1): polyphony, Chord Smoothing on / time
     juce::Label polyCaption;
     juce::ComboBox polyBox;
     std::unique_ptr<juce::ComboBoxParameterAttachment> polyAttachment;
     std::unique_ptr<HostToggle> chordSmooth;
     juce::Slider chordTime { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<juce::SliderParameterAttachment> chordTimeAttachment;
+    // Preset Level (D-088): the sound's level trim, beside the other settings of the whole sound
+    std::unique_ptr<HostKnob> presetLevel;
     juce::Rectangle<int> voicePanel;
     int selected = 0, view = SlotEditor::viewOsc;
 };

@@ -41,8 +41,10 @@ flowchart TD
  SB --> M
  M --> MF[Master FX]
  MF --> S[Global Space Designer]
- S --> O[Output Gain / Meter / Safety]
+ S --> O[Preset Level / Output Gain / Safety / Meter]
 ```
+
+Preset Level（音色ごとの音量の補正、−24〜+24 dB、既定 0 dB、D-088）は、Master FXの後、Output Gain（OUT）と同じ段に掛かる単純なゲイン。音色（Full Sound）とDAWの状態に保存し、Motion・Space・FXの差し替えでは変わらない。OUTは全体の音量。
 
 各レイヤーはボイス内で生成・フィルター・AMP処理し、レイヤー単位で全ボイスを加算した後にインサートFX・空間処理を適用。各レイヤーから独立したポストフェーダーセンドA/Bへ送る。センドは100% wet、相互フィードバックなし。センドリターンとドライを合成してマスターへ。Space Designerは最終段の空間制御。専用空間処理と自由配置のImager FXは併用可能。
 

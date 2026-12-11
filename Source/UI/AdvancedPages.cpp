@@ -614,6 +614,23 @@ LayersPage::LayersPage (juce::AudioProcessorValueTreeState& apvts, const ThemeTo
     chordTime.setTooltip ("Chord Smoothing time: how fast the released notes that are not in the new chord fade out (to -60 dB).");
     chordTime.setWantsKeyboardFocus (false);
     addAndMakeVisible (chordTime);
+
+    // Preset Level, as in POLYBRISK / FMLUME / KAWAIIWAVE: a series knob for the level of the whole sound.
+    // Grows from the 0 dB centre; a double-click puts it back to 0 dB (as the header's OUT), the value is
+    // typed from the right-click menu.
+    presetLevel = std::make_unique<HostKnob> (apvts, "preset.level", "Preset Level");
+    if (auto* level = presetLevel->getParameter())
+    {
+        auto& s = presetLevel->slider;
+        kit::setBipolar (s);
+        s.onDoubleClick = [level] { setHostParam (*level, level->convertTo0to1 (0.0f)); };
+        s.setTooltip ("Preset Level: the level of this sound (-24 .. +24 dB), saved with the sound and the project. It scales the finished sound "
+                      "after the effects, so the balance of the layers and the effects do not change. Use it to match your sounds to each other; "
+                      "OUT in the header is the level in the mix and is not part of the sound. Motion, Space and FX presets keep it. "
+                      "Host automatable. Double-click: 0 dB, Alt-click: default, right-click: type a value.");
+    }
+    presetLevel->setName ("Preset Level");
+    addAndMakeVisible (*presetLevel);
     viewButtons[0].setToggleState (true, juce::dontSendNotification);
     select (0);
 }
@@ -660,11 +677,15 @@ void LayersPage::resized()
     voicePanel = column.removeFromBottom (122);
     {
         auto c = voicePanel.withTrimmedTop (30);
+        // Preset Level: an S dial at the right of the panel, beside Voices and the Chord Smoothing switch
+        // (the Chord Smoothing time below keeps the whole width)
+        const int knobW = 84, knobH = knobSize::S + Knob::dialMargin + knobSize::textH;
+        presetLevel->setBounds (voicePanel.getRight() - knobW, voicePanel.getY() + 6, knobW, knobH);
         auto row = c.removeFromTop (26);
         polyCaption.setBounds (row.removeFromLeft (60));
         polyBox.setBounds (row.removeFromLeft (80));
         c.removeFromTop (8);
-        chordSmooth->setBounds (c.removeFromTop (24));
+        chordSmooth->setBounds (c.removeFromTop (24).withTrimmedRight (knobW + 4));
         c.removeFromTop (6);
         chordTime.setBounds (c.removeFromTop (22));
     }

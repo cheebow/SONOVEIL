@@ -484,3 +484,23 @@ Git管理外の不要なものを削除した（ユーザーの指示）：`buil
 Kit の段階 6F-5。SDK を 0.5.0 → 0.8.0（`1351eb3`。無効な値の欄は操作で何もしない）、数値の解析を Kit の strict（`readAsWritten`）の上の薄い層に（`c74d513`）。
 - 検証（CheebowAudioKit `build/s6f5/`、自動コピー OFF、公開 SDK から取得）：全テスト arm64・x86_64 で失敗 0、音声の回帰 442 件、pluginval strictness 10（VST3）合格、構成の検査 8 / 8。PluginLab（音声 358・状態 167、全 129 音色、旧状態からの移行 14 件）、パラメーターの一覧、画面 62 枚（等倍・2 倍）、ホストの全 1,175 パラメーターと FX の枠の表示と入力、画面の値の欄の操作が移行前と一致（無効な欄の意図した変更を除く）。詳細は `CheebowAudioKit/docs/COMMONIZATION_6F_5_SONOVEIL_REPORT.md`。
 - 版（0.1.1）、識別子、パラメーター、形式、音色、DSP は変えていない。リリース、署名、公証、インストールはしていない。
+
+## Preset Level（2026-12-11、D-088。枝 `feature/preset-level`、未コミット）
+音色ごとの音量の補正 `preset.level`（−24〜+24 dB、既定 0 dB）。FMLUME・POLYBRISK・KAWAIIWAVE と同じ役割。
+
+| 項目 | 状態 |
+|---|---|
+| パラメーター（末尾に追加、versionHint 2、オートメーション可、Mod の行き先ではない） | ✅ 公開済みの 1,175 個の定義は変更前と一致（`--dump-host-params` の差は末尾の 1 行だけ） |
+| 信号の位置（エンジンの出力の後、OUT と同じ段。上限とメーターの前） | ✅ 正負のゲインが、Master の Limiter を通した音をそのまま拡大・縮小する。メーターは Preset Level の後 |
+| 0 dB で今までと同じ出力 | ✅ 変更前後の書き出し 8 本（4 音色 × FX あり・なし）がバイトまで一致。`render_regression`（全 129 音色）合格 |
+| プリセットと DAW の状態の保存・復元、値のない旧データは 0 dB | ✅（旧データは、値の行を除いた状態・プリセットで確かめた。0.1.2 の実物の DAW プロジェクトでは未確認 👂） |
+| Motion・Space・FX・Chain・Slot・Sound only の読み込みと Sound's own で値を保つ。Full Sound の読み込みで復元 | ✅ 収録の Motion・Space・FX プリセットすべてで確認 |
+| OUT との独立 | ✅ 別のパラメーター、ゲインは掛け算。OUT が −inf dB なら無音のまま |
+| オートメーション | ✅ 20 ms で滑らかに変わる（段差なし）。pluginval strictness 5（VST3）合格 |
+| UI（LAYERS の ALL LAYERS のノブ、ダブルクリックで 0 dB） | ✅ 既定と最小の大きさで表示・大きさ・重なりなし・1 回のジェスチャー。スナップショットで目視。👂 実機での操作感は未確認 |
+
+- 検証（Standard のうち必要なもの）: arm64 Release の全ターゲットのビルド、`ctest` 3 / 3（`sonoveil_tests`、`sonoveil_no_test_hooks`、`render_regression`）、`Tests/PresetLevelTests.cpp`、pluginval strictness 5（VST3、ビルドしたままのもの）。自動コピー OFF、`HOME`・`CFFIXED_USER_HOME`・`TMPDIR` は空のフォルダー。
+- 実施していないもの: x86_64、サニタイザー、AU の auval と AU の pluginval（インストールが要る）、PluginLab、Deep、CI、実際の DAW での確認（オートメーションの書き込み、0.1.2 で保存したプロジェクトを開く）。聴感の確認はしていない。
+- Factory の音色は変えていない（どれも値を持たず、0 dB）。ユーザーガイドの LAYERS の画面画像（`site/assets/screens/`）は古いまま（製品ページは公開のときに作り直す）。
+- 未決: OUT が Full Sound のプリセットに保存され、読み込みで置き換わること（D-088 の (7)）。
+- 版（0.1.2）、既存のパラメーター、形式、Kit・Shared は変えていない。コミット、push、リリース、インストールはしていない。

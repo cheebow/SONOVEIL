@@ -6,7 +6,7 @@
 - IDは公開後に変更・再利用しない。リネームは新IDの追加＋移行で行う。
 - Choiceの選択肢は末尾にのみ追加する。
 - 値はstate・プリセットとも物理値で保存する（正規化値ではない）。
-- `juce::ParameterID` の versionHint は追加したリリースの番号（Phase 0 では全て1）。
+- `juce::ParameterID` の versionHint は追加したリリースの番号（Phase 0 では全て1）。最初の公開版（0.1.1・0.1.2）までのパラメーターは全て 1。公開の後に足した `preset.level`（D-088）は 2。
 - 登録順＝ホストへの公開順。末尾以外への挿入は避ける。
 
 ## 一覧
@@ -1189,6 +1189,7 @@
 | `fx.master.8.p8` | FX Master 8 P8 | 0 .. 1 | 0.5 |  | o | o |
 | `voice.chordSmooth` | Chord Smoothing | Off / On | Off |  | o | - |
 | `voice.chordSmoothTime` | Chord Smoothing Time | 30 .. 2000 (centre 300) | 300 | ms | o | - |
+| `preset.level` | Preset Level | -24 .. 24 | 0 | dB | o | - |
 
 ### 状態（Phase 1後半）
 - `master.*`・`voice.*`・`layer.a.*`〜`layer.d.*`（VA / FM / Wavetable / Noise / Additive）：エンジンに接続済み。

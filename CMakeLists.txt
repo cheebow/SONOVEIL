@@ -264,6 +264,7 @@ if(SONOVEIL_BUILD_TESTS)
         Tests/EngineTests.cpp
         Tests/ModulationTests.cpp
         Tests/PresetTests.cpp
+        Tests/PresetLevelTests.cpp
         Tests/SearchTests.cpp
         Tests/SpaceTests.cpp
         Tests/FxTests.cpp

@@ -167,6 +167,9 @@ SonoveilAudioProcessor::SonoveilAudioProcessor()
         rawValues.push_back (raw);
     }
     outputGainDb = apvts.getRawParameterValue (str (sonoveil::params::masterOutputGain));
+    presetLevelDb = apvts.getRawParameterValue (str (sonoveil::params::presetLevel));
+    jassert (outputGainDb != nullptr && presetLevelDb != nullptr);
+    outputMinDb = sonoveil::params::find (sonoveil::params::masterOutputGain)->minValue;
     for (int s = 0; s < sonoveil::fx::numSlots; ++s)
         slotTypes->type[(size_t) s].store (apvts.getRawParameterValue (str (sonoveil::fx::slotParamId (s, "type"))));
     paramValues.assign (rawValues.size(), 0.0f);
@@ -1060,11 +1063,19 @@ bool SonoveilAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts)
     return true;
 }
 
+float SonoveilAudioProcessor::outputGainTarget() const noexcept
+{
+    // OUT at its minimum is silence (-inf dB). The Preset Level is a plain gain: 0 dB is exactly 1, so the product
+    // is then exactly the OUT gain (a sound without the value plays as it did before the parameter existed).
+    return juce::Decibels::decibelsToGain (outputGainDb->load (std::memory_order_relaxed), outputMinDb)
+         * juce::Decibels::decibelsToGain (presetLevelDb->load (std::memory_order_relaxed), -100.0f);
+}
+
 void SonoveilAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     const auto* d = sonoveil::params::find (sonoveil::params::masterOutputGain);
     outputGain.reset (sampleRate, (double) d->smoothingMs * 0.001);
-    outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outputGainDb->load(), d->minValue));
+    outputGain.setCurrentAndTargetValue (outputGainTarget());
     loadMeasurer.reset (sampleRate, samplesPerBlock);
     engineBlock = juce::jlimit (64, 1024, samplesPerBlock); // <= 1024: the envelope followers' fixed look-back (D-043)
     // what this function tells the host (parameter values it moves) goes out when it has done all of its work
@@ -1245,8 +1256,11 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     for (int s = 0; s < sonoveil::mod::numSources; ++s) sourceMeters[(size_t) s].store (engine.getSourceValue (s), std::memory_order_relaxed);
 
     // Output gain (smoothed) and safety stage. Real code path, exercised by tests.
-    const float minDb = sonoveil::params::find (sonoveil::params::masterOutputGain)->minValue;
-    outputGain.setTargetValue (juce::Decibels::decibelsToGain (outputGainDb->load(), minDb));
+    // Order (D-088): engine (layers -> every FX bus, a Master Limiter included -> Space Designer) -> Preset Level x OUT (one
+    // smoothed gain) -> non-finite guard and hard ceiling -> meters -> MONO listening. The Preset Level therefore
+    // scales the finished sound: it changes neither the balance of the layers nor what any effect receives, and
+    // the meter and LIMIT show what the host gets.
+    outputGain.setTargetValue (outputGainTarget());
     float peak[2] = { 0.0f, 0.0f };
     const int channels = juce::jmin (2, out.getNumChannels());
     if (outputGain.isSmoothing())
