@@ -485,7 +485,7 @@ Kit の段階 6F-5。SDK を 0.5.0 → 0.8.0（`1351eb3`。無効な値の欄は
 - 検証（CheebowAudioKit `build/s6f5/`、自動コピー OFF、公開 SDK から取得）：全テスト arm64・x86_64 で失敗 0、音声の回帰 442 件、pluginval strictness 10（VST3）合格、構成の検査 8 / 8。PluginLab（音声 358・状態 167、全 129 音色、旧状態からの移行 14 件）、パラメーターの一覧、画面 62 枚（等倍・2 倍）、ホストの全 1,175 パラメーターと FX の枠の表示と入力、画面の値の欄の操作が移行前と一致（無効な欄の意図した変更を除く）。詳細は `CheebowAudioKit/docs/COMMONIZATION_6F_5_SONOVEIL_REPORT.md`。
 - 版（0.1.1）、識別子、パラメーター、形式、音色、DSP は変えていない。リリース、署名、公証、インストールはしていない。
 
-## Preset Level（2026-12-11、D-088。枝 `feature/preset-level`、未コミット）
+## Preset Level（2026-12-11、D-088。枝 `feature/preset-level`、コミット `96e62eb`）
 音色ごとの音量の補正 `preset.level`（−24〜+24 dB、既定 0 dB）。FMLUME・POLYBRISK・KAWAIIWAVE と同じ役割。
 
 | 項目 | 状態 |
@@ -502,5 +502,22 @@ Kit の段階 6F-5。SDK を 0.5.0 → 0.8.0（`1351eb3`。無効な値の欄は
 - 検証（Standard のうち必要なもの）: arm64 Release の全ターゲットのビルド、`ctest` 3 / 3（`sonoveil_tests`、`sonoveil_no_test_hooks`、`render_regression`）、`Tests/PresetLevelTests.cpp`、pluginval strictness 5（VST3、ビルドしたままのもの）。自動コピー OFF、`HOME`・`CFFIXED_USER_HOME`・`TMPDIR` は空のフォルダー。
 - 実施していないもの: x86_64、サニタイザー、AU の auval と AU の pluginval（インストールが要る）、PluginLab、Deep、CI、実際の DAW での確認（オートメーションの書き込み、0.1.2 で保存したプロジェクトを開く）。聴感の確認はしていない。
 - Factory の音色は変えていない（どれも値を持たず、0 dB）。ユーザーガイドの LAYERS の画面画像（`site/assets/screens/`）は古いまま（製品ページは公開のときに作り直す）。
-- 未決: OUT が Full Sound のプリセットに保存され、読み込みで置き換わること（D-088 の (7)）。
-- 版（0.1.2）、既存のパラメーター、形式、Kit・Shared は変えていない。コミット、push、リリース、インストールはしていない。
+- OUT が Full Sound のプリセットに保存され、読み込みで置き換わること（D-088 の (7)）は、下の D-089 で対応した。
+- 版（0.1.2）、既存のパラメーター、形式、Kit・Shared は変えていない。push、リリース、インストールはしていない。
+
+## OUT をプリセットから切り離す（2026-12-11、D-089。枝 `feature/preset-level`）
+OUT はどの種類のプリセットにも保存せず、音色の読み込みと Undo・Redo では変えない。DAW の状態には保存する。0.1.2 までの Full Sound に入っている OUT は、読み込むときにそのプリセットの Preset Level へ足す。
+
+| 項目 | 状態 |
+|---|---|
+| Full Sound の読み込み（Factory、User、＜ ＞、メモリー上の音色）、部分プリセット、Undo・Redo で今の OUT を保つ | ✅ |
+| 保存する Full Sound（メモリー、JSON、ファイル）に OUT を書かない | ✅ |
+| 0.1.2 までの Full Sound: OUT → Preset Level。OUT が 0 dB なら 0.1.2 と同じ音 | ✅ 書き出しの差は相対 1e-6 未満（ビット一致ではない: OUT の「0 dB」は、読み込みの後は内部で −0.0000014 dB で、0.1.2 でも同じ。ゲインの積の最後の桁が違う） |
+| 二重に掛からない（読み込み直し、保存し直し、保存したファイルの読み込み） | ✅ |
+| 範囲に入らない値（−24 dB より下など）は端に収めて通知。0 dB なら何も足さない。範囲外の値のファイルは今までどおり断る | ✅ |
+| DAW の状態: OUT と Preset Level を保存したとおりに戻す。0.1.2 のプロジェクト（OUT = プリセットの値、Preset Level なし）は同じ音 | ✅ ビット一致（状態から Preset Level の行を除いて作った旧形式で確認。0.1.2 の実物のプロジェクトでは未確認 👂） |
+| パラメーターの ID・順序・範囲・versionHint | ✅ 表は変えていない（OUT は先頭、versionHint 1） |
+
+- 検証: arm64 Release の全ターゲットのビルド、`ctest` 3 / 3（`sonoveil_tests` 1,107,580 件・失敗 0、`sonoveil_no_test_hooks`、`render_regression`。読み込みの経路を変えたので、全音色の回帰も 1 回実行した）。新しいテストは `Tests/PresetLevelTests.cpp` の「OUT is not part of a preset」5 項目。既存の `Tests/PresetTests.cpp` の「保存した User プリセットは全パラメーターを持つ」は、OUT を除く数に直した（意図した変更）。
+- 繰り返していないもの: pluginval（パラメーターの定義と状態の形式は D-088 のときから変えていない）、変更前後のパラメーター定義の比較、画面のスナップショット（UI は変えていない）。実施していないものは D-088 と同じ（x86_64、サニタイザー、AU、PluginLab、Deep、CI、実際の DAW、聴感）。
+- 残る点（D-089 の (3)）: 0.1.2 のプロジェクトで、OUT ≠ 0 dB で保存した User プリセットを使っている場合、プリセット名に「 *」が付く。そのプロジェクトで同じプリセットを読み込み直すと補正が二重になる（OUT を 0 dB に戻せば解消）。

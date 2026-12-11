@@ -12,6 +12,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include <optional>
+
 namespace
 {
 using namespace sonoveil;
@@ -508,4 +510,309 @@ public:
 };
 
 static PresetLevelTests presetLevelTests;
+
+// OUT is the level in the mix (D-089): no preset carries it, no load changes it, the host state still does.
+// A Full Sound saved up to 0.1.2 has an OUT entry: it becomes that preset's Preset Level.
+class OutputGainAndPresetsTests final : public juce::UnitTest
+{
+public:
+    OutputGainAndPresetsTests() : juce::UnitTest ("OUT is not part of a preset", "presetlevel") {}
+
+    // A Full Sound as 0.1.2 wrote it: the captured sound with an OUT entry (and no Preset Level unless given).
+    static presets::Preset olderPreset (SonoveilAudioProcessor& from, const juce::String& name, double outDb, std::optional<double> levelDb = {})
+    {
+        auto p = from.captureSound (name);
+        p.uuid = juce::Uuid().toDashedString();
+        p.parameters.erase (std::remove_if (p.parameters.begin(), p.parameters.end(), [] (const auto& e) { return e.id == levelId; }), p.parameters.end());
+        if (levelDb) p.parameters.push_back ({ levelId, *levelDb });
+        p.parameters.push_back ({ outId, outDb });
+        return p;
+    }
+    static int count (const presets::Preset& p, const char* id)
+    {
+        int n = 0;
+        for (const auto& e : p.parameters) if (e.id == id) ++n;
+        return n;
+    }
+    static double entry (const presets::Preset& p, const char* id)
+    {
+        for (const auto& e : p.parameters) if (e.id == id) return e.value;
+        return 0.0;
+    }
+
+    void runTest() override
+    {
+        const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("sonoveil-tests-" + juce::Uuid().toDashedString());
+        SonoveilAudioProcessor::userLibraryRootOverride = root;
+        using presets::Kind;
+
+        beginTest ("no kind owns OUT; a captured or saved Full Sound does not carry it; the parameter itself is unchanged");
+        {
+            for (const auto kind : { Kind::fullSound, Kind::soundOnly, Kind::motion, Kind::space, Kind::fx, Kind::fxChain, Kind::fxSlot })
+                expect (! presets::kindOwnsParameter (kind, outId), presets::kindId (kind));
+            SonoveilAudioProcessor p;
+            p.loadFactoryPreset (8);
+            set (p, outId, -9.0f);
+            const auto captured = p.captureSound ("No Out");
+            expectEquals (count (captured, outId), 0);
+            expect (! presets::toJson (captured).contains (outId));
+            expectEquals (p.saveUserPreset ("No Out"), juce::String());
+            const auto* saved = p.userLibrary().findByName ("No Out");
+            expect (saved != nullptr);
+            if (saved != nullptr)
+            {
+                expectEquals (count (*saved, outId), 0);
+                expect (! saved->file.loadFileAsString().contains (outId), "the file names OUT");
+            }
+            expectWithinAbsoluteError (value (p, outId), -9.0f, 1.0e-5f, "saving moved OUT");
+            expect (! p.isPresetDirty());
+
+            const auto* d = params::find (outId);
+            expect (d != nullptr && params::all().front().id == std::string_view (outId));
+            if (d != nullptr)
+            {
+                expectEquals (d->minValue, -60.0f);
+                expectEquals (d->maxValue, 12.0f);
+                expectEquals (d->defaultValue, 0.0f);
+                expectEquals (d->versionHint, 1);
+                expect (d->automatable);
+            }
+        }
+
+        beginTest ("loads keep the current OUT: factory and user Full Sounds, stepping, Explore-like in-memory sounds, parts; undo and redo too");
+        {
+            SonoveilAudioProcessor p;
+            set (p, outId, -4.0f);
+            for (int i = 0; i < 20; ++i)
+            {
+                p.loadFactoryPreset (i * 6);
+                expectWithinAbsoluteError (value (p, outId), -4.0f, 1.0e-5f, "factory " + juce::String (i * 6));
+            }
+            p.stepPreset (1);
+            p.stepPreset (-1);
+            expectWithinAbsoluteError (value (p, outId), -4.0f, 1.0e-5f, "stepping");
+            SonoveilAudioProcessor other;
+            other.loadFactoryPreset (40);
+            set (other, outId, 7.0f);
+            expect (p.loadPreset (other.captureSound ("In Memory")));
+            expectWithinAbsoluteError (value (p, outId), -4.0f, 1.0e-5f, "a captured sound");
+            for (const auto kind : { Kind::motion, Kind::space, Kind::fx })
+                expect (p.loadPreset (presets::factoryOf (kind).front()));
+            expectWithinAbsoluteError (value (p, outId), -4.0f, 1.0e-5f, "parts");
+
+            // undo / redo of a load: the sound goes back, OUT stays as it is now
+            expect (p.loadPreset (presets::factory()[3]));
+            const auto before = p.getCurrentPresetName();
+            expect (p.loadPreset (presets::factory()[50]));
+            set (p, outId, 2.5f); // moved after the load
+            p.undo();
+            expectEquals (p.getCurrentPresetName(), before);
+            expectWithinAbsoluteError (value (p, outId), 2.5f, 1.0e-5f, "undo");
+            p.redo();
+            expectEquals (p.getCurrentPresetName(), presets::factory()[50].name);
+            expectWithinAbsoluteError (value (p, outId), 2.5f, 1.0e-5f, "redo");
+        }
+
+        beginTest ("a Full Sound saved up to 0.1.2: its OUT becomes its Preset Level (same loudness with OUT at 0 dB), once");
+        {
+            SonoveilAudioProcessor source;
+            source.loadFactoryPreset (5);
+            const auto older = olderPreset (source, "Older Sound", -6.0);
+            expectEquals (count (older, outId), 1);
+
+            // what 0.1.2 played after loading that preset: OUT -6 dB (no Preset Level)
+            SonoveilAudioProcessor asBefore;
+            asBefore.loadFactoryPreset (5);
+            set (asBefore, outId, -6.0f);
+            prepare (asBefore);
+            const auto reference = render (asBefore, 120);
+
+            // read as a file is read
+            presets::Preset parsed;
+            expectEquals (presets::parse (presets::toJson (older), parsed), juce::String());
+            expectEquals (count (parsed, outId), 0, "the OUT entry is gone");
+            expectEquals (count (parsed, levelId), 1);
+            expectWithinAbsoluteError ((float) entry (parsed, levelId), -6.0f, 1.0e-6f);
+            expect (parsed.warnings.isEmpty(), parsed.warnings.joinIntoString ("; "));
+
+            SonoveilAudioProcessor now;
+            expect (now.loadPreset (parsed));
+            expectWithinAbsoluteError (value (now, outId), 0.0f, 1.0e-5f, "OUT untouched");
+            expectWithinAbsoluteError (value (now, levelId), -6.0f, 1.0e-5f);
+            expect (! now.isPresetDirty(), "the moved level is the preset's own");
+            expect (now.getLastLoadWarning().isEmpty(), now.getLastLoadWarning());
+            prepare (now);
+            // (not bit for bit: OUT's "0 dB" is -0.0000014 dB after any load, in 0.1.2 too, so the two gain products
+            // differ in the last bit)
+            expect (scaledDifference (render (now, 120), reference, 1.0f) < 1.0e-6f, "the same sound as 0.1.2 played");
+
+            // never twice: loading again, an in-memory preset that still names OUT, saving and loading the saved file
+            expect (now.loadPreset (parsed));
+            expectWithinAbsoluteError (value (now, levelId), -6.0f, 1.0e-5f, "loaded twice");
+            expect (now.loadPreset (older));
+            expectWithinAbsoluteError (value (now, levelId), -6.0f, 1.0e-5f, "the in-memory preset with its OUT entry");
+            expectWithinAbsoluteError (value (now, outId), 0.0f, 1.0e-5f);
+            expectEquals (count (older, outId), 1, "the caller's preset is not changed by a load");
+            expectEquals (now.saveUserPreset ("Older Sound Resaved"), juce::String());
+            SonoveilAudioProcessor later;
+            const auto* resaved = later.userLibrary().findByName ("Older Sound Resaved");
+            expect (resaved != nullptr);
+            if (resaved != nullptr)
+            {
+                expect (! resaved->file.loadFileAsString().contains (outId));
+                expect (later.loadPreset (*resaved));
+                expectWithinAbsoluteError (value (later, levelId), -6.0f, 1.0e-5f, "after a save: still -6 dB, not -12");
+                expectWithinAbsoluteError (value (later, outId), 0.0f, 1.0e-5f);
+            }
+
+            // the file on disk as 0.1.2 left it, found by the library
+            auto onDisk = older;
+            onDisk.name = "Older On Disk";
+            if (resaved != nullptr)
+            {
+                const auto target = resaved->file.getSiblingFile ("Older On Disk" + resaved->file.getFileExtension());
+                expect (target.replaceWithText (presets::toJson (onDisk)));
+                expect (target.loadFileAsString().contains (outId));
+                SonoveilAudioProcessor reader;
+                reader.userLibrary().rescan();
+                const auto* found = reader.userLibrary().findByName ("Older On Disk");
+                expect (found != nullptr, "the older file is listed");
+                if (found != nullptr)
+                {
+                    set (reader, outId, -3.0f);
+                    expect (reader.loadPreset (*found));
+                    expectWithinAbsoluteError (value (reader, levelId), -6.0f, 1.0e-5f);
+                    expectWithinAbsoluteError (value (reader, outId), -3.0f, 1.0e-5f, "the project's OUT stays");
+                    expect (target.loadFileAsString().contains (outId), "a load does not rewrite the file");
+                }
+            }
+        }
+
+        beginTest ("moving OUT into the Preset Level: added to the file's own level, kept in range with a note, nothing for 0 dB");
+        {
+            SonoveilAudioProcessor source;
+            source.loadFactoryPreset (5);
+            auto read = [this] (const presets::Preset& p) {
+                presets::Preset parsed;
+                expectEquals (presets::parse (presets::toJson (p), parsed), juce::String());
+                return parsed;
+            };
+            auto both = read (olderPreset (source, "Both", -6.0, 2.0)); // a file of the build that had both
+            expectWithinAbsoluteError ((float) entry (both, levelId), -4.0f, 1.0e-6f);
+            expect (both.warnings.isEmpty());
+
+            auto zero = read (olderPreset (source, "Zero", 0.0));
+            expectEquals (count (zero, outId), 0);
+            expectEquals (count (zero, levelId), 0, "OUT at 0 dB: no Preset Level is invented");
+            auto nearly = read (olderPreset (source, "Nearly", -1.43051e-06, 3.0)); // the float a 0.1.2 load left behind
+            expectWithinAbsoluteError ((float) entry (nearly, levelId), 3.0f, 1.0e-9f);
+
+            auto quiet = read (olderPreset (source, "Quiet", -40.0));
+            expectWithinAbsoluteError ((float) entry (quiet, levelId), -24.0f, 1.0e-6f);
+            expectEquals (quiet.warnings.size(), 1);
+            auto silent = read (olderPreset (source, "Silent", -60.0));
+            expectWithinAbsoluteError ((float) entry (silent, levelId), -24.0f, 1.0e-6f);
+            expect (silent.warnings.joinIntoString ("; ").contains ("-inf"), silent.warnings.joinIntoString ("; "));
+            auto loud = read (olderPreset (source, "Loud", 12.0, 20.0));
+            expectWithinAbsoluteError ((float) entry (loud, levelId), 24.0f, 1.0e-6f);
+            expectEquals (loud.warnings.size(), 1);
+            auto fits = read (olderPreset (source, "Fits", 12.0));
+            expectWithinAbsoluteError ((float) entry (fits, levelId), 12.0f, 1.0e-6f);
+            expect (fits.warnings.isEmpty());
+
+            SonoveilAudioProcessor p;
+            expect (p.loadPreset (quiet));
+            expect (p.getLastLoadWarning().contains ("Preset Level"), p.getLastLoadWarning());
+            expectWithinAbsoluteError (value (p, levelId), -24.0f, 1.0e-5f);
+
+            // a value no preset may hold is refused as before, not moved
+            presets::Preset refused;
+            expect (presets::parse (presets::toJson (olderPreset (source, "Out Of Range", -80.0)), refused).isNotEmpty());
+            expect (presets::parse (presets::toJson (olderPreset (source, "Level Out Of Range", -6.0, 40.0)), refused).isNotEmpty());
+            // (a preset built in memory is not range-checked by a load, as before: its OUT is then simply not used)
+            expect (p.loadPreset (olderPreset (source, "Out Of Range", 30.0)));
+            expectWithinAbsoluteError (value (p, outId), 0.0f, 1.0e-5f);
+            expectWithinAbsoluteError (value (p, levelId), 0.0f, 1.0e-5f);
+            // a part never carried OUT and still may not
+            presets::Preset bad;
+            expect (presets::parse (R"({"schemaVersion":1,"uuid":"x","kind":"space","name":"Bad","payload":{"parameters":{"master.outputGainDb":-6}}})", bad).isNotEmpty());
+            // factory sounds: none names OUT
+            int naming = 0;
+            for (const auto& f : presets::factory()) naming += count (f, outId);
+            expectEquals (naming, 0);
+        }
+
+        beginTest ("the host state still carries OUT, and a project is restored exactly as saved (no move, no change of loudness)");
+        {
+            // new state: OUT and Preset Level round trip
+            SonoveilAudioProcessor a, b;
+            a.loadFactoryPreset (5);
+            set (a, outId, -8.0f);
+            set (a, levelId, 3.0f);
+            juce::MemoryBlock blob;
+            a.getStateInformation (blob);
+            b.setStateInformation (blob.getData(), (int) blob.getSize());
+            expectWithinAbsoluteError (value (b, outId), -8.0f, 1.0e-5f);
+            expectWithinAbsoluteError (value (b, levelId), 3.0f, 1.0e-5f);
+
+            // a project of 0.1.2 whose sound is a user preset saved with OUT -6 dB: the state has OUT -6 dB and no
+            // Preset Level. The preset's file is still in the folder (with its OUT entry). Restoring the project
+            // must give OUT -6 dB and Preset Level 0 dB - the loudness it had - not -6 and -6.
+            SonoveilAudioProcessor maker;
+            maker.loadFactoryPreset (5);
+            expectEquals (maker.saveUserPreset ("Project Sound"), juce::String());
+            const auto* saved = maker.userLibrary().findByName ("Project Sound");
+            expect (saved != nullptr);
+            if (saved == nullptr) return;
+            auto fileAsOlder = olderPreset (maker, "Project Sound", -6.0);
+            fileAsOlder.uuid = saved->uuid;
+            expect (saved->file.replaceWithText (presets::toJson (fileAsOlder)));
+            set (maker, outId, -6.0f); // what the 0.1.2 load did
+            juce::MemoryBlock project;
+            maker.getStateInformation (project);
+            auto xml = juce::AudioProcessor::getXmlFromBinary (project.getData(), (int) project.getSize());
+            expect (xml != nullptr);
+            if (auto* list = xml->getChildByName ("PARAMS"))
+                for (auto* e = list->getFirstChildElement(); e != nullptr;)
+                {
+                    auto* next = e->getNextElement();
+                    if (e->getStringAttribute ("id") == levelId) list->removeChildElement (e, true);
+                    e = next;
+                }
+            juce::MemoryBlock olderProject;
+            juce::AudioProcessor::copyXmlToBinary (*xml, olderProject);
+
+            SonoveilAudioProcessor reference;
+            reference.loadFactoryPreset (5);
+            set (reference, outId, -6.0f);
+            prepare (reference);
+            const auto wanted = render (reference, 120);
+
+            SonoveilAudioProcessor opened;
+            opened.userLibrary().rescan();
+            opened.setStateInformation (olderProject.getData(), (int) olderProject.getSize());
+            expect (! opened.lastStateWasRejected());
+            expectEquals (opened.getCurrentPresetName(), juce::String ("Project Sound"));
+            expectWithinAbsoluteError (value (opened, outId), -6.0f, 1.0e-5f, "OUT as the project saved it");
+            expectWithinAbsoluteError (value (opened, levelId), 0.0f, 1.0e-6f, "no Preset Level is added to a project");
+            prepare (opened);
+            expect (identical (render (opened, 120), wanted), "the project sounds as it did");
+            // saved again by the new version and reopened: still the same
+            juce::MemoryBlock again;
+            opened.getStateInformation (again);
+            SonoveilAudioProcessor reopened;
+            reopened.setStateInformation (again.getData(), (int) again.getSize());
+            expectWithinAbsoluteError (value (reopened, outId), -6.0f, 1.0e-5f);
+            expectWithinAbsoluteError (value (reopened, levelId), 0.0f, 1.0e-6f);
+            // the documented remainder: the project's parameters differ from the preset as it is read now
+            // (Preset Level 0 against the preset's -6 dB), so the sound shows as edited
+            expect (opened.isPresetDirty(), "expected: the project keeps the level in OUT, the preset has it as Preset Level");
+        }
+
+        root.deleteRecursively();
+        SonoveilAudioProcessor::userLibraryRootOverride = juce::File();
+    }
+};
+
+static OutputGainAndPresetsTests outputGainAndPresetsTests;
 } // namespace

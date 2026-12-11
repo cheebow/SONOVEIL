@@ -35,6 +35,12 @@ inline constexpr int numKinds = 7;
 juce::String kindId (Kind k);                       // "fullSound", "soundOnly", "motion", "space", "fx", "fxChain", "fxSlot"
 inline bool isFxKind (Kind k) noexcept { return k == Kind::fx || k == Kind::fxChain || k == Kind::fxSlot; }
 bool kindOwnsParameter (Kind k, const juce::String& id);
+// OUT (master.outputGainDb) is the level in the mix: no preset kind owns it, a load never changes it (D-089).
+// Full Sound presets saved up to 0.1.2 carry it: its value moves into the preset's Preset Level (added to the one
+// the file has, kept inside -24 .. +24 dB with a warning when it does not fit) and the entry is removed, so the
+// level the preset was saved with is kept and is never applied twice. Returns true when there was such an entry.
+struct Preset;
+bool moveOutputGainToPresetLevel (Preset& p);
 bool kindOwnsRoute (Kind k, const mod::Route& r);   // routes replaced when loading this kind
 bool kindOwnsModData (Kind k);                      // MSEG points / step values (Full Sound, Motion)
 bool kindOwnsFxData (Kind k);                       // FX slot patterns (Full Sound, FX kinds), D-051

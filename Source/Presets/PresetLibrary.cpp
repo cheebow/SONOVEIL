@@ -35,6 +35,7 @@ juce::String kindId (Kind k)
 
 bool kindOwnsParameter (Kind k, const juce::String& id)
 {
+    if (id == juce::String (std::string (params::masterOutputGain))) return false; // the mix level, never a preset's (D-089)
     const bool rhythm = id.startsWith ("layer.") && (id.contains (".arp.") || id.contains (".gate."));
     switch (k)
     {
@@ -50,6 +51,39 @@ bool kindOwnsParameter (Kind k, const juce::String& id)
         case Kind::fullSound:
         default: return true;
     }
+}
+
+bool moveOutputGainToPresetLevel (Preset& p)
+{
+    const auto isOut = [] (const state::Entry& e) { return e.id == params::masterOutputGain; };
+    const auto first = std::find_if (p.parameters.begin(), p.parameters.end(), isOut);
+    if (first == p.parameters.end()) return false;
+    const double outDb = first->value;
+    const auto* out = params::find (params::masterOutputGain);
+    const auto* level = params::find (params::presetLevel);
+    const auto entry = std::find_if (p.parameters.begin(), p.parameters.end(), [] (const state::Entry& e) { return e.id == params::presetLevel; });
+    const auto inRange = [] (double v, const ParameterDescriptor& d) { return std::isfinite (v) && v >= (double) d.minValue && v <= (double) d.maxValue; };
+    // A value no preset may hold (out of range, not finite, an id twice) is left as it is: the checks that
+    // follow refuse the preset, as they always did (D-018).
+    if (out == nullptr || level == nullptr || ! inRange (outDb, *out) || std::count_if (p.parameters.begin(), p.parameters.end(), isOut) != 1
+        || (entry != p.parameters.end() && ! inRange (entry->value, *level)))
+        return false;
+    const double own = entry != p.parameters.end() ? entry->value : 0.0;
+    const bool hadLevel = entry != p.parameters.end();
+    if (std::abs (outDb) < 0.005) // saved at 0 dB: nothing to keep
+    {
+        p.parameters.erase (std::remove_if (p.parameters.begin(), p.parameters.end(), isOut), p.parameters.end());
+        return true;
+    }
+    const double wanted = own + outDb;
+    const double moved = juce::jlimit ((double) level->minValue, (double) level->maxValue, wanted);
+    if (std::abs (moved - wanted) > 0.005)
+        p.warnings.add ("this preset was saved with OUT at " + (outDb <= (double) out->minValue ? juce::String ("-inf") : juce::String (outDb, 1))
+                        + " dB: its Preset Level is " + juce::String (moved, 1) + " dB, the nearest the range allows");
+    if (hadLevel) entry->value = moved;
+    else p.parameters.push_back ({ std::string (params::presetLevel), moved });
+    p.parameters.erase (std::remove_if (p.parameters.begin(), p.parameters.end(), isOut), p.parameters.end());
+    return true;
 }
 
 bool kindOwnsRoute (Kind k, const mod::Route& r)
@@ -173,6 +207,8 @@ juce::String parse (const juce::String& jsonText, Preset& out, bool metadataOnly
     fx::migrateProtoFx (out.parameters, out.routes);
     // an FX type removed before the first release (Spectral Blur, 55) is Off, not clamped into another type (D-076)
     fx::migrateRemovedTypes (out.parameters, out.routes);
+    // a Full Sound saved up to 0.1.2 carries OUT: that level becomes the preset's Preset Level (D-089)
+    if (kind == Kind::fullSound) moveOutputGainToPresetLevel (out);
     // modulation shapes (Phase 4B); older files kept Step Seq 1's steps as parameters (D-042)
     if (const auto md = payload->getProperty ("modData"); ! md.isVoid())
     {

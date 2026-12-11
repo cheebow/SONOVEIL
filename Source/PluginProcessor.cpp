@@ -306,11 +306,15 @@ bool SonoveilAudioProcessor::loadPreset (const sonoveil::presets::Preset& source
         lastLoadWarning = error;
         return false;
     }
+    // OUT is not the sound's (D-089): a Full Sound built in memory that still names it is read as a file is
+    if (preset.kind == Kind::fullSound) sonoveil::presets::moveOutputGainToPresetLevel (preset);
     const auto result = sonoveil::state::validate (sonoveil::state::currentStateVersion, preset.parameters);
     if (! result.ok) return false;
     // Partial kinds (SPEC §12): only owned parameters / routes change; owned parameters missing from
     // the file take their defaults (the part is self-contained), everything else keeps its value.
     std::vector<float> values = result.values;
+    // OUT stays where the project has it through every load, a Full Sound included (D-089)
+    if (const auto out = sonoveil::params::indexOf (sonoveil::params::masterOutputGain)) values[*out] = rawValues[*out]->load();
     std::vector<sonoveil::mod::Route> routes = preset.routes;
     const bool fxKind = sonoveil::presets::isFxKind (preset.kind);
     const auto region = sonoveil::presets::fxRegion (preset.kind, target.bus, targetSlot);
@@ -775,7 +779,12 @@ void SonoveilAudioProcessor::restoreSnapshot (const juce::MemoryBlock& blob)
     const HostNotifier::Deferral notifications (hostNotifier);
     // undo / redo: this instance's own earlier state, not a project (adoptRestoredModel)
     const juce::ScopedValueSetter<bool> own (restoringOwnSnapshot, true);
+    // Undo / redo go back to another sound; OUT is the level in the mix and stays as it is now (D-089), as through
+    // the load that is being undone. (A project's state restores OUT: that is the host's setStateInformation.)
+    auto* out = apvts.getParameter (str (sonoveil::params::masterOutputGain));
+    const float outNow = out != nullptr ? out->getValue() : 0.0f;
     setStateInformation (blob.getData(), (int) blob.getSize());
+    if (out != nullptr && ! juce::approximatelyEqual (out->getValue(), outNow)) out->setValueNotifyingHost (outNow);
 }
 
 void SonoveilAudioProcessor::undo()

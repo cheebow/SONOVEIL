@@ -199,7 +199,8 @@ public:
             const auto* saved = a.userLibrary().findByName ("Saved Sound");
             expect (saved != nullptr);
             if (saved == nullptr) return;
-            expectEquals ((int) saved->parameters.size(), (int) params::all().size(), "every parameter stored");
+            // every parameter of the sound: all but OUT, the level in the mix, which no preset carries (D-089)
+            expectEquals ((int) saved->parameters.size(), (int) params::all().size() - 1, "every parameter stored");
             expectEquals (a.getCurrentPresetName(), juce::String ("Saved Sound"));
 
             SonoveilAudioProcessor b;

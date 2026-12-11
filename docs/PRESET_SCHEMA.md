@@ -27,7 +27,7 @@ SPEC §12に基づく。Full Soundのみ実装済み。Sound-only / Motion / Spa
 | tags | — | タグ名→重み0〜100（SPEC §5） |
 | familyId / variantRole | — | Sound Family（PRESET_DESIGN §3）。Phase 2で使う |
 | category | — | 主カテゴリのID（1音色に1つ。`analog` `sparkle` `warm` `lyrical` `airy` `motion` `rhythm` `special`。PRESET_DESIGN §5、D-062）。省略可（古いファイル、Init、部分プリセットにはない）。知らないIDは「カテゴリなし」として扱う |
-| payload.parameters | ○ | パラメータID→物理値（`docs/PARAMETER_IDS.md`）。書かれていないIDは既定値になる。未知のID、数値でない値、範囲外の値は読み込みエラー（D-018） |
+| payload.parameters | ○ | パラメータID→物理値（`docs/PARAMETER_IDS.md`）。書かれていないIDは既定値になる。未知のID、数値でない値、範囲外の値は読み込みエラー（D-018）。`master.outputGainDb`（OUT）は書かない（D-089）。0.1.2 までの Full Sound に入っているものは、読み込むときに `preset.level` へ足して（−24〜+24 dB に収める）、取り除く。ほかの種類では今までどおり読み込みエラー |
 
 読み込みは、検証してから全パラメータを一度に適用する。Full Soundは他のファイルを参照しない。ホストのstateには、値とともに `presetName` と `presetUuid` を保存する。最後に読み込んだSpaceプリセットの名前は `spaceName` に保存する（Full Soundを読み込むと空になり、音色自身の空間設定を使う）。
 
