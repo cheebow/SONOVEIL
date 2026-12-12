@@ -37,48 +37,123 @@ HostKnob::HostKnob (juce::AudioProcessorValueTreeState& apvts, const juce::Strin
     // the parameter parses its own units; text that is no value changes nothing
     kit::bindParameterText (slider, *param, parseParameterText);
     slider.getProperties().remove ("bipolar"); // SONOVEIL's pages decide which knobs grow from the centre
-    baseTooltip = param->getName (64) + " (host automatable). Alt-click: default, double-click: type a value";
+    const auto* d = sonoveil::params::find (paramId.toStdString());
+    modDestination = d != nullptr && d->modulatable;
+    baseTooltip = param->getName (64) + " (host automatable). Alt-click: default, double-click: type a value"
+                + (modDestination ? juce::String (", right-click: modulation") : juce::String());
     slider.setTooltip (baseTooltip);
+    if (modDestination)
+    {
+        // the right button opens this knob's menu (the Kit's slider swallows it and does nothing)
+        kit::Interaction rules;
+        rules.contextMenu = false;
+        rules.rightClickDrags = false;
+        slider.interactionOverride = rules;
+        slider.addMouseListener (this, false);
+    }
+}
+
+HostKnob::~HostKnob()
+{
+    slider.removeMouseListener (this);
 }
 
 void HostKnob::refreshModulation()
 {
-    if (param == nullptr) return;
+    if (param == nullptr || ! modDestination) return;
     auto* host = findParentComponentOfClass<ModulationHost>();
     if (host == nullptr) return;
     const auto id = param->getParameterID();
-    const auto range = host->modulationRange (id);
+    const auto ring = host->modulationRing (id);
     auto& props = slider.getProperties();
-    const bool had = props.contains ("modLo");
-    if (range.first < 0.0f || range.second > 0.0f)
+    const bool had = props.contains ("modLo"), hadPoly = props.contains ("modPolyLo");
+    modulated = ring.lo < 0.0f || ring.hi > 0.0f;
+    if (modulated)
     {
-        props.set ("modLo", range.first);
-        props.set ("modHi", range.second);
+        props.set ("modLo", ring.lo);
+        props.set ("modHi", ring.hi);
     }
     else
     {
         props.remove ("modLo");
         props.remove ("modHi");
+        props.remove ("modLive");
+    }
+    if (ring.hasPoly && (ring.polyLo < 0.0f || ring.polyHi > 0.0f))
+    {
+        props.set ("modPolyLo", ring.polyLo);
+        props.set ("modPolyHi", ring.polyHi);
+    }
+    else
+    {
+        props.remove ("modPolyLo");
+        props.remove ("modPolyHi");
     }
     const auto summary = host->modulationSummary (id);
-    slider.setTooltip (summary.isEmpty() ? baseTooltip : baseTooltip + "\nModulation:\n" + summary);
-    if (had || props.contains ("modLo")) slider.repaint();
+    slider.setTooltip (summary.isEmpty() ? baseTooltip : baseTooltip + "\nModulation (outer ring; dot = the value sounding now):\n" + summary);
+    refreshLive();
+    if (had || hadPoly || props.contains ("modLo")) slider.repaint();
+}
+
+void HostKnob::refreshLive()
+{
+    if (param == nullptr) return;
+    auto& props = slider.getProperties();
+    if (! modulated)
+    {
+        if (props.contains ("modLive")) { props.remove ("modLive"); slider.repaint(); }
+        return;
+    }
+    auto* host = findParentComponentOfClass<ModulationHost>();
+    const auto live = host != nullptr ? host->modulationLive (param->getParameterID()) : std::nullopt;
+    if (! live.has_value())
+    {
+        if (props.contains ("modLive")) { props.remove ("modLive"); slider.repaint(); }
+        return;
+    }
+    const float old = props.contains ("modLive") ? (float) props["modLive"] : -1.0f;
+    if (std::abs (old - *live) < 0.0015f) return;
+    props.set ("modLive", *live);
+    slider.repaint();
 }
 
 bool HostKnob::isInterestedInDragSource (const SourceDetails& d)
 {
-    return param != nullptr && d.description.toString().startsWith (modSourceDragPrefix);
+    return param != nullptr && modDestination && d.description.toString().startsWith (modSourceDragPrefix);
+}
+
+void HostKnob::itemDragEnter (const SourceDetails& d)
+{
+    auto* host = findParentComponentOfClass<ModulationHost>();
+    const auto source = d.description.toString().fromFirstOccurrenceOf (modSourceDragPrefix, false, false);
+    const auto problem = host != nullptr && param != nullptr ? host->dropProblem (source, param->getParameterID()) : juce::String ("no modulation here");
+    dropState = problem.isEmpty() ? 1 : 2;
+    if (host != nullptr && param != nullptr) host->dragOver (source, param->getParameterID(), problem);
+    repaint();
+}
+
+void HostKnob::itemDragExit (const SourceDetails&)
+{
+    dropState = 0;
+    repaint();
 }
 
 void HostKnob::itemDropped (const SourceDetails& d)
 {
-    dropHighlight = false;
+    dropState = 0;
     repaint();
     auto* host = findParentComponentOfClass<ModulationHost>();
     if (host == nullptr || param == nullptr) return;
     const auto source = d.description.toString().fromFirstOccurrenceOf (modSourceDragPrefix, false, false);
-    host->assignModulation (source, param->getParameterID()); // the host reports errors itself
+    host->assignModulation (source, param->getParameterID()); // checks the drop and reports errors itself (no route when invalid)
     refreshModulation();
+}
+
+void HostKnob::setDragHint (int hint)
+{
+    if (hint == dragHint) return;
+    dragHint = hint;
+    repaint();
 }
 
 void HostKnob::setUnassigned (bool u)
@@ -91,6 +166,27 @@ void HostKnob::setUnassigned (bool u)
     setMouseCursor (u ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
+void HostKnob::mouseDown (const juce::MouseEvent& e)
+{
+    if (! modDestination || unassigned || ! e.mods.isPopupMenu() || ! slider.isEnabled()) return;
+    if (e.eventComponent != &slider && ! slider.getBounds().contains (e.getEventRelativeTo (this).getPosition())) return;
+    if (auto* host = findParentComponentOfClass<ModulationHost>()) host->showKnobMenu (*this);
+    else showStandardMenu();
+}
+
+void HostKnob::showStandardMenu()
+{
+    juce::PopupMenu menu;
+    menu.addItem (1, "Reset to default", slider.onReset != nullptr);
+    menu.addItem (2, "Type a value...");
+    juce::Component::SafePointer<HostKnob> safe (this);
+    showMenuFor (*this, std::move (menu), juce::PopupMenu::Options().withTargetComponent (&slider), [safe] (int r) {
+        if (safe == nullptr) return;
+        if (r == 1 && safe->slider.onReset) safe->slider.onReset();
+        else if (r == 2) safe->slider.showTextBox();
+    });
+}
+
 void HostKnob::mouseUp (const juce::MouseEvent& e)
 {
     if (unassigned && e.mouseWasClicked() && ! e.mods.isPopupMenu() && onUnassignedClick) onUnassignedClick();
@@ -98,15 +194,44 @@ void HostKnob::mouseUp (const juce::MouseEvent& e)
 
 void HostKnob::paintOverChildren (juce::Graphics& g)
 {
-    if (! dropHighlight) return;
-    g.setColour (juce::Colours::white.withAlpha (0.25f));
-    g.drawRoundedRectangle (slider.getBounds().toFloat().reduced (1.0f), 6.0f, 2.0f);
+    const auto box = slider.getBounds().toFloat().reduced (1.0f);
+    if (dropState == 1) // a drop here adds a route
+    {
+        g.setColour (kit::themeOf (*this).accent.withAlpha (0.9f));
+        g.drawRoundedRectangle (box, 6.0f, 2.0f);
+        return;
+    }
+    if (dropState == 2) // a drop here does nothing (the status line says why)
+    {
+        g.setColour (col::bad.withAlpha (0.85f));
+        g.drawRoundedRectangle (box, 6.0f, 1.5f);
+        const auto c = box.getCentre();
+        g.drawLine (c.x - 6.0f, c.y - 6.0f, c.x + 6.0f, c.y + 6.0f, 2.0f);
+        g.drawLine (c.x - 6.0f, c.y + 6.0f, c.x + 6.0f, c.y - 6.0f, 2.0f);
+        return;
+    }
+    if (dragHint == 1) // while dragging: every knob that would take the source
+    {
+        g.setColour (kit::themeOf (*this).accent.withAlpha (0.35f));
+        g.drawRoundedRectangle (box, 6.0f, 1.0f);
+    }
+    else if (dragHint == 2) // while dragging: this knob would not take it (dimmed; hovering says why)
+    {
+        g.setColour (col::bg.withAlpha (0.55f));
+        g.fillRoundedRectangle (box, 6.0f);
+    }
 }
 
 void refreshModulationRings (juce::Component& root)
 {
     if (auto* k = dynamic_cast<HostKnob*> (&root)) k->refreshModulation();
     for (auto* child : root.getChildren()) refreshModulationRings (*child);
+}
+
+void collectHostKnobs (juce::Component& root, std::vector<HostKnob*>& out)
+{
+    if (auto* k = dynamic_cast<HostKnob*> (&root)) out.push_back (k);
+    for (auto* child : root.getChildren()) collectHostKnobs (*child, out);
 }
 
 std::unique_ptr<juce::Component> makeControl (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, const juce::String& caption)

@@ -72,47 +72,6 @@ juce::Path tracePath (const std::array<float, N>& history, int head, juce::Recta
 }
 } // namespace
 
-// ============================================================================ ModSourceDragger
-ModSourceDragger::ModSourceDragger (const ThemeTokens& tokens) : tok (tokens)
-{
-    for (int s = 0; s < mod::numSources; ++s) source.addItem (srcName (s), s + 1);
-    source.setSelectedId (mod::lfo1 + 1, juce::dontSendNotification);
-    source.setTooltip ("Modulation source to assign");
-    styleLabel (label, 12.0f);
-    label.setText ("Modulate:", juce::dontSendNotification);
-    addAndMakeVisible (label);
-    addAndMakeVisible (source);
-    setTooltip ("Drag the handle onto a knob to modulate it with the chosen source (25 %; edit it in MODULATION > Matrix).");
-}
-
-void ModSourceDragger::resized()
-{
-    auto r = getLocalBounds();
-    label.setBounds (r.removeFromLeft (76));
-    source.setBounds (r.removeFromLeft (170).reduced (0, 2));
-    r.removeFromLeft (6);
-    handle = r.removeFromLeft (r.getHeight() * 2).reduced (0, 2);
-}
-
-void ModSourceDragger::paint (juce::Graphics& g)
-{
-    g.setColour (tok.accent.withAlpha (0.25f));
-    g.fillRoundedRectangle (handle.toFloat(), 4.0f);
-    g.setColour (tok.accent);
-    g.drawRoundedRectangle (handle.toFloat().reduced (0.5f), 4.0f, 1.0f);
-    const auto c = handle.getCentre().toFloat();
-    for (int i = -1; i <= 1; ++i)
-        for (int j = -1; j <= 1; j += 2) g.fillEllipse (c.x + (float) j * 4.0f - 1.5f, c.y + (float) i * 4.0f - 1.5f, 3.0f, 3.0f);
-}
-
-void ModSourceDragger::mouseDrag (const juce::MouseEvent& e)
-{
-    if (! handle.contains (e.getMouseDownPosition())) return;
-    if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this))
-        if (! container->isDragAndDropActive())
-            container->startDragging (juce::String (modSourceDragPrefix) + srcId (source.getSelectedId() - 1), this);
-}
-
 // ============================================================================ ShapeView
 // LFO: one cycle of the shape. MSEG: point editor. Step: bar editor. Others: scope of the live value.
 class ModPage::ShapeView final : public juce::Component, public juce::SettableTooltipClient
@@ -477,355 +436,6 @@ private:
     float lfoStart[2] {};
 };
 
-// ============================================================================ Matrix
-namespace
-{
-// the columns of a matrix row (shared by the rows and the caption line above them)
-struct MatrixColumns
-{
-    juce::Rectangle<int> on, source, dest, amount, polarity, curve, smooth, dup, del;
-};
-MatrixColumns matrixColumns (juce::Rectangle<int> row)
-{
-    MatrixColumns c;
-    auto r = row.reduced (6, 4);
-    c.on = r.removeFromLeft (44);
-    c.del = r.removeFromRight (28);
-    r.removeFromRight (2);
-    c.dup = r.removeFromRight (28);
-    r.removeFromRight (8);
-    const bool narrow = row.getWidth() < 760; // the minimum window: the fixed columns give way to the amount slider
-    c.smooth = r.removeFromRight (narrow ? 96 : 124);
-    r.removeFromRight (6);
-    c.curve = r.removeFromRight (narrow ? 76 : 84);
-    r.removeFromRight (6);
-    c.polarity = r.removeFromRight (narrow ? 46 : 56);
-    r.removeFromRight (6);
-    const int w = r.getWidth();
-    c.source = r.removeFromLeft (w * (narrow ? 19 : 22) / 100);
-    c.dest = r.removeFromLeft (w * (narrow ? 33 : 36) / 100);
-    c.amount = r;
-    return c;
-}
-} // namespace
-
-class ModPage::Matrix final : public juce::Component, public juce::SettableTooltipClient, private juce::ListBoxModel
-{
-public:
-    static constexpr int rowHeight = 36, captionHeight = 18;
-    Matrix (SonoveilAudioProcessor& p, ModPage& o) : proc (p), owner (o)
-    {
-        list.setRowHeight (rowHeight);
-        list.setColour (juce::ListBox::backgroundColourId, col::bg);
-        list.setColour (juce::ListBox::outlineColourId, col::outline);
-        list.setOutlineThickness (1);
-        addAndMakeVisible (list);
-        search.setTextToShowWhenEmpty ("Search source / destination", col::textDim);
-        search.onTextChange = [this] { rebuild(); };
-        addAndMakeVisible (search);
-        setTooltip ("Click the heading Source, Destination or Amount to sort the routes by it; click it again for the order they were added in.");
-        onlySelected.setButtonText ("Selected only");
-        onlySelected.setTooltip ("Show only the routes of the modulator being edited above");
-        onlySelected.onClick = [this] { rebuild(); };
-        addAndMakeVisible (onlySelected);
-        add.onClick = [this] { addRoute(); };
-        add.setTooltip ("Add a route: choose the source, then the destination");
-        addAndMakeVisible (add);
-        styleLabel (count, 12.0f);
-        addAndMakeVisible (count);
-        rebuild();
-    }
-
-    bool showsSelectedOnly() const { return onlySelected.getToggleState(); }
-
-    void rebuild()
-    {
-        const auto& routes = proc.getModRoutes();
-        visible.clear();
-        const auto q = search.getText().trim();
-        const auto selectedId = std::string (mod::sourceId (owner.selectedSource()));
-        for (int i = 0; i < (int) routes.size(); ++i)
-        {
-            const auto& r = routes[(size_t) i];
-            if (onlySelected.getToggleState() && r.source != selectedId && r.via != selectedId) continue;
-            const int s = mod::sourceFromId (r.source);
-            const auto text = (s >= 0 ? srcName (s) : juce::String (r.source)) + " " + destinationName (r.destination) + " " + juce::String (r.destination);
-            if (q.isEmpty() || text.containsIgnoreCase (q)) visible.push_back (i);
-        }
-        const int mode = sortMode;
-        auto key = [&] (int i) -> juce::String {
-            const auto& r = routes[(size_t) i];
-            if (mode == 2) { const int s = mod::sourceFromId (r.source); return s >= 0 ? juce::String (s).paddedLeft ('0', 3) : juce::String ("999"); }
-            if (mode == 3) return destinationName (r.destination);
-            return {};
-        };
-        if (mode == 2 || mode == 3) std::stable_sort (visible.begin(), visible.end(), [&] (int a, int b) { return key (a) < key (b); });
-        if (mode == 4) std::stable_sort (visible.begin(), visible.end(), [&] (int a, int b) { return std::abs (routes[(size_t) a].amount) > std::abs (routes[(size_t) b].amount); });
-        count.setText ((visible.size() != routes.size() ? juce::String ((int) visible.size()) + " of " : juce::String()) + juce::String ((int) routes.size()) + " routes",
-                       juce::dontSendNotification);
-        list.updateContent();
-        list.repaint();
-        repaint();
-    }
-
-    void paint (juce::Graphics& g) override
-    {
-        // column captions, aligned with the rows
-        const auto c = matrixColumns (juce::Rectangle<int> (list.getX(), captionY, list.getVisibleRowWidth(), rowHeight));
-        g.setColour (col::textDim);
-        g.setFont (font (11.0f));
-        auto text = [&] (const char* t, juce::Rectangle<int> r, juce::Justification j = juce::Justification::centredLeft) {
-            g.drawText (t, r.withY (captionY).withHeight (captionHeight), j);
-        };
-        // the sortable headings look like buttons: a small arrow, brighter when active or under the pointer
-        auto heading = [&] (const char* t, juce::Rectangle<int> r, int mode) {
-            const bool active = sortMode == mode, hot = hoverHeading == mode;
-            g.setColour (active ? owner.tok.accent : (hot ? col::text : col::textDim));
-            g.setFont (font (11.0f, active));
-            g.drawText (juce::String (t) + juce::String::fromUTF8 (active ? "  \xe2\x96\xbc" : "  \xe2\x96\xbd"), r.withY (captionY).withHeight (captionHeight), juce::Justification::centredLeft);
-            g.setColour (col::textDim);
-            g.setFont (font (11.0f));
-        };
-        text ("On", c.on);
-        heading ("Source", c.source, 2);
-        heading ("Destination", c.dest, 3);
-        heading ("Amount", c.amount, 4);
-        text ("Polarity", c.polarity);
-        text ("Curve", c.curve);
-        text ("Smoothing", c.smooth);
-        if (visible.empty())
-        {
-            g.setFont (font (13.0f));
-            g.drawText (proc.getModRoutes().empty() ? "No routes yet. Drag a modulator card onto any knob, or use Add."
-                                                    : (onlySelected.getToggleState() ? "This modulator has no routes yet. Drag its card onto any knob, or use Add." : "No route matches the search."),
-                        list.getBounds().reduced (12), juce::Justification::centred);
-        }
-    }
-
-    void resized() override
-    {
-        auto r = getLocalBounds();
-        auto top = r.removeFromTop (28);
-        add.setBounds (top.removeFromRight (84).reduced (0, 1));
-        top.removeFromRight (8);
-        onlySelected.setBounds (top.removeFromRight (124));
-        top.removeFromRight (8);
-        count.setBounds (top.removeFromRight (110));
-        search.setBounds (top.reduced (0, 1));
-        r.removeFromTop (4);
-        captionY = r.getY();
-        r.removeFromTop (captionHeight);
-        list.setBounds (r);
-    }
-
-    // the headings Source / Destination / Amount sort; the active one again = the order added
-    int headingAt (juce::Point<int> p) const
-    {
-        if (p.y < captionY || p.y >= captionY + captionHeight) return 0;
-        const auto c = matrixColumns (juce::Rectangle<int> (list.getX(), captionY, list.getVisibleRowWidth(), rowHeight));
-        if (p.x >= c.source.getX() && p.x < c.source.getRight()) return 2;
-        if (p.x >= c.dest.getX() && p.x < c.dest.getRight()) return 3;
-        if (p.x >= c.amount.getX() && p.x < c.amount.getRight()) return 4;
-        return 0;
-    }
-    void mouseMove (const juce::MouseEvent& e) override
-    {
-        const int h = headingAt (e.getPosition());
-        if (h != hoverHeading)
-        {
-            hoverHeading = h;
-            setMouseCursor (h > 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
-            repaint();
-        }
-    }
-    void mouseExit (const juce::MouseEvent&) override { if (hoverHeading != 0) { hoverHeading = 0; repaint(); } }
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        if (const int h = headingAt (e.getPosition()); h > 0) sortBy (sortMode == h ? 1 : h);
-    }
-    void sortBy (int mode) { sortMode = juce::jlimit (1, 4, mode); rebuild(); }
-    int sortedBy() const { return sortMode; }
-
-    void apply (std::vector<mod::Route> routes)
-    {
-        proc.pushUndoPoint();
-        const auto problem = proc.setModRoutes (std::move (routes));
-        if (problem.isNotEmpty() && owner.onStatus) owner.onStatus ("Route not applied: " + problem, true);
-        juce::Component::SafePointer<Matrix> safe (this);
-        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->rebuild(); });
-    }
-
-private:
-    class Row;
-    int getNumRows() override { return (int) visible.size(); }
-    void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool) override
-    {
-        if (row % 2 == 1) { g.setColour (col::panel.withAlpha (0.55f)); g.fillRect (0, 0, w, h); }
-    }
-    juce::Component* refreshComponentForRow (int row, bool, juce::Component* existing) override;
-
-    void addRoute()
-    {
-        juce::PopupMenu menu;
-        juce::PopupMenu sub[6];
-        const char* names[] = { "LFO", "MSEG", "Random", "Step Seq", "Follower / Math", "Controllers / Note" };
-        for (int s = 0; s < mod::numSources; ++s)
-        {
-            const int gi = s <= mod::lfo8 ? 0 : s <= mod::mseg8 ? 1 : s <= mod::random4 ? 2 : s <= mod::seq4 ? 3 : s <= mod::math8 ? 4 : 5;
-            sub[gi].addItem (s + 1, srcName (s), true, s == owner.selectedSource());
-        }
-        for (int i = 0; i < 6; ++i) menu.addSubMenu (names[i], sub[i]);
-        menu.addSeparator();
-        menu.addItem (1000, srcName (owner.selectedSource()) + " (the one being edited)");
-        juce::Component::SafePointer<Matrix> safe (this);
-        showMenuFor (*this, std::move (menu), juce::PopupMenu::Options().withTargetComponent (&add), [safe] (int picked) {
-            if (safe == nullptr || picked <= 0) return;
-            const int s = picked == 1000 ? safe->owner.selectedSource() + 1 : picked;
-            juce::PopupMenu dests;
-            auto ids = std::make_shared<std::vector<std::string>>();
-            addDestinations (dests, *ids);
-            showMenuFor (*safe, std::move (dests), juce::PopupMenu::Options().withTargetComponent (&safe->add), [safe, ids, s] (int d) {
-                if (safe == nullptr || d <= 0 || d > (int) ids->size()) return;
-                const auto problem = safe->proc.addModRoute (srcId (s - 1), juce::String ((*ids)[(size_t) d - 1]));
-                if (problem.isNotEmpty() && safe->owner.onStatus) safe->owner.onStatus ("Route not added: " + problem, true);
-                safe->rebuild();
-            });
-        });
-    }
-
-    SonoveilAudioProcessor& proc;
-    ModPage& owner;
-    juce::ListBox list { "routes", this };
-    juce::TextEditor search;
-    int sortMode = 1, hoverHeading = 0; // 1 order added, 2 source, 3 destination, 4 amount
-    juce::ToggleButton onlySelected;
-    juce::TextButton add { "Add..." };
-    juce::Label count;
-    int captionY = 0;
-    std::vector<int> visible; // indices into the processor's routes
-};
-
-class ModPage::Matrix::Row final : public juce::Component
-{
-public:
-    explicit Row (Matrix& m) : owner (m)
-    {
-        styleLabel (src, 13.5f, col::text);
-        src.setFont (font (13.5f, true));
-        styleLabel (dest, 13.5f, col::text);
-        amount.setSliderStyle (juce::Slider::LinearHorizontal);
-        amount.setRange (-100.0, 100.0, 0.1);
-        amount.getProperties().set ("bipolar", true);
-        amount.setTextBoxStyle (juce::Slider::TextBoxRight, false, 60, 22);
-        amount.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " %"; };
-        amount.valueFromTextFunction = [this] (const juce::String& t) { return valueFromPlainText (t, "%", amount.getValue()); };
-        amount.onDragEnd = [this] { commit(); };
-        amount.onValueChange = [this] { if (! amount.isMouseButtonDown()) commit(); };
-        amount.setTooltip ("How far this route moves the destination (of its whole range). Negative: the other way");
-        smooth.setSliderStyle (juce::Slider::LinearHorizontal);
-        smooth.setRange (0.0, 100.0, 1.0);
-        smooth.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 22);
-        smooth.textFromValueFunction = [] (double v) { return juce::String ((int) v) + " %"; };
-        smooth.valueFromTextFunction = [this] (const juce::String& t) { return valueFromPlainText (t, "%", smooth.getValue()); };
-        smooth.onDragEnd = [this] { commit(); };
-        smooth.onValueChange = [this] { if (! smooth.isMouseButtonDown()) commit(); };
-        smooth.setTooltip ("Smoothing of this route (100 % = 0.5 s)");
-        curve.addItemList ({ "Linear", "Exp", "Log", "S" }, 1);
-        curve.onChange = [this] { commit(); };
-        curve.setTooltip ("Response curve of this route");
-        polarity.setClickingTogglesState (true);
-        polarity.setTooltip ("Bi: the source swings both ways around the knob. Uni: it pushes one way from the knob");
-        polarity.onClick = [this] { commit(); };
-        on.setButtonText ("");
-        on.setTooltip ("Enable / disable this route");
-        on.onClick = [this] { commit(); };
-        dup.setButtonText ("+");
-        dup.setTooltip ("Duplicate this route");
-        dup.onClick = [this] {
-            auto routes = owner.proc.getModRoutes();
-            if (index < (int) routes.size()) { routes.insert (routes.begin() + index + 1, routes[(size_t) index]); owner.apply (routes); }
-        };
-        del.setButtonText ("x");
-        del.setTooltip ("Delete this route");
-        del.onClick = [this] {
-            auto routes = owner.proc.getModRoutes();
-            if (index < (int) routes.size()) { routes.erase (routes.begin() + index); owner.apply (routes); }
-        };
-        for (juce::Component* c : { (juce::Component*) &on, (juce::Component*) &src, (juce::Component*) &dest, (juce::Component*) &amount, (juce::Component*) &polarity,
-                                    (juce::Component*) &curve, (juce::Component*) &smooth, (juce::Component*) &dup, (juce::Component*) &del })
-        {
-            c->setWantsKeyboardFocus (false);
-            addAndMakeVisible (c);
-        }
-        setInterceptsMouseClicks (false, true);
-    }
-    void set (int routeIndex)
-    {
-        index = routeIndex;
-        const auto& routes = owner.proc.getModRoutes();
-        if (index >= (int) routes.size()) return;
-        const auto& r = routes[(size_t) index];
-        const int s = mod::sourceFromId (r.source);
-        juce::String sname = s >= 0 ? srcName (s) : juce::String (r.source);
-        if (! r.via.empty()) { const int v = mod::sourceFromId (r.via); sname << " x " << (v >= 0 ? srcName (v) : juce::String (r.via)); }
-        src.setText (sname, juce::dontSendNotification);
-        dest.setText (destinationName (r.destination), juce::dontSendNotification);
-        dest.setTooltip (juce::String (r.destination));
-        amount.setValue (r.amount * 100.0, juce::dontSendNotification);
-        smooth.setValue (r.smoothing * 100.0, juce::dontSendNotification);
-        curve.setSelectedId (r.curve + 1, juce::dontSendNotification);
-        polarity.setToggleState (r.bipolar, juce::dontSendNotification);
-        polarity.setButtonText (r.bipolar ? "Bi" : "Uni");
-        on.setToggleState (r.enabled, juce::dontSendNotification);
-        for (juce::Component* c : { (juce::Component*) &src, (juce::Component*) &dest, (juce::Component*) &amount, (juce::Component*) &polarity, (juce::Component*) &curve, (juce::Component*) &smooth })
-            c->setAlpha (r.enabled ? 1.0f : 0.45f);
-    }
-    void resized() override
-    {
-        const auto c = matrixColumns (getLocalBounds());
-        on.setBounds (c.on);
-        src.setBounds (c.source);
-        dest.setBounds (c.dest);
-        amount.setBounds (c.amount);
-        polarity.setBounds (c.polarity.reduced (0, 2));
-        curve.setBounds (c.curve.reduced (0, 2));
-        smooth.setBounds (c.smooth);
-        dup.setBounds (c.dup.reduced (0, 2));
-        del.setBounds (c.del.reduced (0, 2));
-    }
-
-private:
-    void commit()
-    {
-        auto routes = owner.proc.getModRoutes();
-        if (index >= (int) routes.size()) return;
-        auto& r = routes[(size_t) index];
-        r.amount = (float) amount.getValue() / 100.0f;
-        r.smoothing = (float) smooth.getValue() / 100.0f;
-        r.curve = curve.getSelectedId() - 1;
-        r.bipolar = polarity.getToggleState();
-        r.enabled = on.getToggleState();
-        owner.apply (routes);
-    }
-    Matrix& owner;
-    int index = 0;
-    juce::ToggleButton on;
-    juce::TextButton polarity;
-    juce::Label src, dest;
-    SeriesSlider amount, smooth;
-    juce::ComboBox curve;
-    juce::TextButton dup, del;
-};
-
-juce::Component* ModPage::Matrix::refreshComponentForRow (int row, bool, juce::Component* existing)
-{
-    auto* r = dynamic_cast<Row*> (existing);
-    if (row < 0 || row >= (int) visible.size()) { delete existing; return nullptr; }
-    if (r == nullptr) { delete existing; r = new Row (*this); }
-    r->set (visible[(size_t) row]);
-    return r;
-}
-
 // ============================================================================ MotionPage
 // One lane per modulator that moves something now: its name, its targets and its live trace.
 class MotionPage::Lanes final : public juce::Component, public juce::SettableTooltipClient
@@ -1144,6 +754,19 @@ private:
 
 ModPage::ModPage (SonoveilAudioProcessor& p, const ThemeTokens& tokens) : proc (p), tok (tokens)
 {
+    static const char* viewNames[] = { "SOURCES", "MATRIX" };
+    for (int v = 0; v < 2; ++v)
+    {
+        auto& b = viewButtons[(size_t) v];
+        b.setButtonText (viewNames[v]);
+        b.setClickingTogglesState (true);
+        b.setRadioGroupId (7303);
+        b.setWantsKeyboardFocus (false);
+        b.onClick = [this, v] { if (viewButtons[(size_t) v].getToggleState()) showView (v); };
+        addAndMakeVisible (b);
+    }
+    viewButtons[0].setTooltip ("The modulators: their settings and pictures, and the routes of the one being edited");
+    viewButtons[1].setTooltip ("Every route of the sound in pages, with search and filters");
     for (int g = 0; g < numGroups; ++g)
     {
         auto& b = groupButtons[(size_t) g];
@@ -1155,8 +778,16 @@ ModPage::ModPage (SonoveilAudioProcessor& p, const ThemeTokens& tokens) : proc (
         addAndMakeVisible (b);
     }
     for (int s = mod::lfo1; s <= mod::math8; ++s) addChildComponent (cards.add (new SourceCard (*this, s)));
-    matrix = std::make_unique<Matrix> (proc, *this);
-    addAndMakeVisible (*matrix);
+    routesOfSelected = std::make_unique<RouteTable> (proc, tok, RouteTable::Options { false, false });
+    routesOfSelected->fixedSource = [this] { return selected; };
+    routesOfSelected->emptyText = "This modulator moves nothing yet. Drag its card (or its chip at the top right) onto any knob, or use Add.";
+    matrix = std::make_unique<RouteTable> (proc, tok, RouteTable::Options { true, true });
+    for (auto* t : { routesOfSelected.get(), matrix.get() })
+    {
+        t->onStatus = [this] (const juce::String& text, bool e) { if (onStatus) onStatus (text, e); };
+        t->onOpenSource = [this] (int s) { openSource (s); };
+        addChildComponent (*t);
+    }
     loopMode.addItemList ({ "No loop", "Loop", "Ping-pong" }, 1);
     loopMode.setTooltip ("MSEG loop between the loop start / end points while the note is held");
     loopMode.onChange = [this] {
@@ -1170,15 +801,117 @@ ModPage::ModPage (SonoveilAudioProcessor& p, const ThemeTokens& tokens) : proc (
         if (shape != nullptr) shape->repaint();
     };
     addChildComponent (loopMode);
+    msegShapes.setTooltip ("Start this MSEG from a shape: envelopes with a sustain point (held while the key is down, then the release), "
+                           "a swell, a fade or a ramp. Edit the points afterwards; Undo takes it back");
+    msegShapes.setWantsKeyboardFocus (false);
+    msegShapes.onClick = [this] {
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("Envelope (sustain point: holds while the key is down)");
+        menu.addItem (1, "ADSR: pad (slow attack, long release)");
+        menu.addItem (2, "ADSR: pluck (fast attack, short decay)");
+        menu.addItem (3, "ADSR: swell (slow rise, full sustain)");
+        menu.addItem (4, "AD: one shot (no sustain)");
+        menu.addSectionHeader ("Shapes");
+        menu.addItem (5, "Fade out");
+        menu.addItem (6, "Ramp up");
+        juce::Component::SafePointer<ModPage> safe (this);
+        showMenuFor (msegShapes, std::move (menu), juce::PopupMenu::Options().withTargetComponent (&msegShapes), [safe] (int r) {
+            if (safe != nullptr && r > 0) safe->applyMsegTemplate (r);
+        });
+    };
+    addChildComponent (msegShapes);
     styleLabel (error, 12.0f, col::warn);
     addAndMakeVisible (error);
     selected = -1;
     updateCounts();
     select (mod::lfo1);
+    showView (viewSources);
     startTimerHz (30); // always ticking: a parent's visibility change does not reach this page; the work is skipped while hidden
 }
 
 ModPage::~ModPage() { stopTimer(); }
+
+void ModPage::showView (int v)
+{
+    view = juce::jlimit (0, 1, v);
+    viewButtons[(size_t) view].setToggleState (true, juce::dontSendNotification);
+    const bool sources = view == viewSources;
+    for (auto& b : groupButtons) b.setVisible (sources);
+    for (auto* c : cards) c->setVisible (sources && groupOf (c->sourceIndex()) == group);
+    if (params != nullptr) params->setVisible (sources);
+    if (shape != nullptr) shape->setVisible (sources);
+    const bool isMseg = selected >= mod::mseg1 && selected <= mod::mseg8;
+    loopMode.setVisible (sources && isMseg);
+    msegShapes.setVisible (sources && isMseg);
+    routesOfSelected->setVisible (sources);
+    matrix->setVisible (! sources);
+    resized();
+    repaint();
+    (sources ? routesOfSelected : matrix)->rebuild();
+}
+
+void ModPage::showRoute (int index)
+{
+    showView (viewMatrix);
+    matrix->highlight (index);
+}
+
+void ModPage::showDestination (const juce::String& paramId)
+{
+    showView (viewMatrix);
+    matrix->clearFilters();
+    matrix->setDestinationFilter (paramId);
+}
+
+void ModPage::showSourceInMatrix (int source)
+{
+    showView (viewMatrix);
+    matrix->clearFilters();
+    matrix->setSourceFilter (source);
+}
+
+void ModPage::openSource (int s)
+{
+    if (mod::isModulator (s))
+    {
+        showView (viewSources);
+        select (s);
+    }
+    else if (onOpenOtherSource)
+        onOpenOtherSource (s);
+}
+
+void ModPage::applyMsegTemplate (int which)
+{
+    if (selected < mod::mseg1 || selected > mod::mseg8) return;
+    auto d = proc.getModData();
+    auto& m = d.msegs[(size_t) (selected - mod::mseg1)];
+    struct P { float t, v, c; };
+    std::vector<P> pts;
+    int sustain = -1;
+    switch (which)
+    {
+        case 1: pts = { { 0.0f, 0.0f, 0.0f }, { 0.25f, 1.0f, 0.3f }, { 0.45f, 0.75f, -0.3f }, { 1.0f, 0.0f, -0.4f } }; sustain = 2; break;   // pad
+        case 2: pts = { { 0.0f, 0.0f, 0.0f }, { 0.02f, 1.0f, 0.0f }, { 0.25f, 0.2f, -0.6f }, { 1.0f, 0.0f, -0.5f } }; sustain = 2; break;   // pluck
+        case 3: pts = { { 0.0f, 0.0f, 0.0f }, { 0.55f, 1.0f, 0.5f }, { 1.0f, 0.0f, -0.3f } }; sustain = 1; break;                           // swell
+        case 4: pts = { { 0.0f, 0.0f, 0.0f }, { 0.08f, 1.0f, 0.0f }, { 1.0f, 0.0f, -0.5f } }; break;                                        // one shot
+        case 5: pts = { { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, -0.3f } }; break;                                                               // fade out
+        case 6: pts = { { 0.0f, 0.0f, 0.0f }, { 1.0f, 1.0f, 0.0f } }; break;                                                                // ramp up
+        default: return;
+    }
+    m = mod::Mseg {};
+    for (size_t i = 0; i < pts.size(); ++i) m.points[i] = { pts[i].t, pts[i].v, pts[i].c, false };
+    m.count = (int) pts.size();
+    m.sustain = sustain;
+    m.loop = mod::MsegLoop::off;
+    m.loopStart = m.loopEnd = 0;
+    if (! mod::validate (d).empty()) return;
+    proc.pushUndoPoint();
+    proc.setModData (d);
+    loopMode.setSelectedId (1, juce::dontSendNotification);
+    if (shape != nullptr) shape->repaint();
+    if (onStatus) onStatus (srcName (selected) + ": shape replaced (the MSEG's Mode decides when it restarts: Note Trigger for an envelope). Undo takes it back.", false);
+}
 
 void ModPage::updateCounts()
 {
@@ -1200,7 +933,7 @@ void ModPage::showGroup (int g)
 {
     group = juce::jlimit (0, numGroups - 1, g);
     groupButtons[(size_t) group].setToggleState (true, juce::dontSendNotification);
-    for (auto* c : cards) c->setVisible (groupOf (c->sourceIndex()) == group);
+    for (auto* c : cards) c->setVisible (view == viewSources && groupOf (c->sourceIndex()) == group);
     // the editor follows the group: its first modulator in use, else its first
     if (groupOf (selected) != group)
     {
@@ -1220,7 +953,7 @@ void ModPage::select (int source)
     if (groupOf (s) != group || ! cards[s - mod::lfo1]->isVisible()) showGroup (groupOf (s));
     for (auto* c : cards) c->repaint();
     rebuildEditor();
-    if (matrix != nullptr && matrix->showsSelectedOnly()) matrix->rebuild();
+    if (routesOfSelected != nullptr) { routesOfSelected->showPage (0); routesOfSelected->rebuild(); }
 }
 
 void ModPage::rebuildEditor()
@@ -1231,13 +964,17 @@ void ModPage::rebuildEditor()
     const auto prefix = juce::String (mod::modulatorPrefix (selected));
     params->setControlTooltip (prefix + "scope", "Global: one value for all notes. Poly: one per note (targets: level, pan, pitch, filter, oscillator shape, FM, wavetable, noise)");
     params->setControlTooltip (prefix + "mode", "Free: runs on from the start. Note Trigger: restarts with the note. Transport: follows the song position while synced. One Shot: runs once");
-    addAndMakeVisible (*params);
+    addChildComponent (*params);
+    params->setVisible (view == viewSources);
     shape = std::make_unique<ShapeView> (proc, tok, selected);
-    addAndMakeVisible (*shape);
+    addChildComponent (*shape);
+    shape->setVisible (view == viewSources);
     const bool isMseg = selected >= mod::mseg1 && selected <= mod::mseg8;
-    loopMode.setVisible (isMseg);
+    loopMode.setVisible (isMseg && view == viewSources);
+    msegShapes.setVisible (isMseg && view == viewSources);
     if (isMseg) loopMode.setSelectedId ((int) proc.getModData().msegs[(size_t) (selected - mod::mseg1)].loop + 1, juce::dontSendNotification);
     loopMode.toFront (false);
+    msegShapes.toFront (false);
     resized();
 }
 
@@ -1248,7 +985,8 @@ void ModPage::refresh()
     {
         seenGeneration = gen;
         seenRoutes = rv;
-        matrix->rebuild();
+        matrix->refresh();
+        routesOfSelected->refresh();
         updateCounts();
         if (shape != nullptr) shape->repaint();
     }
@@ -1264,7 +1002,7 @@ void ModPage::tick()
 {
     for (auto* c : cards)
         if (c->isVisible()) c->push (proc.sourceMeters[(size_t) c->sourceIndex()].load());
-    if (shape != nullptr) shape->push (proc.sourceMeters[(size_t) selected].load());
+    if (shape != nullptr && shape->isVisible()) shape->push (proc.sourceMeters[(size_t) selected].load());
     // the Loop box follows the data (the right-click menu, presets and Undo change it)
     if (selected >= mod::mseg1 && selected <= mod::mseg8 && ! loopMode.isPopupActive())
         if (const int id = (int) proc.getModData().msegs[(size_t) (selected - mod::mseg1)].loop + 1; id != loopMode.getSelectedId())
@@ -1273,12 +1011,26 @@ void ModPage::tick()
 
 void ModPage::paint (juce::Graphics& g)
 {
-    paintPanel (g, matrixArea, tok, "Matrix");
+    if (view == viewSources) paintPanel (g, routesArea, tok, "Routes of " + srcName (selected));
+    else paintPanel (g, matrixArea, tok, "Matrix");
 }
 
 void ModPage::resized()
 {
     auto r = getLocalBounds().reduced (10, 6);
+    // the sub-tabs, as the LAYERS page's views
+    {
+        auto top = r.removeFromTop (28);
+        for (auto& b : viewButtons) { b.setBounds (top.removeFromLeft (118)); top.removeFromLeft (6); }
+        error.setBounds (top.reduced (8, 0));
+        r.removeFromTop (8);
+    }
+    if (view == viewMatrix)
+    {
+        matrixArea = r;
+        matrix->setBounds (panelContent (matrixArea, 12, 10));
+        return;
+    }
     // left: the kinds (two rows of three), then the cards of the chosen kind
     auto column = r.removeFromLeft (236);
     r.removeFromLeft (10);
@@ -1303,21 +1055,23 @@ void ModPage::resized()
         column.removeFromTop (6);
     }
 
-    // right: the editor (picture left, dials right) above the matrix
+    // right: the editor (picture left, dials right) above the routes of the selected modulator
     const int rowsNeeded = 3 * (knobSize::M + knobSize::textH) + 2 * 10 + kPanelHeader + 16;
     editorArea = r.removeFromTop (juce::jlimit (rowsNeeded, 380, r.getHeight() * 54 / 100));
     r.removeFromTop (8);
-    matrixArea = r;
-    auto m = panelContent (matrixArea, 12, 10);
-    error.setBounds (m.removeFromBottom (proc.getModError().isNotEmpty() ? 18 : 0));
-    if (matrix != nullptr) matrix->setBounds (m);
+    routesArea = r;
+    routesOfSelected->setBounds (panelContent (routesArea, 12, 8));
     if (params != nullptr)
     {
         const int pictureW = editorArea.getWidth() * 56 / 100;
         params->reserve = juce::BorderSize<int> (0, pictureW, 0, 0);
         params->setBounds (editorArea);
         shapeArea = panelContent (editorArea, 10, 8).removeFromLeft (pictureW - 10);
-        if (loopMode.isVisible()) loopMode.setBounds (editorArea.getRight() - 152, editorArea.getY() + 3, 140, 22);
+        if (loopMode.isVisible())
+        {
+            loopMode.setBounds (editorArea.getRight() - 152, editorArea.getY() + 3, 140, 22);
+            msegShapes.setBounds (loopMode.getX() - 96, editorArea.getY() + 3, 88, 22);
+        }
         if (shape != nullptr) { shape->setBounds (shapeArea); shape->toFront (false); }
     }
 }

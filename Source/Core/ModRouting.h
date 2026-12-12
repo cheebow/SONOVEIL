@@ -138,4 +138,9 @@ std::string compile (std::span<const Route> routes, CompiledGraph& out); // all 
 
 // Source node that owns a parameter (modulating it changes that node), or -1.
 int ownerNode (std::string_view parameterId);
+
+// Which nodes are Poly with these modulator settings: per-note sources, LFO / MSEG / Random / Step whose scope is
+// Poly, a Math node with a Poly input (followed through the Math inputs). The same rule as compile(), for the
+// editing screens (a route is Poly when its source or via is). A cycle through Math inputs ends the walk.
+std::array<bool, numSources> polyNodes (const Context& context);
 } // namespace sonoveil::mod

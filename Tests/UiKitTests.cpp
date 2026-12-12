@@ -202,8 +202,10 @@ public:
                 cutoff->itemDropped (drop);
                 expectEquals ((int) p.getModRoutes().size(), (int) routesBefore + 1);
                 expect (cutoff->slider.getProperties().contains ("modLo"), "the ring shows");
-                expect (cutoff->slider.getTooltip().contains ("Modulation:"));
-                expect (ed.getStatusLine().getText().contains ("assigned to layer.a.filter.cutoff")
+                expect (cutoff->slider.getTooltip().contains ("Modulation (outer ring"));
+                // the message names the source and the knob, and says how to change it (D-090)
+                expect (ed.getStatusLine().getText().contains ("LFO 1 > ") && ed.getStatusLine().getText().contains ("(25 %)")
+                            && ed.getStatusLine().getText().contains ("Right-click the knob")
                         && ed.getStatusLine().getTone() == kit::StatusLine::Tone::info);
                 const auto now = juce::Time::getMillisecondCounter();
                 ed.getStatusLine().expireIfDue (now + 5500);

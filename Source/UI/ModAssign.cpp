@@ -140,131 +140,17 @@ void XYPad::paint (juce::Graphics& g)
 }
 
 // ============================================================================ AssignPage
-namespace
-{
-struct AssignColumns
-{
-    juce::Rectangle<int> dest, amount, curve, polarity, on, remove;
-};
-AssignColumns assignColumns (juce::Rectangle<int> row)
-{
-    AssignColumns c;
-    auto r = row.reduced (8, 4);
-    c.remove = r.removeFromRight (28);
-    r.removeFromRight (10);
-    c.on = r.removeFromRight (48);
-    r.removeFromRight (10);
-    c.polarity = r.removeFromRight (60);
-    r.removeFromRight (10);
-    c.curve = r.removeFromRight (104);
-    r.removeFromRight (14);
-    c.dest = r.removeFromLeft (r.getWidth() * 40 / 100);
-    c.amount = r;
-    return c;
-}
-constexpr int assignRowHeight = 38;
-} // namespace
-
-class AssignPage::RouteRow final : public juce::Component
-{
-public:
-    RouteRow (AssignPage& o, int index, bool striped) : owner (o), routeIndex (index), stripe (striped)
-    {
-        const auto& r = owner.proc.getModRoutes()[(size_t) index];
-        dest.setText (destinationName (r.destination), juce::dontSendNotification);
-        dest.setTooltip (juce::String (r.destination));
-        styleLabel (dest, 14.0f, col::text);
-        amount.setSliderStyle (juce::Slider::LinearHorizontal);
-        amount.setScrollWheelEnabled (false); // the wheel scrolls the list (it used to change the amount under the pointer)
-        amount.setRange (-100.0, 100.0, 0.1);
-        amount.setValue (r.amount * 100.0, juce::dontSendNotification);
-        amount.getProperties().set ("bipolar", true);
-        amount.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 22);
-        amount.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " %"; };
-        amount.valueFromTextFunction = [this] (const juce::String& t) { return valueFromPlainText (t, "%", amount.getValue()); };
-        amount.updateText(); // the value was set before the text function
-        amount.onDragEnd = [this] { commit(); };
-        amount.onValueChange = [this] { if (! amount.isMouseButtonDown()) commit(); };
-        amount.setTooltip ("How far the full turn of the source moves this target (of its whole range). Negative: the other way");
-        curve.addItemList ({ "Linear", "Exp", "Log", "S-Curve" }, 1);
-        curve.setSelectedId (r.curve + 1, juce::dontSendNotification);
-        curve.onChange = [this] { commit(); };
-        curve.setTooltip ("Response curve");
-        polarity.setClickingTogglesState (true);
-        polarity.setButtonText (r.bipolar ? "Bi" : "Uni");
-        polarity.setToggleState (r.bipolar, juce::dontSendNotification);
-        polarity.setTooltip ("Uni: the target moves one way from its knob value as the source rises. Bi: it swings both ways around it (centre = no change)");
-        polarity.onClick = [this] { commit(); };
-        enabled.setButtonText ("");
-        enabled.setToggleState (r.enabled, juce::dontSendNotification);
-        enabled.setTooltip ("Enable / disable this target");
-        enabled.onClick = [this] { commit(); };
-        remove.setButtonText ("x");
-        remove.setTooltip ("Remove this target");
-        remove.onClick = [this] {
-            auto routes = owner.proc.getModRoutes();
-            if (routeIndex >= (int) routes.size()) return;
-            routes.erase (routes.begin() + routeIndex);
-            owner.applyRoutes (routes);
-        };
-        for (juce::Component* c : { (juce::Component*) &dest, (juce::Component*) &amount, (juce::Component*) &curve, (juce::Component*) &polarity,
-                                    (juce::Component*) &enabled, (juce::Component*) &remove })
-        {
-            c->setWantsKeyboardFocus (false);
-            addAndMakeVisible (c);
-        }
-        for (juce::Component* c : { (juce::Component*) &dest, (juce::Component*) &amount, (juce::Component*) &curve, (juce::Component*) &polarity })
-            c->setAlpha (r.enabled ? 1.0f : 0.45f);
-    }
-
-    void paint (juce::Graphics& g) override
-    {
-        if (stripe) { g.setColour (col::panelHi.withAlpha (0.35f)); g.fillRoundedRectangle (getLocalBounds().toFloat(), 5.0f); }
-    }
-
-    void resized() override
-    {
-        const auto c = assignColumns (getLocalBounds());
-        dest.setBounds (c.dest);
-        amount.setBounds (c.amount);
-        curve.setBounds (c.curve.reduced (0, 2));
-        polarity.setBounds (c.polarity.reduced (0, 2));
-        enabled.setBounds (c.on);
-        remove.setBounds (c.remove.reduced (0, 2));
-    }
-
-private:
-    void commit()
-    {
-        auto routes = owner.proc.getModRoutes();
-        if (routeIndex >= (int) routes.size()) return;
-        auto& r = routes[(size_t) routeIndex];
-        r.amount = (float) amount.getValue() / 100.0f;
-        r.curve = curve.getSelectedId() - 1;
-        r.bipolar = polarity.getToggleState();
-        r.enabled = enabled.getToggleState();
-        owner.applyRoutes (routes);
-    }
-
-    AssignPage& owner;
-    int routeIndex;
-    bool stripe;
-    juce::Label dest;
-    SeriesSlider amount;
-    juce::ComboBox curve;
-    juce::TextButton polarity;
-    juce::ToggleButton enabled;
-    juce::TextButton remove;
-};
-
-// A macro as a dial that selects itself when touched; the number of its targets in the corner.
+// A macro as a dial that selects itself when touched; the number of its targets in the corner; a grip in the
+// other corner drags the macro onto a knob; "now" = the macro's effective value when routes move it.
 class AssignPage::Tile final : public juce::Component
 {
 public:
-    Tile (AssignPage& o, int s, const juce::String& paramId) : source (s), knob (o.proc.apvts, paramId, {}), owner (o)
+    Tile (AssignPage& o, int s, const juce::String& paramId) : source (s), knob (o.proc.apvts, paramId, {}), grip (o.proc, s), owner (o)
     {
         addAndMakeVisible (knob);
+        addAndMakeVisible (grip);
         knob.addMouseListener (this, true); // touching the dial selects the macro (and turns it)
+        if (const auto i = sonoveil::params::indexOf (paramId.toStdString())) registryIndex = (int) *i;
     }
     void paint (juce::Graphics& g) override
     {
@@ -285,28 +171,73 @@ public:
     }
     void paintOverChildren (juce::Graphics& g) override
     {
-        if (count <= 0) return;
-        const auto badge = juce::Rectangle<float> (18.0f, 16.0f).withPosition ((float) getWidth() - 23.0f, 5.0f);
-        g.setColour (owner.tok.accent);
-        g.fillRoundedRectangle (badge, 8.0f);
-        g.setColour (col::bg);
-        g.setFont (font (11.0f, true));
-        g.drawText (juce::String (count), badge, juce::Justification::centred);
+        if (count > 0)
+        {
+            const auto badge = juce::Rectangle<float> (18.0f, 16.0f).withPosition ((float) getWidth() - 23.0f, 5.0f);
+            g.setColour (owner.tok.accent);
+            g.fillRoundedRectangle (badge, 8.0f);
+            g.setColour (col::bg);
+            g.setFont (font (11.0f, true));
+            g.drawText (juce::String (count), badge, juce::Justification::centred);
+        }
+        if (nowText.isNotEmpty())
+        {
+            g.setColour (owner.tok.accentPartner);
+            g.setFont (font (10.5f));
+            g.drawText (nowText, getLocalBounds().removeFromBottom (12), juce::Justification::centred);
+        }
     }
-    void resized() override { knob.setBounds (getLocalBounds().reduced (3, 0).withSizeKeepingCentre (getWidth() - 6, knobSize::M + knobSize::textH)); } // the dial is exactly M
+    void resized() override
+    {
+        knob.setBounds (getLocalBounds().reduced (3, 0).withSizeKeepingCentre (getWidth() - 6, knobSize::M + knobSize::textH)); // the dial is exactly M
+        grip.setTopLeftPosition (5, 5);
+    }
     void mouseDown (const juce::MouseEvent&) override { owner.selectSource (source); }
     void mouseEnter (const juce::MouseEvent&) override { if (! hot) { hot = true; repaint(); } }
     void mouseExit (const juce::MouseEvent& e) override
     {
         if (hot && ! getLocalBounds().contains (e.getEventRelativeTo (this).getPosition())) { hot = false; repaint(); }
     }
+    // the macro's effective value (base + the routes into it), when routes move it and audio runs
+    void updateNow (bool live)
+    {
+        juce::String t;
+        if (live && knob.isModulated() && registryIndex >= 0)
+            t = "now " + juce::String (owner.proc.getEffectiveNormalised (registryIndex) * 100.0f, 1) + " %";
+        if (t != nowText) { nowText = t; repaint(); }
+    }
     int source;
     int count = 0;
     HostKnob knob;
+    SourceGrip grip;
 
 private:
     AssignPage& owner;
     bool hot = false;
+    int registryIndex = -1;
+    juce::String nowText;
+};
+
+// A source chip: click = select it, drag = assign it to a knob.
+class AssignPage::Chip final : public juce::TextButton
+{
+public:
+    explicit Chip (int s) : source (s) {}
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (e.getDistanceFromDragStart() >= 6) { dragged = true; modui::startSourceDrag (*this, source); return; }
+        juce::TextButton::mouseDrag (e);
+    }
+    void mouseDown (const juce::MouseEvent& e) override { dragged = false; juce::TextButton::mouseDown (e); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (dragged) { dragged = false; setState (juce::Button::buttonNormal); return; } // a drag is no click
+        juce::TextButton::mouseUp (e);
+    }
+    int source;
+
+private:
+    bool dragged = false;
 };
 
 AssignPage::AssignPage (SonoveilAudioProcessor& p, const ThemeTokens& tokens) : proc (p), tok (tokens)
@@ -318,19 +249,16 @@ AssignPage::AssignPage (SonoveilAudioProcessor& p, const ThemeTokens& tokens) : 
     for (int s = mod::velocity; s <= mod::filterEnvD; ++s) chipSources.push_back (s);
     for (int s : chipSources)
     {
-        auto* b = chips.add (new juce::TextButton());
+        auto* b = chips.add (new Chip (s));
         b->setClickingTogglesState (true);
         b->setRadioGroupId (7302);
         b->setWantsKeyboardFocus (false);
         b->onClick = [this, s, b] { if (b->getToggleState()) selectSource (s); };
-        b->setTooltip (str (mod::sourceName (s)) + ": show and edit what it moves");
+        b->setTooltip (str (mod::sourceName (s)) + ": click to show and edit what it moves; drag onto a knob to modulate it");
         addAndMakeVisible (b);
     }
     styleLabel (heading, 16.0f, col::text);
     heading.setFont (font (16.0f, true));
-    styleLabel (empty, 13.5f, col::textDim, juce::Justification::centred);
-    empty.setText ("No targets yet. Add Target... chooses a knob for this source; in the other pages, drag the Modulate handle (top right) onto a knob.",
-                   juce::dontSendNotification);
     nameEditor.setTextToShowWhenEmpty ("Display name", col::textDim);
     nameEditor.setTooltip ("The name shown on the Simple page and in the host");
     nameEditor.onReturnKey = [this] { nameEditor.unfocusAllComponents(); };
@@ -344,16 +272,43 @@ AssignPage::AssignPage (SonoveilAudioProcessor& p, const ThemeTokens& tokens) : 
         updateTiles();
         heading.setText (sourceLabel (s), juce::dontSendNotification);
     };
-    addTarget.onClick = [this] { addRoute(); };
-    addTarget.setWantsKeyboardFocus (false);
-    addTarget.setTooltip ("Add a knob this source moves");
-    rowsView.setViewedComponent (&rowsHolder, false);
-    rowsView.setScrollBarsShown (true, false);
-    for (auto* c : std::initializer_list<juce::Component*> { &heading, &nameEditor, &addTarget, &rowsView, &empty }) addAndMakeVisible (c);
+    inMatrix.setWantsKeyboardFocus (false);
+    inMatrix.setTooltip ("MODULATION > Matrix with the routes of this source (the same routes: an edit there shows here)");
+    inMatrix.onClick = [this] { if (onShowInMatrix) onShowInMatrix (selectedSource); };
+    table = std::make_unique<RouteTable> (proc, tok, RouteTable::Options { false, false });
+    table->fixedSource = [this] { return selectedSource; };
+    table->emptyText = "No targets yet. Add... chooses a knob for this source; or drag the grip (top left of a macro) or a chip onto any knob.";
+    table->onStatus = [this] (const juce::String& t, bool e) { if (onStatus) onStatus (t, e); };
+    for (auto* c : std::initializer_list<juce::Component*> { &heading, &nameEditor, &inMatrix, table.get() }) addAndMakeVisible (c);
     selectSource (mod::macroSound1);
+    startTimerHz (10);
 }
 
-AssignPage::~AssignPage() { rows.clear(); }
+AssignPage::~AssignPage() { stopTimer(); }
+
+AssignPage::Tile* AssignPage::tileFor (int source) const
+{
+    for (auto* t : tiles)
+        if (t->source == source) return t;
+    return nullptr;
+}
+
+juce::Component* AssignPage::chipFor (int source) const
+{
+    for (auto* c : chips)
+        if (c->source == source) return c;
+    return nullptr;
+}
+
+void AssignPage::timerCallback()
+{
+    if (! isShowing()) return;
+    // "now": only while audio runs (the values are the audio thread's)
+    const auto blocks = proc.getMeterBlocks();
+    const bool live = blocks != lastBlocks;
+    lastBlocks = blocks;
+    for (auto* t : tiles) t->updateNow (live);
+}
 
 int AssignPage::chipGroup (int s)
 {
@@ -363,28 +318,7 @@ int AssignPage::chipGroup (int s)
     return 1; // wheel, aftertouch, velocity, key, note random
 }
 
-juce::String AssignPage::shortName (int s) const
-{
-    const auto& meta = proc.getCurrentSound();
-    if (s >= mod::macroSound1 && s <= mod::macroSound8)
-    {
-        const auto n = meta.macroNames[(size_t) (s - mod::macroSound1)];
-        return n.isNotEmpty() ? n : str (sonoveil::params::defaultSoundMacroNames[(size_t) (s - mod::macroSound1)]);
-    }
-    if (s >= mod::macroFx1 && s <= mod::macroFx8)
-    {
-        const auto n = meta.macroNames[(size_t) (8 + s - mod::macroFx1)];
-        return n.isNotEmpty() ? n : str (sonoveil::params::defaultFxMacroNames[(size_t) (s - mod::macroFx1)]);
-    }
-    if (s >= mod::xy1x && s <= mod::xy2y)
-    {
-        static const char* axes[] = { "XY 1 X", "XY 1 Y", "XY 2 X", "XY 2 Y" };
-        return axes[s - mod::xy1x];
-    }
-    if (s >= mod::ampEnvA && s <= mod::ampEnvD) return "Amp " + juce::String::charToString ((juce::juce_wchar) ('A' + s - mod::ampEnvA));       // chips: short
-    if (s >= mod::filterEnvA && s <= mod::filterEnvD) return "Filter " + juce::String::charToString ((juce::juce_wchar) ('A' + s - mod::filterEnvA));
-    return str (mod::sourceName (s));
-}
+juce::String AssignPage::shortName (int s) const { return modui::shortSourceName (proc, s); }
 
 juce::String AssignPage::sourceLabel (int s) const
 {
@@ -406,88 +340,52 @@ void AssignPage::updateTiles()
     for (auto* t : tiles)
     {
         t->knob.setCaption (shortName (t->source));
+        t->grip.refreshTooltip();
         t->count = n[(size_t) t->source];
         t->repaint();
     }
-    for (int i = 0; i < chips.size(); ++i)
+    for (auto* c : chips)
     {
-        const int s = chipSources[(size_t) i];
-        chips[i]->setButtonText (shortName (s) + (n[(size_t) s] > 0 ? "  " + juce::String (n[(size_t) s]) : juce::String()));
-        chips[i]->setToggleState (s == selectedSource, juce::dontSendNotification);
+        const int s = c->source;
+        c->setButtonText (shortName (s) + (n[(size_t) s] > 0 ? "  " + juce::String (n[(size_t) s]) : juce::String()));
+        c->setToggleState (s == selectedSource, juce::dontSendNotification);
     }
-}
-
-std::vector<int> AssignPage::routeIndices() const
-{
-    std::vector<int> out;
-    const auto& routes = proc.getModRoutes();
-    for (size_t i = 0; i < routes.size(); ++i)
-        if (routes[i].source == std::string (mod::sourceId (selectedSource))) out.push_back ((int) i);
-    return out;
 }
 
 void AssignPage::selectSource (int s)
 {
+    const bool changed = s != selectedSource;
     selectedSource = s;
     // light the chip of the selected source (none while a macro is selected)
-    for (int i = 0; i < chips.size(); ++i) chips[i]->setToggleState (chipSources[(size_t) i] == s, juce::dontSendNotification);
+    for (auto* c : chips) c->setToggleState (c->source == s, juce::dontSendNotification);
     heading.setText (sourceLabel (s), juce::dontSendNotification);
     const bool named = (s >= mod::macroSound1 && s <= mod::macroFx8) || (s >= mod::xy1x && s <= mod::xy2y);
     nameEditor.setVisible (named);
     const auto& meta = proc.getCurrentSound();
     if (s >= mod::macroSound1 && s <= mod::macroFx8) nameEditor.setText (meta.macroNames[(size_t) (s - mod::macroSound1)], false);
     else if (s >= mod::xy1x && s <= mod::xy2y) nameEditor.setText (meta.xyNames[(size_t) (s - mod::xy1x)], false);
-    rows.clear();
-    int k = 0;
-    for (int i : routeIndices())
-    {
-        auto* row = rows.add (new RouteRow (*this, i, k++ % 2 == 1));
-        rowsHolder.addAndMakeVisible (row);
-    }
-    empty.setVisible (rows.isEmpty());
+    if (changed) table->showPage (0);
+    table->rebuild();
     updateTiles();
+    for (auto* t : tiles) t->repaint();
     resized();
     repaint();
 }
 
-void AssignPage::applyRoutes (std::vector<Route> routes)
+void AssignPage::showRoute (int index)
 {
-    proc.pushUndoPoint(); // as the Matrix and a drop on a knob do: Undo takes back this edit, not an earlier action
-    const auto error = proc.setModRoutes (std::move (routes));
-    if (error.isNotEmpty() && onStatus) onStatus ("Assignment not applied: " + error, true);
-    // rebuild asynchronously: a row may be the caller
-    juce::Component::SafePointer<AssignPage> safe (this);
-    juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->selectSource (safe->selectedSource); });
-}
-
-void AssignPage::addRoute()
-{
-    juce::PopupMenu menu;
-    auto ids = std::make_shared<std::vector<std::string>>();
-    addDestinations (menu, *ids);
-    juce::Component::SafePointer<AssignPage> safe (this);
-    showMenuFor (*this, std::move (menu), juce::PopupMenu::Options().withTargetComponent (&addTarget), [safe, ids] (int r) {
-        if (safe == nullptr || r <= 0 || r > (int) ids->size()) return;
-        auto routes = safe->proc.getModRoutes();
-        Route route;
-        route.source = std::string (mod::sourceId (safe->selectedSource));
-        route.destination = (*ids)[(size_t) (r - 1)];
-        route.amount = 0.25f;
-        route.bipolar = mod::defaultRouteBipolar (safe->selectedSource); // the source's own polarity (the same rule as drag and drop)
-        routes.push_back (route);
-        safe->applyRoutes (routes);
-    });
+    const auto& routes = proc.getModRoutes();
+    if (index < 0 || index >= (int) routes.size()) return;
+    selectSource (mod::sourceFromId (routes[(size_t) index].source));
+    table->highlight (index);
 }
 
 void AssignPage::refresh()
 {
-    // presets / undo can replace the routes: rebuild when they change
-    // (any change: an edit in the Matrix keeps the count but changes amounts and may shift the indices
-    // the rows hold; a stale row would write its old values back or edit another route)
-    if (proc.getModRoutes().size() != seenRoutes || proc.presetGeneration.load() != seenGeneration || proc.routesVersion.load() != seenVersion)
+    // presets / undo can replace the routes (names too): the table follows by itself; the tiles and names here
+    if (proc.presetGeneration.load() != seenGeneration || proc.routesVersion.load() != seenVersion)
     {
         seenVersion = proc.routesVersion.load();
-        seenRoutes = proc.getModRoutes().size();
         seenGeneration = proc.presetGeneration.load();
         selectSource (selectedSource);
     }
@@ -505,36 +403,24 @@ void AssignPage::paint (juce::Graphics& g)
         for (size_t i = 0; i < groupLabelAreas.size(); ++i) g.drawText (names[i], groupLabelAreas[i], juce::Justification::centredLeft);
     }
     paintPanel (g, routesArea, tok, "Targets");
-    if (! rows.isEmpty())
-    {
-        const auto c = assignColumns (captionArea.withHeight (assignRowHeight));
-        g.setColour (col::textDim);
-        g.setFont (font (11.0f));
-        auto text = [&] (const char* t, juce::Rectangle<int> r) { g.drawText (t, r.withY (captionArea.getY()).withHeight (captionArea.getHeight()), juce::Justification::centredLeft); };
-        text ("Target", c.dest);
-        text ("Amount", c.amount);
-        text ("Curve", c.curve);
-        text ("Polarity", c.polarity);
-        text ("On", c.on);
-    }
 }
 
 void AssignPage::resized()
 {
     auto r = getLocalBounds().reduced (10, 6);
-    const int tileH = knobSize::M + knobSize::textH + 10;
-    const int panelH = kPanelHeader + tileH + 8;
+    const int tileH = knobSize::M + knobSize::textH + 14;
+    const int panelH = kPanelHeader + tileH + 6;
     auto place = [&] (juce::Rectangle<int> panel, int first) {
-        auto c = panelContent (panel, 10, 6);
+        auto c = panelContent (panel, 10, 4);
         const int w = c.getWidth() / 8;
         for (int i = 0; i < 8; ++i) tiles[first + i]->setBounds (c.withX (c.getX() + i * w).withWidth (w).withSizeKeepingCentre (juce::jmin (w - 4, 124), tileH));
     };
     soundArea = r.removeFromTop (panelH);
     place (soundArea, 0);
-    r.removeFromTop (8);
+    r.removeFromTop (6);
     fxArea = r.removeFromTop (panelH);
     place (fxArea, 8);
-    r.removeFromTop (8);
+    r.removeFromTop (6);
     // other sources: two fixed rows, each with two labelled groups (XY Pad | Playing, Amp Envelope | Filter Envelope).
     // The second group starts at the same x on both rows; the chips shrink with the width instead of wrapping.
     {
@@ -545,7 +431,7 @@ void AssignPage::resized()
         static const char* names[] = { "XY Pad", "Playing", "Amp Envelope", "Filter Envelope" };
         auto textW = [&] (const juce::String& t, const juce::Font& f) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, t)); };
         std::array<std::vector<juce::TextButton*>, 4> groups;
-        for (int i = 0; i < chips.size(); ++i) groups[(size_t) chipGroup (chipSources[(size_t) i])].push_back (chips[i]);
+        for (auto* chip : chips) groups[(size_t) chipGroup (chip->source)].push_back (chip);
         auto natural = [&] (int g) { int w = 0; for (auto* b : groups[(size_t) g]) w += juce::jmax (52, textW (b->getButtonText(), font (13.0f)) + 22) + gap; return w - gap; };
         const int label0 = juce::jmax (textW (names[0], labelFont), textW (names[2], labelFont)) + labelGap;
         const int label1 = juce::jmax (textW (names[1], labelFont), textW (names[3], labelFont)) + labelGap;
@@ -571,25 +457,18 @@ void AssignPage::resized()
             }
         }
     }
-    r.removeFromTop (8);
+    r.removeFromTop (6);
     routesArea = r;
-    // the selected source's name, its display name and Add Target sit in the panel's title row (more room for the rows)
+    // the selected source's name, its display name and Show in Matrix sit in the panel's title row (more room for the rows)
     auto c = r.reduced (14, 0);
-    auto top = c.removeFromTop (34).withTrimmedTop (4);
-    c.removeFromBottom (8);
+    auto top = c.removeFromTop (32).withTrimmedTop (4);
+    c.removeFromBottom (6);
     const int titleW = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font (13.5f, true), "TARGETS")) + 12 + 28;
     top.removeFromLeft (titleW);
-    addTarget.setBounds (top.removeFromRight (130).reduced (0, 1));
+    inMatrix.setBounds (top.removeFromRight (130).reduced (0, 1));
     top.removeFromRight (10);
     nameEditor.setBounds (top.removeFromRight (220).reduced (0, 2));
     heading.setBounds (top);
-    c.removeFromTop (2);
-    captionArea = c.removeFromTop (18);
-    rowsView.setBounds (c);
-    empty.setBounds (c.reduced (20, 0));
-    const int w = c.getWidth() - (rows.size() * assignRowHeight > c.getHeight() ? rowsView.getScrollBarThickness() : 0);
-    rowsHolder.setSize (w, juce::jmax (1, rows.size() * assignRowHeight));
-    for (int i = 0; i < rows.size(); ++i) rows[i]->setBounds (0, i * assignRowHeight, w, assignRowHeight);
-    captionArea.setWidth (w);
+    table->setBounds (c);
 }
 } // namespace ui

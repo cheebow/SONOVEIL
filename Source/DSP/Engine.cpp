@@ -702,6 +702,28 @@ int Engine::activeVoiceCount() const noexcept
     return n;
 }
 
+void Engine::publishModMeters (std::atomic<float>* effective, std::atomic<int>& voiceNote) const noexcept
+{
+    const Voice* shown = nullptr; // the newest sounding voice (R6's representative), only when a route runs per voice
+    if (graph.numPolyRoutes > 0)
+        for (const auto& v : voices)
+            if (v.active && ! v.stealing && (shown == nullptr || v.poly.serial > shown->poly.serial)) shown = &v;
+    voiceNote.store (shown != nullptr ? shown->note : -1, std::memory_order_relaxed);
+    if (effective == nullptr) return;
+    const auto descriptors = params::all();
+    const auto& values = useValues ? modValues : baseValues;
+    for (int i = 0; i < graph.numRoutes; ++i)
+    {
+        const auto& r = graph.routes[(size_t) i];
+        const auto d = (size_t) r.destination;
+        if (d >= values.size()) continue;
+        float norm = toNormalised (descriptors[d], values[d]);
+        if (shown != nullptr && r.voiceSlot >= 0 && polySlotUsed[(size_t) r.voiceSlot] != 0)
+            norm = std::clamp (polyBaseNorm[(size_t) r.voiceSlot] + shown->poly.offset[(size_t) r.voiceSlot], 0.0f, 1.0f);
+        effective[d].store (norm, std::memory_order_relaxed);
+    }
+}
+
 double Engine::noteToHz (double semitones) const noexcept { return 440.0 * std::exp2 ((semitones - 69.0) / 12.0); }
 
 // ============================================================================ events

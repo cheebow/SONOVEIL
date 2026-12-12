@@ -50,7 +50,8 @@ using kit::panelContent;
 inline constexpr int kPanelHeader = kit::panelHeaderHeight;
 
 // The Kit's series LookAndFeel plus SONOVEIL's modulation ring: a thin outer ring from base + modLo to base + modHi
-// (the slider properties "modLo" / "modHi", set by HostKnob::refreshModulation).
+// (the slider properties "modLo" / "modHi", set by HostKnob::refreshModulation); the per-note (Poly) part as a second
+// arc ("modPolyLo" / "modPolyHi") and the live value as a dot ("modLive", normalised; D-090).
 class SeriesLookAndFeel final : public kit::LookAndFeel
 {
 public:

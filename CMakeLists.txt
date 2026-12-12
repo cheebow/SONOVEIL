@@ -184,6 +184,7 @@ set(SONOVEIL_SHARED_SOURCES
     Source/UI/SimpleViews.cpp
     Source/UI/Browser.cpp
     Source/UI/ModAssign.cpp
+    Source/UI/ModRoutes.cpp
     Source/UI/SavePrompt.cpp
     Source/UI/Pages.cpp Source/UI/SpacePage.cpp Source/UI/FxPage.cpp Source/UI/ModPage.cpp
     Source/PluginProcessor.cpp
@@ -277,6 +278,7 @@ if(SONOVEIL_BUILD_TESTS)
         Tests/Phase6Tests.cpp
         Tests/UiTests.cpp
         Tests/UiKitTests.cpp
+        Tests/ModUiTests.cpp
         Tests/ConcurrencyTests.cpp
         Tests/ValueTextTests.cpp
         Tests/StateSafetyTests.cpp

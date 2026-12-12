@@ -170,6 +170,8 @@ Global→Global/Poly、Poly→Polyを許可。Poly→Globalは初期は禁止、
 ### 9.2 UIとMotion
 
 ソースのドラッグ＆ドロップでノブに割当、外周リングに変調範囲、ツールチップで全割当と深さ、リアルタイム値表示。Matrixでは並び替え/検索/フィルタ/個別無効/削除/複製。LFO波形、MSEG点、Step、XYの編集。UIは音声スレッドに直接アクセスせず低頻度のスナップショットを使用。
+
+> **追記（2026-12-12、D-090。シリーズ共通モジュレーション M3）**: MODULATION は SOURCES / MATRIX のサブタブに分け、スクロールしない（表はページ送り。絞り込み: 検索・ソース・行き先の区分・Voice / Global、件数）。MACROS の TARGETS も同じ表で、同じ `modRoutes` を見せる。ノブの右クリックに、そのノブへのルート（マクロ系とモジュレーターを分けて）・量・極性・On・削除・追加・Matrix への移動を加える。リングは範囲・音ごとの範囲・いまの値（音声スレッドが書いた値。音ごとのルートはいちばん新しく弾いた音）を示す。ドラッグ中は置ける・置けないノブを示し、置けない組み合わせはルートを作らない（音ごとのソース → Global は作らない）。Mod Envelope の ADSR は作らず、MSEG にひな形を置く。データ・保存形式・DSP は変えない。
 Motionプリセット：Still, Breathe, Drift, Bloom, Ocean, Flutter, Aurora, Seasons, Stardust, Storm, Pulse, Ascend, Dissolve, Gravity, Chaos, Orbit, Tide, Rise, Morph。Speed/Motionのマクロで全体の時間尺度と深さを調整。秒/テンポ同期の区別を維持。プリセット読み込み後は自由編集。対象が存在しないルートは警告付きで未適用として保持し、勝手に別の対象へ接続しない。
 
 ## 10. Sound Morphing

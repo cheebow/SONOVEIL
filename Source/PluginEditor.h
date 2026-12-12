@@ -49,10 +49,27 @@ public:
 private:
     void timerCallback() override;
     void setStatus (const juce::String& text, bool error);
-    // ui::ModulationHost (drag a source onto a knob, rings, tooltips)
+    // ui::ModulationHost (drag a source onto a knob, rings, tooltips, the knobs' menu; D-090)
     juce::String assignModulation (const juce::String& sourceId, const juce::String& paramId) override;
-    std::pair<float, float> modulationRange (const juce::String& paramId) override { return audioProcessor.modulationRange (paramId); }
-    juce::String modulationSummary (const juce::String& paramId) override { return audioProcessor.modulationSummary (paramId); }
+    Ring modulationRing (const juce::String& paramId) override;
+    juce::String modulationSummary (const juce::String& paramId) override;
+    std::optional<float> modulationLive (const juce::String& paramId) override;
+    juce::String dropProblem (const juce::String& sourceId, const juce::String& paramId) override { return audioProcessor.routeProblemFor (sourceId, paramId); }
+    void dragOver (const juce::String& sourceId, const juce::String& paramId, const juce::String& problem) override;
+public:
+    void showKnobMenu (ui::HostKnob& knob) override;
+    // The knob's menu as it would open, and what choosing an item does (tests; showKnobMenu shows the first and runs
+    // the second with the chosen item).
+    juce::PopupMenu buildKnobMenu (ui::HostKnob& knob);
+    void applyKnobMenu (ui::HostKnob& knob, int item);
+    enum KnobMenuItem { kmReset = 1, kmType = 2, kmShowAll = 3, kmRouteBase = 1000, kmRouteStride = 20, kmAddBase = 100000 };
+    enum RouteAction { raAmount0 = 0, raAmountTyped = 8, raUni = 9, raBi = 10, raToggle = 11, raRemove = 12, raShow = 13 };
+    static constexpr float menuAmounts[8] = { -1.0f, -0.5f, -0.25f, -0.1f, 0.1f, 0.25f, 0.5f, 1.0f };
+    // Shows route `index` where it is edited (MACROS for a macro / XY / played source, else MODULATION > Matrix).
+    void showRoute (int index);
+    void refreshDragHints(); // the editor's timer (tests call it): marks the knobs a dragged source can go to
+private:
+    bool metersFresh() const;
     void refreshPresetInfo();
     void saveDialog();
     void handleNoteOn (juce::MidiKeyboardState*, int, int note, float velocity) override;
@@ -71,6 +88,10 @@ private:
     ui::kit::StatusLine status;
     int seenRoutesVersion = -1;
     int ringTicks = 0;
+    std::vector<juce::Component::SafePointer<ui::HostKnob>> modulatedKnobs; // the knobs with routes (rebuilt with the rings)
+    std::uint32_t seenMeterBlocks = 0;
+    juce::uint32 meterBlocksChangedAt = 0;  // ms: when the audio thread last wrote the meters
+    juce::String hintedDrag;                // the source being dragged, whose drop targets are marked
     juce::String shownStateMessage;
     int seenPresetGeneration = -1;
 

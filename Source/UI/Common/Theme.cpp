@@ -65,5 +65,26 @@ void SeriesLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
     ring.addCentredArc (centre.x, centre.y, rr, rr, 0.0f, startAngle + lo * (endAngle - startAngle), startAngle + hi * (endAngle - startAngle), true);
     g.setColour (tok.accentPartner.withAlpha (0.9f * alpha));
     g.strokePath (ring, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    auto angleAt = [&] (float proportion) { return startAngle + juce::jlimit (0.0f, 1.0f, proportion) * (endAngle - startAngle); };
+    // the part that moves each note on its own (Poly routes, D-090): a second arc just outside, in the accent
+    if (s.getProperties().contains ("modPolyLo"))
+    {
+        const float plo = pos + (float) s.getProperties()["modPolyLo"], phi = pos + (float) s.getProperties()["modPolyHi"];
+        juce::Path poly;
+        const float pr = radius + 5.5f;
+        poly.addCentredArc (centre.x, centre.y, pr, pr, 0.0f, angleAt (plo), juce::jmax (angleAt (phi), angleAt (plo) + 0.02f), true);
+        g.setColour (tok.accent.withAlpha (0.85f * alpha));
+        g.strokePath (poly, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    // the value sounding now (read from the audio thread: knob + every route, PS-002 R20 / R21)
+    if (s.getProperties().contains ("modLive"))
+    {
+        const float a = angleAt ((float) s.getProperties()["modLive"]) - juce::MathConstants<float>::halfPi;
+        const juce::Point<float> dot { centre.x + rr * std::cos (a), centre.y + rr * std::sin (a) };
+        g.setColour (col::text.withAlpha (alpha));
+        g.fillEllipse (dot.x - 2.6f, dot.y - 2.6f, 5.2f, 5.2f);
+        g.setColour (col::bg);
+        g.drawEllipse (dot.x - 2.6f, dot.y - 2.6f, 5.2f, 5.2f, 0.8f);
+    }
 }
 } // namespace ui

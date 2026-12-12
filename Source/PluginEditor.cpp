@@ -1,6 +1,9 @@
 #include "PluginEditor.h"
 
 #include "UI/SavePrompt.h"
+#include "UI/ModAssign.h"
+#include "UI/ModRoutes.h"
+#include "Core/ValueText.h"
 
 #include "Presets/PresetLibrary.h"
 
@@ -175,12 +178,224 @@ void SonoveilAudioProcessorEditor::setStatus (const juce::String& text, bool err
 
 juce::String SonoveilAudioProcessorEditor::assignModulation (const juce::String& sourceId, const juce::String& paramId)
 {
-    const auto error = audioProcessor.addModRoute (sourceId, paramId);
     const int s = sonoveil::mod::sourceFromId (sourceId.toStdString());
-    const auto name = s >= 0 ? juce::String (std::string (sonoveil::mod::sourceName (s))) : sourceId;
+    const auto name = s >= 0 ? ui::modui::sourceName (audioProcessor, s) : sourceId;
+    const auto dest = ui::destinationName (paramId.toStdString());
+    // an invalid combination makes no route (PS-002 R18): say why
+    auto error = audioProcessor.routeProblemFor (sourceId, paramId);
+    if (error.isEmpty()) error = audioProcessor.addModRoute (sourceId, paramId);
     if (error.isNotEmpty()) setStatus ("Not assigned: " + error, true);
-    else setStatus (name + " assigned to " + paramId + " (25 %). Edit the amount in MODULATION > Matrix; Undo removes it.", false);
+    else setStatus (name + " > " + dest + " (25 %). Right-click the knob to change or remove it; Undo takes it back.", false);
     return error;
+}
+
+ui::ModulationHost::Ring SonoveilAudioProcessorEditor::modulationRing (const juce::String& paramId)
+{
+    Ring ring;
+    const auto range = audioProcessor.modulationRange (paramId);
+    ring.lo = range.first;
+    ring.hi = range.second;
+    const auto id = paramId.toStdString();
+    for (const auto& r : audioProcessor.getModRoutes())
+    {
+        if (! r.enabled || r.destination != id || ! audioProcessor.routeIsPoly (r)) continue;
+        ring.hasPoly = true;
+        const float a = r.amount;
+        if (r.bipolar) { ring.polyLo -= std::abs (a); ring.polyHi += std::abs (a); }
+        else if (a >= 0.0f) ring.polyHi += a;
+        else ring.polyLo += a;
+    }
+    return ring;
+}
+
+juce::String SonoveilAudioProcessorEditor::modulationSummary (const juce::String& paramId)
+{
+    auto text = audioProcessor.modulationSummary (paramId);
+    if (text.isEmpty()) return text;
+    if (modulationRing (paramId).hasPoly)
+    {
+        const int note = audioProcessor.getMeterVoiceNote();
+        text << "\nThe dot shows " << (note >= 0 ? "the newest note (" + ui::modui::noteName (note) + ")" : juce::String ("no note (none is playing)"));
+    }
+    return text;
+}
+
+bool SonoveilAudioProcessorEditor::metersFresh() const
+{
+    // the audio thread wrote the meters within the last half second (else: no audio, nothing to show)
+    return seenMeterBlocks != 0 && juce::Time::getMillisecondCounter() - meterBlocksChangedAt < 500;
+}
+
+std::optional<float> SonoveilAudioProcessorEditor::modulationLive (const juce::String& paramId)
+{
+    if (! metersFresh()) return std::nullopt;
+    const auto index = sonoveil::params::indexOf (paramId.toStdString());
+    if (! index) return std::nullopt;
+    return audioProcessor.getEffectiveNormalised ((int) *index);
+}
+
+void SonoveilAudioProcessorEditor::dragOver (const juce::String& sourceId, const juce::String& paramId, const juce::String& problem)
+{
+    const int s = sonoveil::mod::sourceFromId (sourceId.toStdString());
+    const auto name = s >= 0 ? ui::modui::sourceName (audioProcessor, s) : sourceId;
+    if (problem.isEmpty()) status.show ("Drop: " + name + " > " + ui::destinationName (paramId.toStdString()) + " (25 %)", ui::kit::StatusLine::Tone::info, 3000);
+    else status.show ("! " + name + " cannot go here: " + problem, ui::kit::StatusLine::Tone::error, 4000);
+}
+
+void SonoveilAudioProcessorEditor::refreshDragHints()
+{
+    juce::String dragged;
+    if (isDragAndDropActive())
+    {
+        const auto d = getCurrentDragDescription().toString();
+        if (d.startsWith (ui::modSourceDragPrefix)) dragged = d.fromFirstOccurrenceOf (ui::modSourceDragPrefix, false, false);
+    }
+    if (dragged == hintedDrag) return;
+    hintedDrag = dragged;
+    std::vector<ui::HostKnob*> knobs;
+    ui::collectHostKnobs (*this, knobs);
+    for (auto* k : knobs)
+    {
+        if (dragged.isEmpty() || ! k->isModDestination() || ! k->isShowing() || k->getParameter() == nullptr) { k->setDragHint (0); continue; }
+        k->setDragHint (audioProcessor.routeProblemFor (dragged, k->getParameter()->getParameterID()).isEmpty() ? 1 : 2);
+    }
+}
+
+void SonoveilAudioProcessorEditor::showRoute (int index)
+{
+    const auto& routes = audioProcessor.getModRoutes();
+    if (index < 0 || index >= (int) routes.size()) return;
+    const int s = sonoveil::mod::sourceFromId (routes[(size_t) index].source);
+    showPage (true);
+    advancedPage.showRoute (index, s >= 0 && ! sonoveil::mod::isModulator (s));
+}
+
+juce::PopupMenu SonoveilAudioProcessorEditor::buildKnobMenu (ui::HostKnob& knob)
+{
+    namespace m = sonoveil::mod;
+    juce::PopupMenu menu;
+    auto* param = knob.getParameter();
+    if (param == nullptr) return menu;
+    const auto id = param->getParameterID();
+    menu.addSectionHeader (param->getName (64));
+    menu.addItem (kmReset, "Reset to default", knob.slider.onReset != nullptr);
+    menu.addItem (kmType, "Type a value...");
+    const auto& routes = audioProcessor.getModRoutes();
+    auto routeMenu = [&] (int i, bool macroLike) {
+        const auto& r = routes[(size_t) i];
+        const int base = kmRouteBase + i * kmRouteStride;
+        juce::PopupMenu sub;
+        sub.addSectionHeader ("Amount");
+        for (int a = 0; a < 8; ++a)
+            sub.addItem (base + raAmount0 + a, ui::modui::amountText (menuAmounts[a]), true, std::abs (r.amount - menuAmounts[a]) < 0.0005f);
+        sub.addItem (base + raAmountTyped, "Type an amount...  (now " + ui::modui::amountText (r.amount) + ")");
+        sub.addSectionHeader ("Polarity");
+        sub.addItem (base + raUni, "Uni (one way from the knob)", true, ! r.bipolar);
+        sub.addItem (base + raBi, "Bi (both ways around the knob)", true, r.bipolar);
+        sub.addSeparator();
+        sub.addItem (base + raToggle, "On", true, r.enabled);
+        sub.addItem (base + raRemove, "Remove");
+        sub.addItem (base + raShow, macroLike ? "Show in MACROS" : "Show in the Matrix");
+        const int s = m::sourceFromId (r.source);
+        juce::String label = (s >= 0 ? ui::modui::sourceName (audioProcessor, s) : juce::String (r.source)) + "   " + ui::modui::amountText (r.amount);
+        if (! r.via.empty()) { const int v = m::sourceFromId (r.via); label << "  x " << (v >= 0 ? ui::modui::shortSourceName (audioProcessor, v) : juce::String (r.via)); }
+        if (r.enabled && audioProcessor.routeIsPoly (r)) label << "   (each note)";
+        if (const auto problem = audioProcessor.routeProblem (i); problem.isNotEmpty()) label << "   (" << problem << ")";
+        menu.addSubMenu (label, sub);
+    };
+    // macro assignments and the other modulation: the same routes (one list), shown in two groups (PS-002 R22)
+    for (const bool macros : { true, false })
+    {
+        std::vector<int> mine;
+        for (int i = 0; i < (int) routes.size(); ++i)
+        {
+            if (routes[(size_t) i].destination != id.toStdString()) continue;
+            const int s = m::sourceFromId (routes[(size_t) i].source);
+            const bool macroLike = s >= 0 && ! m::isModulator (s);
+            if (macroLike == macros) mine.push_back (i);
+        }
+        menu.addSectionHeader (macros ? "Macros, XY and played sources" : "Modulators (LFO, MSEG, ...)");
+        if (mine.empty()) menu.addItem (-1, "None", false, false);
+        for (int i : mine) routeMenu (i, macros);
+    }
+    menu.addSeparator();
+    juce::PopupMenu add;
+    for (int k = 0; k < ui::modui::numKinds; ++k)
+    {
+        juce::PopupMenu sub;
+        for (int s : ui::modui::sourcesOf (k))
+        {
+            const auto problem = audioProcessor.routeProblemFor (juce::String (std::string (m::sourceId (s))), id);
+            juce::String text = ui::modui::sourceName (audioProcessor, s);
+            if (problem.isNotEmpty()) text << "   (" << (problem.contains ("per note") ? juce::String ("per note: not for this knob") : problem.contains ("loop") ? juce::String ("would make a loop") : problem) << ")";
+            sub.addItem (kmAddBase + s, text, problem.isEmpty());
+        }
+        add.addSubMenu (ui::modui::kindName (k), sub);
+    }
+    menu.addSubMenu ("Add modulation", add);
+    int count = 0;
+    for (const auto& r : routes) count += r.destination == id.toStdString() ? 1 : 0;
+    menu.addItem (kmShowAll, "Show this knob's routes in the Matrix" + (count > 0 ? " (" + juce::String (count) + ")" : juce::String()), count > 0);
+    return menu;
+}
+
+void SonoveilAudioProcessorEditor::applyKnobMenu (ui::HostKnob& knob, int item)
+{
+    namespace m = sonoveil::mod;
+    auto* param = knob.getParameter();
+    if (item <= 0 || param == nullptr) return;
+    const auto id = param->getParameterID();
+    if (item == kmReset) { if (knob.slider.onReset) knob.slider.onReset(); return; }
+    if (item == kmType) { knob.slider.showTextBox(); return; }
+    if (item == kmShowAll)
+    {
+        showPage (true);
+        advancedPage.tabs.setCurrentTabIndex (1);
+        if (advancedPage.modulation != nullptr) advancedPage.modulation->showDestination (id);
+        return;
+    }
+    if (item >= kmAddBase)
+    {
+        assignModulation (juce::String (std::string (m::sourceId (item - kmAddBase))), id);
+        return;
+    }
+    const int i = (item - kmRouteBase) / kmRouteStride, action = (item - kmRouteBase) % kmRouteStride;
+    auto routes = audioProcessor.getModRoutes();
+    if (i < 0 || i >= (int) routes.size() || routes[(size_t) i].destination != id.toStdString()) return;
+    auto& r = routes[(size_t) i];
+    if (action == raShow) { showRoute (i); return; }
+    if (action == raAmountTyped)
+    {
+        juce::Component::SafePointer<SonoveilAudioProcessorEditor> safe (this);
+        const auto paramId = id;
+        dialogs.askText ("Route amount", "Amount in % (-100 to 100): how far the full swing of the source moves this knob.",
+                         juce::String (r.amount * 100.0f, 1), "Set", "Cancel", [safe, i, paramId] (const juce::String& text) {
+            if (safe == nullptr) return;
+            const auto v = sonoveil::parseDecimalNumber (text.trim().trimCharactersAtEnd ("% ").toStdString());
+            auto rs = safe->audioProcessor.getModRoutes();
+            if (! v || i >= (int) rs.size() || rs[(size_t) i].destination != paramId.toStdString()) return;
+            rs[(size_t) i].amount = juce::jlimit (-1.0f, 1.0f, (float) *v / 100.0f);
+            if (const auto e = safe->audioProcessor.editModRoutes (rs); e.isNotEmpty()) safe->setStatus ("Route not changed: " + e, true);
+        }, "Amount");
+        return;
+    }
+    if (action >= raAmount0 && action < raAmount0 + 8) r.amount = menuAmounts[action - raAmount0];
+    else if (action == raUni) r.bipolar = false;
+    else if (action == raBi) r.bipolar = true;
+    else if (action == raToggle) r.enabled = ! r.enabled;
+    else if (action == raRemove) routes.erase (routes.begin() + i);
+    else return;
+    if (const auto e = audioProcessor.editModRoutes (routes); e.isNotEmpty()) setStatus ("Route not changed: " + e, true);
+    knob.refreshModulation();
+}
+
+void SonoveilAudioProcessorEditor::showKnobMenu (ui::HostKnob& knob)
+{
+    juce::Component::SafePointer<ui::HostKnob> safe (&knob);
+    juce::Component::SafePointer<SonoveilAudioProcessorEditor> self (this);
+    ui::kit::showMenu (buildKnobMenu (knob), knob, [safe, self] (int result) {
+        if (safe != nullptr && self != nullptr) self->applyKnobMenu (*safe, result);
+    }, juce::PopupMenu::Options().withTargetComponent (&knob.slider));
 }
 
 void SonoveilAudioProcessorEditor::showMidiOnKeyboard()
@@ -201,13 +416,30 @@ void SonoveilAudioProcessorEditor::timerCallback()
     if (advancedPage.isVisible()) advancedPage.refresh();
     // rings and "Modulation:" tooltips: at once when the routes change, and twice a second for knobs that
     // were not in the tree then (another tab) or were created since (an FX slot, an engine editor)
+    if (const auto blocks = audioProcessor.getMeterBlocks(); blocks != seenMeterBlocks)
+    {
+        seenMeterBlocks = blocks;
+        meterBlocksChangedAt = juce::Time::getMillisecondCounter();
+    }
     if (const int rv = audioProcessor.routesVersion.load(); rv != seenRoutesVersion || ++ringTicks >= 15)
     {
         seenRoutesVersion = rv;
         ringTicks = 0;
-        ui::refreshModulationRings (*this);
+        std::vector<ui::HostKnob*> knobs;
+        ui::collectHostKnobs (*this, knobs);
+        modulatedKnobs.clear();
+        for (auto* k : knobs)
+        {
+            k->refreshModulation();
+            if (k->isModulated()) modulatedKnobs.emplace_back (k);
+        }
         simplePage.refreshAssigned (audioProcessor.getModRoutes());
+        simplePage.refreshGrips();
     }
+    else
+        for (auto& k : modulatedKnobs) // the live dots (PS-002 R20 / R21), only the knobs with routes that show
+            if (k != nullptr && k->isShowing()) k->refreshLive();
+    refreshDragHints();
     if (simplePage.isVisible()) { simplePage.space.refresh(); simplePage.motion.refresh(); simplePage.fx.refresh(); }
     header.setMeter (audioProcessor.getPeak (0), audioProcessor.getPeak (1));
 

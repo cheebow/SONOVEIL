@@ -153,6 +153,29 @@ int ownerNode (std::string_view parameterId)
     return -1;
 }
 
+std::array<bool, numSources> polyNodes (const Context& ctx)
+{
+    std::array<bool, numSources> poly {};
+    for (int n = 0; n < numSources; ++n)
+    {
+        if (isPerNote (n)) poly[(size_t) n] = true;
+        else if (hasScope (n)) poly[(size_t) n] = ctx.polyScope[(size_t) n];
+    }
+    for (int pass = 0; pass < numMaths; ++pass) // a Math input may be another Math node: at most numMaths steps
+    {
+        bool changed = false;
+        for (int m = 0; m < numMaths; ++m)
+        {
+            auto& p = poly[(size_t) (math1 + m)];
+            if (p) continue;
+            for (int in : { ctx.mathA[(size_t) m], ctx.mathB[(size_t) m] })
+                if (in >= 0 && in < numSources && poly[(size_t) in]) { p = true; changed = true; }
+        }
+        if (! changed) break;
+    }
+    return poly;
+}
+
 std::string compile (std::span<const Route> routes, CompiledGraph& out) { return compile (routes, Context {}, out); }
 
 std::string compile (std::span<const Route> routes, const Context& ctx, CompiledGraph& out)

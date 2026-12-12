@@ -34,8 +34,11 @@ inline constexpr int XL = kit::knobSize::XL;               // only the Simple pa
 inline constexpr int textH = kit::knobSize::textHeight;   // caption above (15) + value below (16)
 } // namespace knobSize
 
+class HostKnob;
+
 // Product adapter for modulation editing on knobs (SPEC 9.2, COMMON_ARCHITECTURE: the common UI only
-// sees this interface). An ancestor component (the editor) implements it.
+// sees this interface). An ancestor component (the editor) implements it. Every entrance edits the one route list
+// (the processor's modRoutes, D-090).
 class ModulationHost
 {
 public:
@@ -43,10 +46,25 @@ public:
     // Drop of a modulation source (drag description "modsrc:<sourceId>") on a parameter. Returns an
     // error text, or empty when the route was added.
     virtual juce::String assignModulation (const juce::String& sourceId, const juce::String& paramId) = 0;
-    // Normalised range the routes can move the parameter by (lo <= 0 <= hi), for the ring on the knob.
-    virtual std::pair<float, float> modulationRange (const juce::String& paramId) = 0;
+    // What the routes do to the parameter, normalised, for the ring on the knob: the range of every enabled route
+    // (lo <= 0 <= hi) and the part of it that moves each note by itself (Poly routes).
+    struct Ring
+    {
+        float lo = 0.0f, hi = 0.0f;
+        bool hasPoly = false;
+        float polyLo = 0.0f, polyHi = 0.0f;
+    };
+    virtual Ring modulationRing (const juce::String& paramId) = 0;
     // One line per route ("LFO 1  +25 %"), for the tooltip.
     virtual juce::String modulationSummary (const juce::String& paramId) = 0;
+    // The value sounding now (normalised), read from the audio thread; nothing when it is not known (no audio).
+    virtual std::optional<float> modulationLive (const juce::String& paramId) = 0;
+    // Why the source cannot be dropped on the parameter (empty: it can). Shown while dragging; nothing is added.
+    virtual juce::String dropProblem (const juce::String& sourceId, const juce::String& paramId) = 0;
+    // A drag entered a knob (problem as dropProblem): the host may say what a drop would do.
+    virtual void dragOver (const juce::String& sourceId, const juce::String& paramId, const juce::String& problem) { juce::ignoreUnused (sourceId, paramId, problem); }
+    // Right-click on a destination knob: the knob's menu (reset, type a value, its routes, add, ...).
+    virtual void showKnobMenu (HostKnob& knob) = 0;
 };
 inline constexpr const char* modSourceDragPrefix = "modsrc:";
 
@@ -56,34 +74,49 @@ inline constexpr const char* modSourceDragPrefix = "modsrc:";
 std::optional<float> parseParameterText (const juce::String& text, const juce::RangedAudioParameter& p);
 
 // Knob attached to a host (APVTS) parameter. Begin/end gestures are sent by the attachment.
-// Accepts modulation sources dropped on it and shows the modulation range as an outer ring.
+// A modulatable parameter's knob (the registry's `modulatable`) accepts modulation sources dropped on it, shows the
+// modulation range, the per-note part and the live value as an outer ring, and has the modulation menu on the right
+// button (the Kit's two items first; the Kit's slider menu has no way to add items: a Kit gap, M4).
 class HostKnob final : public Knob, public juce::DragAndDropTarget, public juce::SettableTooltipClient
 {
 public:
     HostKnob (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, const juce::String& caption);
+    ~HostKnob() override;
     void refreshModulation();               // ring + tooltip from the ModulationHost ancestor
+    void refreshLive();                     // the live dot only (the editor's timer, while modulated and showing)
+    bool isModulated() const noexcept { return modulated; }
+    bool isModDestination() const noexcept { return modDestination; }
     juce::RangedAudioParameter* getParameter() const noexcept { return param; }
     bool isInterestedInDragSource (const SourceDetails&) override;
-    void itemDragEnter (const SourceDetails&) override { dropHighlight = true; repaint(); }
-    void itemDragExit (const SourceDetails&) override { dropHighlight = false; repaint(); }
+    void itemDragEnter (const SourceDetails&) override;
+    void itemDragExit (const SourceDetails&) override;
     void itemDropped (const SourceDetails&) override;
     void paintOverChildren (juce::Graphics&) override;
+    // While a source is dragged anywhere in the editor: 1 = a drop here would add a route, 2 = it would not, 0 = no drag.
+    void setDragHint (int hint);
+    int getDragHint() const noexcept { return dragHint; }
     // A macro nothing is assigned to (Simple page): dimmed, not turned by the mouse, a click calls
     // onUnassignedClick. The parameter stays attached (host automation still shows).
     void setUnassigned (bool unassigned);
     bool isUnassigned() const noexcept { return unassigned; }
     std::function<void()> onUnassignedClick;
+    void mouseDown (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void showStandardMenu();                // the Kit's items only (no ModulationHost above)
 
 private:
     juce::RangedAudioParameter* param = nullptr;
     std::unique_ptr<juce::SliderParameterAttachment> attachment;
     juce::String baseTooltip;
-    bool dropHighlight = false;
+    bool modDestination = false, modulated = false;
+    int dropState = 0;                      // a drag over this knob: 1 = would add, 2 = would not
+    int dragHint = 0;
     bool unassigned = false;
 };
 // Calls refreshModulation() on every HostKnob below `root` (after routes changed).
 void refreshModulationRings (juce::Component& root);
+// Every HostKnob below `root` (shown or not).
+void collectHostKnobs (juce::Component& root, std::vector<HostKnob*>& out);
 
 // Creates the right control for a registry parameter (choice -> combo, toggle -> toggle, else knob).
 std::unique_ptr<juce::Component> makeControl (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, const juce::String& caption);

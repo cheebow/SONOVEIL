@@ -214,6 +214,18 @@ static int writeSnapshots (const juce::File& dir, float scale)
     if (adv.modulation != nullptr) { adv.modulation->refresh(); adv.modulation->select (sonoveil::mod::lfo2); } // (the editor's timer does this while showing)
     play (60);
     save ("advanced_modulation_motion.png"); // MODULATION with a Motion preset's routes
+    if (adv.modulation != nullptr)
+    {
+        // the Matrix sub-tab (D-090): every route in pages, with the filters
+        adv.modulation->showView (ui::ModPage::viewMatrix);
+        adv.modulation->matrixTable().clearFilters();
+        save ("advanced_modulation_matrix.png");
+        const auto bounds = ed->getBounds();
+        ed->setSize (SonoveilAudioProcessorEditor::minWidth, SonoveilAudioProcessorEditor::minHeight);
+        save ("advanced_modulation_matrix-min.png");
+        ed->setBounds (bounds);
+        adv.modulation->showView (ui::ModPage::viewSources);
+    }
     adv.tabs.setCurrentTabIndex (4);
     if (adv.fx != nullptr)
     {
@@ -288,7 +300,12 @@ static int writeSnapshots (const juce::File& dir, float scale)
         auto r2 = r;
         r2.destination = "layer.a.filter.cutoff";
         r2.curve = sonoveil::mod::sCurve;
-        proc.setModRoutes ({ r, r2 });
+        auto r3 = r;
+        r3.source = "velocity"; // per note: the inner ring on the cutoff knob
+        r3.destination = "layer.a.filter.cutoff";
+        r3.amount = 0.4f;
+        r3.curve = sonoveil::mod::linear;
+        proc.setModRoutes ({ r, r2, r3 });
         adv.tabs.setCurrentTabIndex (5);
         adv.refresh();
         if (adv.assign != nullptr) { adv.assign->refresh(); adv.assign->selectSource (sonoveil::mod::macroSound1 + 4); }
@@ -304,6 +321,19 @@ static int writeSnapshots (const juce::File& dir, float scale)
         adv.refresh();
         ui::refreshModulationRings (*ed);
         save ("advanced_layers_rings.png");
+        // while a source is dragged: the knobs it can go to are outlined (an LFO on LAYERS; velocity on SPACE: none)
+        for (const auto& [tab, source, file] : { std::tuple<int, const char*, const char*> { 0, "lfo1", "drag_hint_layers.png" }, { 3, "velocity", "drag_hint_space.png" } })
+        {
+            adv.tabs.setCurrentTabIndex (tab);
+            adv.refresh();
+            std::vector<ui::HostKnob*> knobs;
+            ui::collectHostKnobs (*ed, knobs);
+            for (auto* k : knobs)
+                if (k->isModDestination() && k->getParameter() != nullptr)
+                    k->setDragHint (proc.routeProblemFor (source, k->getParameter()->getParameterID()).isEmpty() ? 1 : 2);
+            save (file);
+            for (auto* k : knobs) k->setDragHint (0);
+        }
     }
     return 0;
 }

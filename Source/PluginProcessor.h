@@ -160,6 +160,26 @@ public:
     // Normalised range the enabled routes can move a parameter by, and a readable list of them.
     std::pair<float, float> modulationRange (const juce::String& paramId) const;
     juce::String modulationSummary (const juce::String& paramId) const;
+    // ---- route editing for every entrance (D-090: MODULATION, MACROS, the knobs' menu, drops; one list, modRoutes)
+    // Replaces the routes as one undo step (none when they do not compile: the error is returned, nothing changes).
+    juce::String editModRoutes (std::vector<sonoveil::mod::Route> routes);
+    // Why `sourceId` -> `paramId` cannot be added now (empty: it can): unknown, not modulatable, Poly -> Global,
+    // a cycle, 128 routes. Checked against the current routes and modulator settings (message thread).
+    juce::String routeProblemFor (const juce::String& sourceId, const juce::String& paramId) const;
+    // Why route `index` does nothing now (empty: it runs): off, would not compile (cycle, Poly -> Global), its layer
+    // or FX slot is off or empty. For the lists (PS-002 R23).
+    juce::String routeProblem (int index) const;
+    // The route runs per voice (its source or via is Poly with the current modulator settings).
+    bool routeIsPoly (const sonoveil::mod::Route& r) const;
+    // Live values (audio thread -> UI, PS-002 R21): the normalised value a modulated destination had at the end of
+    // the last block, and the note of the voice shown for per-voice destinations (-1: none). meterBlocks counts the
+    // blocks (no new blocks: the values are old).
+    float getEffectiveNormalised (int registryIndex) const noexcept
+    {
+        return registryIndex >= 0 && (size_t) registryIndex < numEffectiveMeters ? effectiveMeters[(size_t) registryIndex].load (std::memory_order_relaxed) : 0.0f;
+    }
+    int getMeterVoiceNote() const noexcept { return meterVoiceNote.load (std::memory_order_relaxed); }
+    std::uint32_t getMeterBlocks() const noexcept { return meterBlocks.load (std::memory_order_relaxed); }
     std::atomic<bool> snapParameters { false };           // set by a preset / state load: no parameter glide for the next block
     std::atomic<int> routesVersion { 0 };                  // incremented when the routes change
     // Current Global value of every modulation source (audio thread -> UI), natural range.
@@ -227,6 +247,10 @@ private:
     juce::String modError;
     std::vector<float> currentValues() const;
     std::vector<std::atomic<float>*> rawValues;
+    std::unique_ptr<std::atomic<float>[]> effectiveMeters; // registry order (constructor; written by the audio thread)
+    size_t numEffectiveMeters = 0;
+    std::atomic<int> meterVoiceNote { -1 };
+    std::atomic<std::uint32_t> meterBlocks { 0 };
     std::atomic<float>* outputGainDb = nullptr;
     std::atomic<float>* presetLevelDb = nullptr; // the sound's level trim (D-088): one gain together with OUT
     float outputMinDb = -60.0f;                  // OUT's lower end, shown as -inf dB: silence

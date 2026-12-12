@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <limits>
 #include <cstdint>
 #include <span>
@@ -88,6 +89,12 @@ public:
     void process (float* outL, float* outR, int numSamples, std::span<const MidiEvent> events) noexcept;
 
     int activeVoiceCount() const noexcept;
+    // Modulation meters for the knobs' rings (PS-002 R21, D-090): after process(), the value each destination of the
+    // graph had at the end of the block, normalised 0..1, into effective[registry index]; only the destinations of
+    // the graph are written. A per-voice destination with Poly routes shows the newest sounding voice (its note goes to
+    // voiceNote; -1 = no voice, then the value without the per-voice part). Reads only: the sound, the order of the
+    // computation and the states do not change. No allocation, no lock.
+    void publishModMeters (std::atomic<float>* effective, std::atomic<int>& voiceNote) const noexcept;
     // FX structure (non-RT). buildFx: synchronous, no audio may run (prepare, offline tools, tests).
     // requestFx: concurrent with process(); also deletes units the audio thread has retired.
     static FxTypes fxTypesFrom (std::span<const float> values);

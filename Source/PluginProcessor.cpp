@@ -173,6 +173,8 @@ SonoveilAudioProcessor::SonoveilAudioProcessor()
     for (int s = 0; s < sonoveil::fx::numSlots; ++s)
         slotTypes->type[(size_t) s].store (apvts.getRawParameterValue (str (sonoveil::fx::slotParamId (s, "type"))));
     paramValues.assign (rawValues.size(), 0.0f);
+    effectiveMeters = std::make_unique<std::atomic<float>[]> (rawValues.size());
+    numEffectiveMeters = rawValues.size();
     {
         auto index = [] (const std::string& id) { const auto i = sonoveil::params::indexOf (id); return i ? (int) *i : -1; };
         for (size_t l = 0; l < 4; ++l)
@@ -877,16 +879,7 @@ juce::String SonoveilAudioProcessor::addModRoute (const juce::String& sourceId, 
     r.amount = 0.25f;
     r.bipolar = m::defaultRouteBipolar (s);
     routes.push_back (r);
-    juce::MemoryBlock before;
-    getStateInformation (before);
-    const auto error = setModRoutes (std::move (routes));
-    if (error.isEmpty())
-    {
-        juce::MemoryBlock after;
-        getStateInformation (after);
-        restoreForUndo (before, after);
-    }
-    return error;
+    return editModRoutes (std::move (routes));
 }
 
 std::pair<float, float> SonoveilAudioProcessor::modulationRange (const juce::String& paramId) const
@@ -919,10 +912,109 @@ juce::String SonoveilAudioProcessor::modulationSummary (const juce::String& para
             const int v = sonoveil::mod::sourceFromId (r.via);
             line << "  via " << (v >= 0 ? str (sonoveil::mod::sourceName (v)) : juce::String (r.via));
         }
+        if (r.enabled && routeIsPoly (r)) line << "  (each note)";
         if (! r.enabled) line << "  (off)";
         lines.add (line);
     }
     return lines.joinIntoString ("\n");
+}
+
+juce::String SonoveilAudioProcessor::editModRoutes (std::vector<sonoveil::mod::Route> routes)
+{
+    const ModelChange change (*this);
+    {
+        // nothing to do (or nothing that would compile): no undo step
+        sonoveil::mod::CompiledGraph check;
+        if (const auto error = sonoveil::mod::compile (routes, modContext(), check); ! error.empty()) return juce::String (error);
+    }
+    juce::MemoryBlock before;
+    getStateInformation (before);
+    const auto error = setModRoutes (std::move (routes));
+    if (error.isEmpty())
+    {
+        juce::MemoryBlock after;
+        getStateInformation (after);
+        if (! (before == after)) restoreForUndo (before, after);
+    }
+    return error;
+}
+
+juce::String SonoveilAudioProcessor::routeProblemFor (const juce::String& sourceId, const juce::String& paramId) const
+{
+    namespace m = sonoveil::mod;
+    const int s = m::sourceFromId (sourceId.toStdString());
+    if (s < 0) return "unknown source " + sourceId;
+    const auto* d = sonoveil::params::find (paramId.toStdString());
+    if (d == nullptr) return "unknown destination " + paramId;
+    if (! d->modulatable) return str (d->name) + " cannot be modulated";
+    int enabled = 0;
+    for (const auto& r : modRoutes) enabled += r.enabled ? 1 : 0;
+    if (enabled >= m::maxRoutes) return "all " + juce::String (m::maxRoutes) + " routes are in use";
+    auto routes = modRoutes;
+    m::Route r;
+    r.source = sourceId.toStdString();
+    r.destination = paramId.toStdString();
+    r.amount = 0.25f;
+    routes.push_back (r);
+    m::CompiledGraph check;
+    const auto context = modContext();
+    if (const auto error = m::compile (routes, context, check); ! error.empty())
+    {
+        // the common cases in words
+        if (routeIsPoly (r) && m::voiceSlot ((int) *sonoveil::params::indexOf (r.destination)) < 0)
+            return str (m::sourceName (s)) + " is per note (Poly): it can only move per-note knobs (layer level, pan, pitch, filter, oscillator, FM, wavetable, noise), not " + str (d->name);
+        if (juce::String (error).startsWith ("modulation cycle")) return "this would make a loop (" + juce::String (error) + ")";
+        return juce::String (error);
+    }
+    return {};
+}
+
+bool SonoveilAudioProcessor::routeIsPoly (const sonoveil::mod::Route& r) const
+{
+    namespace m = sonoveil::mod;
+    const auto poly = m::polyNodes (modContext());
+    const int s = m::sourceFromId (r.source), v = r.via.empty() ? -1 : m::sourceFromId (r.via);
+    return (s >= 0 && poly[(size_t) s]) || (v >= 0 && poly[(size_t) v]);
+}
+
+juce::String SonoveilAudioProcessor::routeProblem (int index) const
+{
+    namespace m = sonoveil::mod;
+    if (index < 0 || index >= (int) modRoutes.size()) return {};
+    const auto& r = modRoutes[(size_t) index];
+    {
+        // would it run? (the route enabled, the others as they are)
+        auto routes = modRoutes;
+        routes[(size_t) index].enabled = true;
+        m::CompiledGraph check;
+        if (const auto error = m::compile (routes, modContext(), check); ! error.empty())
+        {
+            const juce::String e (error);
+            if (e.contains ("Poly -> Global")) return "per-note source on a global knob";
+            if (e.startsWith ("modulation cycle")) return "loop";
+            if (e.startsWith ("unknown")) return e;
+            if (! r.enabled) return "off (" + e + ")";
+            return e;
+        }
+    }
+    if (! r.enabled) return "off";
+    // runs, but the destination is silent now
+    const juce::String dest (r.destination);
+    if (dest.startsWith ("layer.") && dest.length() > 7)
+    {
+        const auto layer = dest.substring (0, 7); // "layer.a"
+        if (auto* on = apvts.getRawParameterValue (layer + ".enabled"); on != nullptr && on->load() < 0.5f)
+            return "Layer " + layer.substring (6).toUpperCase() + " is off";
+    }
+    if (dest.startsWith ("fx."))
+        for (int slot = 0; slot < sonoveil::fx::numSlots; ++slot)
+        {
+            const auto typeId = juce::String (sonoveil::fx::slotParamId (slot, "type"));
+            if (! dest.startsWith (typeId.dropLastCharacters (4))) continue;
+            if (auto* t = apvts.getRawParameterValue (typeId); t != nullptr && juce::roundToInt (t->load()) == 0) return "FX slot is empty";
+            break;
+        }
+    return {};
 }
 
 sonoveil::mod::Context SonoveilAudioProcessor::modContext() const
@@ -1263,6 +1355,8 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     }
     activeVoices.store (engine.activeVoiceCount(), std::memory_order_relaxed);
     for (int s = 0; s < sonoveil::mod::numSources; ++s) sourceMeters[(size_t) s].store (engine.getSourceValue (s), std::memory_order_relaxed);
+    engine.publishModMeters (effectiveMeters.get(), meterVoiceNote); // the rings' live values (reads only, D-090)
+    meterBlocks.fetch_add (1, std::memory_order_relaxed);
 
     // Output gain (smoothed) and safety stage. Real code path, exercised by tests.
     // Order (D-088): engine (layers -> every FX bus, a Master Limiter included -> Space Designer) -> Preset Level x OUT (one
