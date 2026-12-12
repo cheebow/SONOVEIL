@@ -149,9 +149,14 @@ void HostKnob::refreshModulation()
     if (had || hadPoly || props.contains ("modLo")) slider.repaint();
 }
 
-void HostKnob::refreshLive()
+void HostKnob::refreshLive() { refreshLive (juce::Time::getMillisecondCounter()); }
+
+bool HostKnob::isLiveShown() const { return slider.getProperties().contains ("modLive"); }
+
+void HostKnob::refreshLive (juce::uint32 nowMs)
 {
     if (param == nullptr) return;
+    if (nowMs == 0) nowMs = 1;
     auto& props = slider.getProperties();
     if (! modulated)
     {
@@ -160,7 +165,8 @@ void HostKnob::refreshLive()
     }
     auto* host = findParentComponentOfClass<ModulationHost>();
     const auto live = host != nullptr ? host->modulationLive (param->getParameterID()) : std::nullopt;
-    if (! live.has_value())
+    if (live.has_value() && (host->modulationNoteSounds() || std::abs (*live - param->getValue()) >= 0.002f)) liveMovedAt = nowMs;
+    if (! live.has_value() || liveMovedAt == 0 || nowMs - liveMovedAt >= 300)
     {
         if (props.contains ("modLive")) { props.remove ("modLive"); slider.repaint(); }
         return;
@@ -344,8 +350,11 @@ void HostKnob::paintOverChildren (juce::Graphics& g)
         // the value sounding now stays visible on top of a handle
         if (slider.getProperties().contains ("modLive"))
         {
+            const auto dot = juce::Rectangle<float> (4.4f, 4.4f).withCentre (geometry.pointAt ((float) slider.getProperties()["modLive"]));
+            g.setColour (col::bg);
+            g.fillEllipse (dot.expanded (1.0f));
             g.setColour (col::text);
-            g.fillEllipse (juce::Rectangle<float> (4.4f, 4.4f).withCentre (geometry.pointAt ((float) slider.getProperties()["modLive"])));
+            g.fillEllipse (dot);
         }
     }
     const auto box = slider.getBounds().toFloat().reduced (1.0f);

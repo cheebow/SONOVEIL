@@ -82,8 +82,12 @@ void SeriesLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
         const float a = angleAt ((float) s.getProperties()["modLive"]) - juce::MathConstants<float>::halfPi;
         const juce::Point<float> dot { centre.x + rr * std::cos (a), centre.y + rr * std::sin (a) };
         // a small filled dot (not a handle: the handles, PS-002 R31, are larger rings drawn by HostKnob)
+        // with a rim of the background, so that it shows on the arc and on a handle (PS-002 R20)
+        const auto box = juce::Rectangle<float> (4.4f, 4.4f).withCentre (dot);
+        g.setColour (col::bg);
+        g.fillEllipse (box.expanded (1.0f));
         g.setColour (col::text.withAlpha (alpha));
-        g.fillEllipse (juce::Rectangle<float> (4.4f, 4.4f).withCentre (dot));
+        g.fillEllipse (box);
     }
 }
 } // namespace ui

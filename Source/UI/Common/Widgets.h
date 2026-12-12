@@ -59,6 +59,8 @@ public:
     virtual juce::String modulationSummary (const juce::String& paramId) = 0;
     // The value sounding now (normalised), read from the audio thread; nothing when it is not known (no audio).
     virtual std::optional<float> modulationLive (const juce::String& paramId) = 0;
+    // A note sounds now (the live dot of a knob shows while a note sounds or the value is off the knob's, PS-002 R20).
+    virtual bool modulationNoteSounds() { return false; }
     // Why the source cannot be dropped on the parameter (empty: it can). Shown while dragging; nothing is added.
     virtual juce::String dropProblem (const juce::String& sourceId, const juce::String& paramId) = 0;
     // A drag entered a knob (problem as dropProblem): the host may say what a drop would do.
@@ -97,6 +99,10 @@ public:
     ~HostKnob() override;
     void refreshModulation();               // ring + tooltip from the ModulationHost ancestor
     void refreshLive();                     // the live dot only (the editor's timer, while modulated and showing)
+    // The dot shows while the audio runs (modulationLive has a value) and something moves the value (a note sounds, or
+    // the value is off the knob's), held 0.3 s so that it does not blink at a zero crossing (PS-002 R20). Tests pass a time.
+    void refreshLive (juce::uint32 nowMs);
+    bool isLiveShown() const;
     bool isModulated() const noexcept { return modulated; }
     bool isModDestination() const noexcept { return modDestination; }
     juce::RangedAudioParameter* getParameter() const noexcept { return param; }
@@ -152,6 +158,7 @@ private:
     std::vector<ModulationHost::Handle> shownHandles;
     int hoverRoute = -1, dragRoute = -1;
     float dragAmount = 0.0f, dragLastDy = 0.0f;
+    juce::uint32 liveMovedAt = 0;           // when the live value last moved (0: not yet)
 };
 // Calls refreshModulation() on every HostKnob below `root` (after routes changed).
 void refreshModulationRings (juce::Component& root);

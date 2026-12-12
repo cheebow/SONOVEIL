@@ -73,6 +73,9 @@ public:
     // Shows route `index` where it is edited (MACROS for a macro / XY / played source, else MODULATION > Matrix).
     void showRoute (int index);
     void refreshDragHints(); // the editor's timer (tests call it): marks the knobs a dragged source can go to
+    // The time now and whether the audio thread wrote the meters since the last look (the timer; tests pass a time).
+    void updateMeterClock (juce::uint32 nowMs);
+    bool modulationNoteSounds() override;
 private:
     sonoveil::mod::Route handleDragRoute; // the route a ring handle's drag holds (handleDragIndex < 0: no drag)
     int handleDragIndex = -1;
@@ -97,7 +100,9 @@ private:
     int ringTicks = 0;
     std::vector<juce::Component::SafePointer<ui::HostKnob>> modulatedKnobs; // the knobs with routes (rebuilt with the rings)
     std::uint32_t seenMeterBlocks = 0;
-    juce::uint32 meterBlocksChangedAt = 0;  // ms: when the audio thread last wrote the meters
+    juce::uint32 meterBlocksChangedAt = 0;  // ms: when the audio thread last wrote the meters (0: not since the editor opened)
+    juce::uint32 meterNow = 0;              // ms: the time of the last updateMeterClock
+    bool meterBlocksSeen = false;
     juce::String hintedDrag;                // the source being dragged, whose drop targets are marked
     juce::String shownStateMessage;
     int seenPresetGeneration = -1;

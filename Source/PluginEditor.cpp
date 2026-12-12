@@ -276,11 +276,26 @@ juce::String SonoveilAudioProcessorEditor::modulationSummary (const juce::String
     return text;
 }
 
+void SonoveilAudioProcessorEditor::updateMeterClock (juce::uint32 nowMs)
+{
+    meterNow = nowMs == 0 ? 1 : nowMs; // (0 means "never")
+    const auto blocks = audioProcessor.getMeterBlocks();
+    if (! meterBlocksSeen || blocks != seenMeterBlocks)
+    {
+        // the first look only takes the count: blocks counted before the editor opened are not "the audio runs now"
+        if (meterBlocksSeen) meterBlocksChangedAt = meterNow;
+        meterBlocksSeen = true;
+        seenMeterBlocks = blocks;
+    }
+}
+
 bool SonoveilAudioProcessorEditor::metersFresh() const
 {
     // the audio thread wrote the meters within the last half second (else: no audio, nothing to show)
-    return seenMeterBlocks != 0 && juce::Time::getMillisecondCounter() - meterBlocksChangedAt < 500;
+    return meterBlocksChangedAt != 0 && meterNow - meterBlocksChangedAt < 500;
 }
+
+bool SonoveilAudioProcessorEditor::modulationNoteSounds() { return audioProcessor.activeVoices.load (std::memory_order_relaxed) > 0; }
 
 std::optional<float> SonoveilAudioProcessorEditor::modulationLive (const juce::String& paramId)
 {
@@ -472,11 +487,7 @@ void SonoveilAudioProcessorEditor::timerCallback()
     if (advancedPage.isVisible()) advancedPage.refresh();
     // rings and "Modulation:" tooltips: at once when the routes change, and twice a second for knobs that
     // were not in the tree then (another tab) or were created since (an FX slot, an engine editor)
-    if (const auto blocks = audioProcessor.getMeterBlocks(); blocks != seenMeterBlocks)
-    {
-        seenMeterBlocks = blocks;
-        meterBlocksChangedAt = juce::Time::getMillisecondCounter();
-    }
+    updateMeterClock (juce::Time::getMillisecondCounter());
     if (const int rv = audioProcessor.routesVersion.load(); rv != seenRoutesVersion || ++ringTicks >= 15)
     {
         seenRoutesVersion = rv;

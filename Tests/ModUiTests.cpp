@@ -462,6 +462,68 @@ public:
             }
         }
 
+        beginTest ("the live dot: only while the audio runs and something moves the value (a note, or the value off the knob's); held 0.3 s");
+        {
+            SonoveilAudioProcessor p;
+            prepare (p);
+            std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+            auto& ed = *dynamic_cast<SonoveilAudioProcessorEditor*> (e.get());
+            ed.showPage (true);
+            ed.getAdvancedPage().tabs.setCurrentTabIndex (3); // SPACE: Global knobs (moved also without a note)
+            std::vector<ui::HostKnob*> knobs;
+            collect (ed, knobs);
+            ui::HostKnob* knob = nullptr;
+            for (auto* k : knobs)
+                if (knob == nullptr && k->getParameter() != nullptr && k->isModDestination() && k->getParameter()->getParameterID().startsWith ("space."))
+                    knob = k;
+            expect (knob != nullptr, "a SPACE knob");
+            if (knob != nullptr)
+            {
+                const auto id = knob->getParameter()->getParameterID().toStdString();
+                expectEquals (p.editModRoutes ({ route ("modWheel", id, 0.5f) }), juce::String());
+                knob->refreshModulation();
+                juce::AudioBuffer<float> buffer (2, 256);
+                const auto block = [&] (juce::MidiBuffer midi) { buffer.clear(); p.processBlock (buffer, midi); };
+                juce::uint32 now = 1000;
+                const auto look = [&] { ed.updateMeterClock (now); knob->refreshLive (now); return knob->isLiveShown(); };
+                expect (! look(), "no audio: no dot");
+                block ({});
+                now += 40;
+                expect (! look(), "the audio runs, but nothing moves the value");
+                {
+                    juce::MidiBuffer on;
+                    on.addEvent (juce::MidiMessage::noteOn (1, 60, 1.0f), 0);
+                    block (on);
+                }
+                now += 40;
+                expect (look(), "a note sounds");
+                now += 600;
+                expect (! look(), "the audio stopped");
+                {
+                    juce::MidiBuffer off;
+                    off.addEvent (juce::MidiMessage::allSoundOff (1), 0);
+                    off.addEvent (juce::MidiMessage::controllerEvent (1, 1, 127), 1);
+                    block (off);
+                }
+                for (int i = 0; i < 800 && p.activeVoices.load() > 0; ++i) block ({});
+                for (int i = 0; i < 40; ++i) block ({});
+                expectEquals (p.activeVoices.load(), 0);
+                now += 40;
+                expect (look(), "no note, the wheel up: the value is off the knob's");
+                {
+                    juce::MidiBuffer wheel;
+                    wheel.addEvent (juce::MidiMessage::controllerEvent (1, 1, 0), 0);
+                    block (wheel);
+                }
+                for (int i = 0; i < 200; ++i) block ({}); // (past the route's smoothing)
+                now += 40;
+                expect (look(), "held 0.3 s");
+                block ({});
+                now += 400;
+                expect (! look(), "then gone");
+            }
+        }
+
         beginTest ("MSEG shapes: an ADSR template writes the MSEG's own points and sustain; undo takes it back");
         {
             SonoveilAudioProcessor p;
