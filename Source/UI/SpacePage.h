@@ -136,12 +136,12 @@ public:
     void visibilityChanged() override;
     std::function<void (const juce::String&, bool)> onStatus;
     void refreshNow(); // one UI update (the timer calls it while shown; snapshots call it directly)
+    void selectBand (int band); // which band's controls are shown (the view only)
 
 private:
     void timerCallback() override;
     SonoveilAudioProcessor& proc;
     const ThemeTokens& tok;
-    void selectBand (int band);
     SpacePresetBox presets;
     juce::TextButton mono { "MONO" };
     StageView stage;

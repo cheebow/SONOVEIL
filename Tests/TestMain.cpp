@@ -355,6 +355,80 @@ static int writeSnapshots (const juce::File& dir, float scale)
             save (file);
             for (auto* k : knobs) k->setDragHint (0);
         }
+        // ---- M5.1 (PS-002 R34 / R35): the numbers on the source chips, a source's routes, going to a knob
+        {
+            std::vector<sonoveil::mod::Route> routes;
+            const auto add = [&] (const char* source, const char* destination, float amount, bool on = true) {
+                if (proc.routeProblemFor (source, destination).isNotEmpty()) return;
+                sonoveil::mod::Route nr;
+                nr.source = source;
+                nr.destination = destination;
+                nr.amount = amount;
+                nr.enabled = on;
+                nr.bipolar = sonoveil::mod::defaultRouteBipolar (sonoveil::mod::sourceFromId (source));
+                routes.push_back (nr);
+            };
+            add ("lfo1", "layer.a.filter.cutoff", 0.3f);
+            add ("lfo1", "layer.b.filter.resonance", -0.2f);
+            add ("lfo1", "space.width", 0.25f, false);
+            add ("lfo1", "layer.a.level", 0.15f); // the level slider of the layer's card is no knob: Matrix only
+            add ("lfo2", "layer.a.filter.cutoff", -0.25f);
+            add ("lfo3", "layer.a.filter.cutoff", 0.1f, false);
+            add ("velocity", "layer.a.filter.cutoff", 0.4f);
+            add ("lfo4", "space.depth", 0.2f);
+            proc.setModRoutes (routes);
+            auto& bar = adv.sourceBar;
+            const auto layersCutoff = [&] {
+                adv.tabs.setCurrentTabIndex (0);
+                if (auto* layers = dynamic_cast<ui::LayersPage*> (adv.tabs.getTabContentComponent (0))) { layers->select (0); layers->showView (1); }
+                adv.refresh();
+                ui::refreshModulationRings (*ed);
+            };
+            layersCutoff();
+            bar.showKind (ui::modui::kindLfo);
+            bar.refreshNow();
+            save ("m51_chips_counts.png");
+            bar.clickBadge (sonoveil::mod::lfo1);
+            save ("m51_source_routes.png"); // LFO 1: four destinations, one off, one Matrix only
+            ed->setSize (SonoveilAudioProcessorEditor::minWidth, SonoveilAudioProcessorEditor::minHeight);
+            bar.refreshNow();
+            sed->routePopup().close();
+            bar.clickBadge (sonoveil::mod::lfo1);
+            save ("m51_source_routes-min.png");
+            sed->routePopup().close();
+            ed->setSize (SonoveilAudioProcessorEditor::defaultWidth, SonoveilAudioProcessorEditor::defaultHeight);
+            layersCutoff();
+            bar.refreshNow();
+            {
+                std::vector<ui::HostKnob*> knobs;
+                ui::collectHostKnobs (*ed, knobs);
+                for (auto* k : knobs)
+                    if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == "layer.a.filter.cutoff" && k->routeBadgeShown())
+                    {
+                        static_cast<ui::ModulationHost&> (*sed).showKnobRoutes (*k);
+                        break;
+                    }
+                save ("m51_knob_routes.png"); // the cutoff: four sources
+                sed->routePopup().close();
+            }
+            // from SPACE: LFO 1's list > Go on the cutoff row: LAYERS opens and the knob is marked
+            adv.tabs.setCurrentTabIndex (3);
+            adv.refresh();
+            sed->goToDestination ("layer.a.filter.cutoff", 0);
+            adv.refresh();
+            ui::refreshModulationRings (*ed);
+            save ("m51_jump_highlight.png");
+            sed->jumpHighlight().stop();
+            // the selected source is of another group than the one shown (Velocity, while the LFOs are shown): kept in the row
+            sed->modFocus().set ("velocity");
+            bar.refreshNow();
+            save ("m51_focus_other_group.png");
+            ed->setSize (SonoveilAudioProcessorEditor::minWidth, SonoveilAudioProcessorEditor::minHeight);
+            bar.refreshNow();
+            save ("m51_focus_other_group-min.png");
+            sed->modFocus().clear();
+            ed->setSize (SonoveilAudioProcessorEditor::defaultWidth, SonoveilAudioProcessorEditor::defaultHeight);
+        }
     }
     return 0;
 }

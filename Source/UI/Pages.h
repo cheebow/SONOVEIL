@@ -56,8 +56,18 @@ public:
     void showSourceInMacros (int source);
     // Route `index` on its page, marked: in MACROS (preferMacros: a macro / XY / played source) or MODULATION > Matrix.
     void showRoute (int index, bool preferMacros);
+    // The knob of a parameter, brought into view: its tab, its layer and sub-view, its FX slot, its band or its modulator
+    // are opened (what is shown only: no parameter changes, and a layer's engine is left as it is). Null when the
+    // parameter has no knob that can be shown now (no knob at all, or one of an engine the layer does not use).
+    HostKnob* revealKnob (const juce::String& paramId);
+    // Whether there is a knob to go to, as far as it can be told without changing what is shown.
+    bool hasKnobFor (const juce::String& paramId) const;
+    // Where the parameter's knob is ("Layer A", "FX", "Space", ...), or that it has none ("Matrix only").
+    juce::String placeOf (const juce::String& paramId) const;
 
 private:
+    HostKnob* shownKnob (const juce::String& paramId);
+    SonoveilAudioProcessor& proc;
     const ThemeTokens& tok;
     LayersPage* layers = nullptr;
 

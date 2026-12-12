@@ -706,6 +706,322 @@ public:
             }
         }
 
+        beginTest ("source chips (PS-002 R34): the number of routes on a chip; a click on it lists the source's routes; the body still selects and drags");
+        {
+            SonoveilAudioProcessor p;
+            std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+            auto& ed = *dynamic_cast<SonoveilAudioProcessorEditor*> (e.get());
+            ed.showPage (true);
+            auto& adv = ed.getAdvancedPage();
+            auto& bar = adv.sourceBar;
+            adv.tabs.setCurrentTabIndex (3); // SPACE
+            std::vector<ui::HostKnob*> knobs;
+            collect (ed, knobs);
+            std::vector<std::string> space;
+            for (auto* k : knobs)
+                if (k->getParameter() != nullptr && k->isModDestination() && k->getParameter()->getParameterID().startsWith ("space.")
+                    && p.routeProblemFor ("lfo1", k->getParameter()->getParameterID()).isEmpty())
+                    space.push_back (k->getParameter()->getParameterID().toStdString());
+            // a destination without a knob: a modulatable parameter no page shows
+            std::string knobless;
+            for (const auto& d : sonoveil::params::all())
+                if (knobless.empty() && d.modulatable && ! adv.hasKnobFor (juce::String (std::string (d.id))) && p.routeProblemFor ("lfo1", juce::String (std::string (d.id))).isEmpty())
+                    knobless = std::string (d.id);
+            expect (space.size() >= 2 && ! knobless.empty(), "two SPACE knobs and a destination without a knob");
+            logMessage ("a destination without a knob: " + juce::String (knobless));
+            if (space.size() >= 2 && ! knobless.empty())
+            {
+                const auto idA = space[0], idB = space[1];
+                const std::string cutoff = "layer.a.filter.cutoff";
+                bar.showKind (ui::modui::kindLfo);
+                bar.refreshNow();
+                expectEquals (bar.routeCount (mod::lfo1), 0);
+                expect (bar.badgeArea (mod::lfo1).isEmpty(), "no routes: no number");
+                bar.clickBadge (mod::lfo1);
+                expect (! ed.routePopup().isOpen(), "nothing to list");
+
+                // routes: LFO 1 -> A, LFO 1 -> A again (off), LFO 1 -> the cutoff (another tab), LFO 1 -> no knob,
+                // LFO 2 -> A, LFO 3 -> B, LFO 2 -> B
+                auto second = route ("lfo1", idA, 0.1f);
+                second.enabled = false;
+                expectEquals (p.editModRoutes ({ route ("lfo1", idA, 0.3f), second, route ("lfo1", cutoff, 0.2f), route ("lfo1", knobless, 0.15f), route ("lfo2", idA, -0.2f),
+                                                 route ("lfo3", idB, 0.4f), route ("lfo2", idB, 0.25f) }),
+                              juce::String());
+                ui::refreshModulationRings (ed);
+                bar.refreshNow();
+                expectEquals (bar.routeCount (mod::lfo1), 4, "every route, the off one and the ones on other tabs too");
+                expectEquals (bar.routeCount (mod::lfo2), 2);
+                expectEquals (bar.routeCount (mod::lfo1 + 2), 1);
+                expectEquals (bar.routeCount (mod::lfo1 + 3), 0);
+                expectEquals (bar.routeCount (mod::ampEnvA), 0, "the fixed modulations are not routes");
+                expect (! bar.badgeArea (mod::lfo1).isEmpty() && ! bar.badgeArea (mod::lfo1 + 2).isEmpty() && bar.badgeArea (mod::lfo1 + 3).isEmpty());
+                for (int i = 0; i < bar.numChips(); ++i)
+                    expect (bar.getLocalBounds().contains (bar.chipFor (mod::lfo1 + i)->getBounds()), "the chips stay in the bar: nothing scrolls");
+
+                auto* chip = bar.chipFor (mod::lfo1);
+                expect (chip != nullptr);
+                if (chip == nullptr) return;
+                const auto event = [&] (juce::Component& c, juce::Point<int> at, juce::Point<int> downAt, bool dragged, int clicks = 1) {
+                    const auto now = juce::Time::getCurrentTime();
+                    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at.toFloat(), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier),
+                                             juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation, juce::MouseInputSource::defaultRotation,
+                                             juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY, &c, &c, now, downAt.toFloat(), now, clicks, dragged);
+                };
+                const auto onBadge = bar.badgeArea (mod::lfo1).getCentre();
+                const juce::Point<int> onBody (8, chip->getHeight() - 6);
+                expect (! bar.badgeArea (mod::lfo1).contains (onBody));
+                juce::MemoryBlock stateBefore;
+                p.getStateInformation (stateBefore);
+                const auto routesBefore = p.getModRoutes();
+                const bool undoBefore = p.canUndo(), dirtyBefore = p.isPresetDirty();
+
+                // the body: selects the source, again releases it; no list
+                chip->mouseDown (event (*chip, onBody, onBody, false));
+                chip->mouseUp (event (*chip, onBody, onBody, false));
+                expect (ed.modFocus().source() == "lfo1" && ! ed.routePopup().isOpen(), "a click on the body selects");
+                chip->mouseDown (event (*chip, onBody, onBody, false));
+                chip->mouseUp (event (*chip, onBody, onBody, false));
+                expect (! ed.modFocus().active(), "the same chip again releases");
+
+                // a press on the number that moves away: no list, no focus change
+                chip->mouseDown (event (*chip, onBadge, onBadge, false));
+                chip->mouseUp (event (*chip, onBadge + juce::Point<int> (-30, 6), onBadge, true));
+                expect (! ed.routePopup().isOpen() && ! ed.modFocus().active(), "a drag from the number opens nothing");
+                // a double-click on the number does not open the source's editor
+                chip->mouseDoubleClick (event (*chip, onBadge, onBadge, false, 2));
+                expectEquals (adv.tabs.getCurrentTabIndex(), 3);
+                expect (! ed.modFocus().active());
+
+                // a click on the number: the list of the source's routes; the focus is as it was; nothing changes
+                ed.modFocus().set ("lfo2");
+                chip->mouseDown (event (*chip, onBadge, onBadge, false));
+                chip->mouseUp (event (*chip, onBadge, onBadge, false));
+                auto* popup = ed.routePopup().get();
+                expect (popup != nullptr, "the source's routes are open");
+                expect (ed.modFocus().source() == "lfo2", "the number does not change the focus");
+                ed.modFocus().clear();
+                juce::MemoryBlock stateOpen;
+                p.getStateInformation (stateOpen);
+                expect (stateOpen == stateBefore && same (p.getModRoutes(), routesBefore) && p.canUndo() == undoBefore && p.isPresetDirty() == dirtyBefore,
+                        "the focus and the list are not saved and change nothing");
+                if (popup == nullptr) return;
+                expectEquals (popup->numRows(), 4);
+                expect (popup->routeOfRow (0) == 0 && popup->routeOfRow (1) == 1 && popup->routeOfRow (2) == 2 && popup->routeOfRow (3) == 3);
+                expect (ed.getLocalBounds().contains (popup->cardBounds()) && popup->cardBounds().getWidth() > 0, "inside the editor");
+                expectEquals (popup->detailOfRow (0), juce::String ("Space"));
+                expectEquals (popup->detailOfRow (2), juce::String ("Layer A"));
+                expectEquals (popup->detailOfRow (3), juce::String ("Matrix only"));
+                expect (popup->goButton (0)->isVisible() && popup->goButton (2)->isVisible() && ! popup->goButton (3)->isVisible(), "no knob: no Go, the Matrix only");
+                expect (popup->matrixButton (3) != nullptr && popup->matrixButton (3)->isVisible());
+                expect (popup->onButton (1)->getButtonText() == "Off");
+
+                // the list at the smallest and at a larger size
+                for (const auto size : { juce::Point<int> (SonoveilAudioProcessorEditor::minWidth, SonoveilAudioProcessorEditor::minHeight), juce::Point<int> (1500, 1000),
+                                         juce::Point<int> (SonoveilAudioProcessorEditor::defaultWidth, SonoveilAudioProcessorEditor::defaultHeight) })
+                {
+                    ed.setSize (size.x, size.y);
+                    bar.refreshNow();
+                    ed.routePopup().close();
+                    bar.clickBadge (mod::lfo1);
+                    popup = ed.routePopup().get();
+                    expect (popup != nullptr && ed.getLocalBounds().contains (popup->cardBounds()) && popup->numRows() == 4, "the list is inside the editor at every size");
+                    expect (bar.getLocalBounds().contains (bar.chipFor (mod::lfo1)->getBounds()));
+                    expect (! someViewportScrolls (ed));
+                }
+                if (popup == nullptr) return;
+
+                // the second of the same pair: its amount only; one undo step; redo
+                popup->amountSlider (1)->setValue (-35.0, juce::sendNotificationSync);
+                expectWithinAbsoluteError (p.getModRoutes()[1].amount, -0.35f, 1.0e-6f);
+                expect (juce::exactlyEqual (p.getModRoutes()[0].amount, 0.3f) && juce::exactlyEqual (p.getModRoutes()[4].amount, -0.2f), "the other routes are untouched");
+                expect (p.isPresetDirty(), "an edit marks the sound as changed");
+                p.undo();
+                expect (juce::exactlyEqual (p.getModRoutes()[1].amount, 0.1f));
+                p.redo();
+                expectWithinAbsoluteError (p.getModRoutes()[1].amount, -0.35f, 1.0e-6f);
+                // on / off and polarity
+                popup->onButton (1)->onClick();
+                expect (p.getModRoutes()[1].enabled && p.getModRoutes()[0].enabled);
+                const bool wasBipolar = p.getModRoutes()[2].bipolar;
+                popup->polarityButton (2)->onClick();
+                expect (p.getModRoutes()[2].bipolar != wasBipolar && p.getModRoutes()[0].bipolar == routesBefore[0].bipolar);
+                p.undo();
+                expect (p.getModRoutes()[2].bipolar == wasBipolar && p.getModRoutes()[1].enabled, "undo: the polarity only");
+                bar.refreshNow();
+                expectEquals (bar.routeCount (mod::lfo1), 4);
+
+                // going to a knob on another tab: the tab and the layer's sub-view open, the knob is marked; no value changes
+                juce::MemoryBlock stateBeforeGo;
+                p.getStateInformation (stateBeforeGo);
+                const auto engineBefore = p.apvts.getRawParameterValue ("layer.a.engine")->load();
+                ed.modFocus().set ("lfo1");
+                popup->refresh();
+                popup->goButton (2)->onClick();
+                pump();
+                expect (! ed.routePopup().isOpen(), "the list closes");
+                expectEquals (adv.tabs.getCurrentTabIndex(), 0, "LAYERS");
+                expect (ed.jumpHighlight().isActive(), "the knob is marked");
+                auto* target = dynamic_cast<ui::HostKnob*> (ed.jumpHighlight().target());
+                expect (target != nullptr && target->getParameter() != nullptr && target->getParameter()->getParameterID() == juce::String (cutoff));
+                if (target != nullptr)
+                {
+                    expect (target->isShowing() || ! ed.isShowing(), "the knob is on the page shown");
+                    bool visible = true;
+                    for (juce::Component* c = target; c != nullptr && c != &ed; c = c->getParentComponent()) visible = visible && c->isVisible();
+                    expect (visible && ! target->getBounds().isEmpty() && ed.getLocalBounds().contains (ed.getLocalArea (target, target->getLocalBounds())));
+                }
+                expect (ed.modFocus().source() == "lfo1", "the focus stays");
+                juce::MemoryBlock stateAfterGo;
+                p.getStateInformation (stateAfterGo);
+                expect (stateAfterGo == stateBeforeGo && juce::exactlyEqual (p.apvts.getRawParameterValue ("layer.a.engine")->load(), engineBefore), "going there changes no value");
+                ed.jumpHighlight().advanceForTests (ui::kit::ModJumpHighlight::durationMs + 100);
+                expect (! ed.jumpHighlight().isActive(), "the mark goes away by itself");
+                ed.modFocus().clear();
+
+                // a destination without a knob: not gone to; its row in the Matrix instead
+                expect (! ed.goToDestination (juce::String (knobless), 3));
+                expect (! ed.jumpHighlight().isActive());
+                expectEquals (adv.tabs.getCurrentTabIndex(), 1, "MODULATION (the Matrix)");
+                expect (adv.modulation != nullptr && adv.modulation->currentView() == ui::ModPage::viewMatrix);
+                juce::MemoryBlock stateAfterMatrix;
+                p.getStateInformation (stateAfterMatrix);
+                expect (stateAfterMatrix == stateBeforeGo);
+
+                // several sources to one destination: each source's list has its own row; the knob's list has them all
+                bar.refreshNow();
+                bar.clickBadge (mod::lfo2);
+                popup = ed.routePopup().get();
+                expect (popup != nullptr && popup->numRows() == 2 && popup->routeOfRow (0) == 4 && popup->routeOfRow (1) == 6);
+                // remove from the source's list: the later routes move up; undo brings it back
+                if (popup != nullptr)
+                {
+                    popup->removeButton (0)->onClick();
+                    popup->refresh();
+                    expectEquals ((int) p.getModRoutes().size(), 6);
+                    expect (popup->numRows() == 1 && popup->routeOfRow (0) == 5 && p.getModRoutes()[5].source == "lfo2");
+                    p.undo();
+                    expectEquals ((int) p.getModRoutes().size(), 7);
+                    popup->refresh();
+                    expectEquals (popup->numRows(), 2);
+                }
+
+                // Esc: the list first (the focus stays), then the focus
+                ed.modFocus().set ("lfo2");
+                expect (ed.routePopup().isOpen());
+                expect (ed.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && ! ed.routePopup().isOpen() && ed.modFocus().source() == "lfo2");
+                expect (ed.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && ! ed.modFocus().active());
+                expect (! ed.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)), "nothing to release: the key is the host's");
+
+                // a source that is a route's Via: counted, listed, and said so
+                {
+                    auto routes = p.getModRoutes();
+                    routes[5].via = "lfo4";
+                    if (p.editModRoutes (routes).isEmpty())
+                    {
+                        bar.refreshNow();
+                        expectEquals (bar.routeCount (mod::lfo1 + 3), 1);
+                        bar.clickBadge (mod::lfo1 + 3);
+                        popup = ed.routePopup().get();
+                        expect (popup != nullptr && popup->numRows() == 1 && popup->routeOfRow (0) == 5 && popup->detailOfRow (0).startsWith ("Via of LFO 3"));
+                        ed.routePopup().close();
+                    }
+                }
+
+                // with the list open: another sound, then a state. The list follows the routes or closes; nothing breaks
+                bar.clickBadge (mod::lfo1);
+                expect (ed.routePopup().isOpen());
+                juce::MemoryBlock withRoutes;
+                p.getStateInformation (withRoutes);
+                p.loadFactoryPreset (1);
+                pump();
+                if (auto* open = ed.routePopup().get())
+                {
+                    open->refresh();
+                    if (auto* still = ed.routePopup().get())
+                        for (int r = 0; r < still->numRows(); ++r)
+                        {
+                            const int index = still->routeOfRow (r);
+                            expect (index >= 0 && index < (int) p.getModRoutes().size() && (p.getModRoutes()[(size_t) index].source == "lfo1" || p.getModRoutes()[(size_t) index].via == "lfo1"));
+                        }
+                }
+                p.setStateInformation (withRoutes.getData(), (int) withRoutes.getSize());
+                pump();
+                bar.refreshNow();
+                expectEquals (bar.routeCount (mod::lfo1), 4, "the state brings the routes back");
+                ed.routePopup().close();
+                bar.clickBadge (mod::lfo1);
+                popup = ed.routePopup().get();
+                expect (popup != nullptr && popup->numRows() == 4);
+                // an edit of a row whose route is gone does nothing
+                if (popup != nullptr)
+                {
+                    auto fewer = p.getModRoutes();
+                    fewer.erase (fewer.begin(), fewer.begin() + 4); // LFO 1's routes go (as another editor's change would)
+                    expectEquals (p.editModRoutes (fewer), juce::String());
+                    const auto after = p.getModRoutes();
+                    popup->onButton (0)->onClick(); // row 0 was route 0: now LFO 2's
+                    expect (same (p.getModRoutes(), after), "a row of a route that is gone changes nothing");
+                    popup->refresh();
+                    expect (! ed.routePopup().isOpen(), "no routes left: the list closes");
+                }
+            }
+        }
+
+        beginTest ("the selected source stays in view (PS-002 R35): its chip is kept in the row when another group is shown; a click, ALL or Esc releases it");
+        {
+            SonoveilAudioProcessor p;
+            std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+            auto& ed = *dynamic_cast<SonoveilAudioProcessorEditor*> (e.get());
+            ed.showPage (true);
+            auto& bar = ed.getAdvancedPage().sourceBar;
+            expectEquals (p.editModRoutes ({ route ("velocity", "layer.a.filter.cutoff", 0.4f), route ("lfo1", "layer.a.level", 0.2f) }), juce::String());
+            for (const auto size : { juce::Point<int> (SonoveilAudioProcessorEditor::defaultWidth, SonoveilAudioProcessorEditor::defaultHeight),
+                                     juce::Point<int> (SonoveilAudioProcessorEditor::minWidth, SonoveilAudioProcessorEditor::minHeight), juce::Point<int> (1500, 1000) })
+            {
+                ed.setSize (size.x, size.y);
+                bar.showKind (ui::modui::kindLfo);
+                bar.refreshNow();
+                expectEquals (bar.pinnedSource(), -1);
+                expect (bar.chipFor (mod::velocity) == nullptr, "Velocity is of another group");
+                ed.modFocus().set ("velocity");
+                expectEquals (bar.pinnedSource(), (int) mod::velocity, "the selected source of another group is kept in the row");
+                auto* kept = bar.chipFor (mod::velocity);
+                expect (kept != nullptr && kept->isVisible() && bar.getLocalBounds().contains (kept->getBounds()) && ! kept->getBounds().isEmpty());
+                for (int i = 0; i < 8; ++i)
+                {
+                    auto* c = bar.chipFor (mod::lfo1 + i);
+                    expect (c != nullptr && bar.getLocalBounds().contains (c->getBounds()) && (kept == nullptr || ! c->getBounds().intersects (kept->getBounds())), "the group's chips fit beside it");
+                }
+                expectEquals (bar.routeCount (mod::velocity), 1);
+                // (in a narrow window the kept chip shows its name only, so that the group's chips keep their numbers)
+                expect (size.x == SonoveilAudioProcessorEditor::minWidth || ! bar.badgeArea (mod::velocity).isEmpty(), "the kept chip has its number too");
+                // its number lists its routes
+                bar.clickBadge (mod::velocity);
+                expect (ed.routePopup().isOpen() && ed.routePopup().get()->numRows() == 1 && ed.getLocalBounds().contains (ed.routePopup().get()->cardBounds()));
+                ed.routePopup().close();
+                // the group of the selected source shown: its own chip there, none kept
+                bar.showKind (ui::modui::kindOf (mod::velocity));
+                expectEquals (bar.pinnedSource(), -1);
+                expect (bar.chipFor (mod::velocity) != nullptr);
+                bar.showKind (ui::modui::kindLfo);
+                expectEquals (bar.pinnedSource(), (int) mod::velocity);
+                // a click on the kept chip releases the focus and the chip goes
+                bar.clickSource (mod::velocity);
+                expect (! ed.modFocus().active() && bar.pinnedSource() == -1 && bar.chipFor (mod::velocity) == nullptr);
+                // ALL and Esc too
+                ed.modFocus().set ("velocity");
+                expectEquals (bar.pinnedSource(), (int) mod::velocity);
+                bar.clickAll();
+                expectEquals (bar.pinnedSource(), -1);
+                ed.modFocus().set ("velocity");
+                expect (ed.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && bar.pinnedSource() == -1);
+                // a source of the group shown: no kept chip
+                ed.modFocus().set ("lfo2");
+                expectEquals (bar.pinnedSource(), -1);
+                ed.modFocus().clear();
+            }
+        }
+
         beginTest ("About: the logo opens it inside the editor; version and build kind come from the build; the network only on the button");
         {
             SonoveilAudioProcessor p;

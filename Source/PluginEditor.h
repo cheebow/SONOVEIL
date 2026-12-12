@@ -25,7 +25,8 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    // Esc releases the source focus (taken only while a source is selected; every other key is the host's).
+    // Esc closes the list of routes when one is open, else releases the source focus (taken only then; every other key
+    // is the host's).
     bool keyPressed (const juce::KeyPress&) override;
     bool releaseModFocus();
 
@@ -73,6 +74,15 @@ public:
     void showKnobRoutes (ui::HostKnob& knob) override;
     ui::kit::ModRoutePopup::Callbacks knobRouteCallbacks (const juce::String& paramId);
     ui::kit::ModRoutePopupLauncher& routePopup() noexcept { return knobRoutes; }
+    // Every route of a source (it is the source or the Via of; off ones too, on any tab), to edit: the number on a
+    // source chip (PS-002 R34). The rows are destinations; a row can go to its knob or to its row in the Matrix.
+    void showSourceRoutes (int source, juce::Component& chip);
+    ui::kit::ModRoutePopup::Callbacks sourceRouteCallbacks (int source);
+    // Opens the tab / layer / sub-view / slot of the parameter's knob and marks the knob for a moment. Nothing but what
+    // is shown changes. False (and the route's row in the Matrix is shown instead, when `route` >= 0) when the knob
+    // cannot be shown now.
+    bool goToDestination (const juce::String& paramId, int route = -1);
+    ui::kit::ModJumpHighlight& jumpHighlight() noexcept { return jump; }
     std::vector<Handle> modulationHandles (const juce::String& paramId) override;
     void beginHandleDrag (const juce::String& paramId, int route) override;
     void setHandleAmount (const juce::String& paramId, int route, float amount) override;
@@ -117,7 +127,9 @@ private:
     ui::kit::LiveValueClock meterClock;     // whether the audio thread wrote the meters lately (the series' rule, PS-002 R20)
     juce::String hintedDrag;                // the source being dragged, whose drop targets are marked
     ui::kit::AboutLauncher about;
-    ui::kit::ModRoutePopupLauncher knobRoutes;
+    ui::kit::ModRoutePopupLauncher knobRoutes; // the one list of routes: a knob's or a source's
+    ui::kit::ModJumpHighlight jump;
+    ui::kit::ModRoutePopup::Callbacks routeListCallbacks (std::function<bool (const sonoveil::mod::Route&)> belongs);
     juce::String shownStateMessage;
     int seenPresetGeneration = -1;
 

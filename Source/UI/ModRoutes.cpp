@@ -174,7 +174,10 @@ void SourceGrip::mouseDrag (const juce::MouseEvent& e)
 class SourceBar::Chip final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    Chip (SourceBar& o, int s) : source (s), owner (o) { setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
+    Chip (SourceBar& o, int s, bool isPinned = false) : source (s), pinned (isPinned), owner (o) { setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
+    juce::Rectangle<int> body() const { return getLocalBounds().reduced (1, 2); }
+    int shownCount() const { return showBadge ? used : 0; } // the number drawn (none on the kept chip in a narrow window)
+    bool overBadge (juce::Point<int> p) const { return kit::modChipBadge::hit (body(), shownCount(), p); }
     void paint (juce::Graphics& g) override
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f, 2.0f);
@@ -198,26 +201,63 @@ public:
         g.drawRoundedRectangle (selected ? b.reduced (0.5f) : b, 5.0f, selected ? 2.0f : (used > 0 ? 1.4f : 1.0f));
         g.setColour (used > 0 || selected ? col::text : col::textDim);
         g.setFont (font (12.0f, used > 0 || selected));
-        g.drawFittedText (text, getLocalBounds().reduced (4, 0), juce::Justification::centred, 1, 0.7f);
+        // the name keeps clear of the number at the upper right
+        if (shownCount() > 0 && text.length() <= 2) // a narrow chip: the number in the group, in all the room left of the number of routes
+        {
+            const auto room = body().withTrimmedLeft (1).withRight (juce::jmax (body().getX() + 8, (int) kit::modChipBadge::bounds (body(), shownCount()).getX()));
+            g.drawText (text, room.withSizeKeepingCentre (juce::jmax (room.getWidth(), 20), room.getHeight()), juce::Justification::centred, false); // not cut short
+        }
+        else
+        {
+            const int badge = shownCount() > 0 ? juce::roundToInt (kit::modChipBadge::bounds (body(), shownCount()).getWidth()) + 2 : 0;
+            g.drawFittedText (text, getLocalBounds().reduced (4, 0).withTrimmedRight (badge), juce::Justification::centred, 1, 0.7f);
+        }
+        kit::modChipBadge::paint (g, body(), shownCount(), t.accentPartner, kit::themeOf (*this), badgeHover, badgePressed);
     }
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseEnter (const juce::MouseEvent& e) override { mouseMove (e); repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { badgeHover = false; repaint(); }
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const bool over = overBadge (e.getPosition());
+        if (over == badgeHover) return;
+        badgeHover = over;
+        setMouseCursor (over ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::DraggingHandCursor);
+        repaint();
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        badgePressed = ! e.mods.isPopupMenu() && overBadge (e.getPosition());
+        if (badgePressed) repaint();
+    }
+    // a drag is the chip's whole body's, the number too: it assigns the source (and is then no click on the number)
     void mouseDrag (const juce::MouseEvent& e) override { if (e.getDistanceFromDragStart() >= 4) modui::startSourceDrag (*this, source); }
     // a click selects the source or, on the selected one, releases it (the second click of a double-click is the
-    // double-click's: it opens the source and leaves it selected)
+    // double-click's: it opens the source and leaves it selected). A click on the number lists the source's routes.
     void mouseUp (const juce::MouseEvent& e) override
     {
+        const bool onBadge = badgePressed;
+        badgePressed = false;
+        if (onBadge)
+        {
+            repaint();
+            if (kit::modChipBadge::isClick (e) && overBadge (e.getPosition())) owner.clickBadge (source);
+            return;
+        }
         if (e.mouseWasClicked() && ! e.mods.isPopupMenu() && e.getNumberOfClicks() == 1) owner.clickSource (source);
     }
-    void mouseDoubleClick (const juce::MouseEvent&) override
+    void mouseDoubleClick (const juce::MouseEvent& e) override
     {
+        if (overBadge (e.getPosition())) return; // the number's clicks are its own
         if (auto* host = findParentComponentOfClass<ModulationHost>()) host->modFocus().set (juce::String (std::string (mod::sourceId (source))));
         if (owner.onOpenSource) owner.onOpenSource (source);
     }
     int source;
+    bool pinned = false;   // the selected source of another group, kept in the row
     int used = 0;
     juce::String text;
     float lastValue = 0.0f;
+    bool badgeHover = false, badgePressed = false;
+    bool showBadge = true;
 
 private:
     SourceBar& owner;
@@ -255,7 +295,52 @@ juce::Component* SourceBar::chipFor (int source) const
 {
     for (auto* c : chips)
         if (c->source == source) return c;
+    if (pinned != nullptr && pinned->source == source) return pinned.get();
     return nullptr;
+}
+
+int SourceBar::routeCount (int source) const { return source >= 0 && source < mod::numSources ? counts[(size_t) source] : 0; }
+
+void SourceBar::clickBadge (int source)
+{
+    if (routeCount (source) <= 0 || ! onShowRoutes) return;
+    if (auto* c = chipFor (source)) onShowRoutes (source, *c);
+}
+
+juce::Rectangle<int> SourceBar::badgeArea (int source) const
+{
+    if (const auto* c = dynamic_cast<const Chip*> (chipFor (source))) return kit::modChipBadge::hitArea (c->body(), c->shownCount());
+    return {};
+}
+
+int SourceBar::pinnedSource() const noexcept { return pinned != nullptr ? pinned->source : -1; }
+
+void SourceBar::updatePinned()
+{
+    // the selected source's chip stays in view: when its group is not the one shown, it is the first chip of the row
+    int wanted = -1;
+    if (const auto* host = findParentComponentOfClass<ModulationHost>(); host != nullptr && host->modFocus().active())
+        if (const int s = mod::sourceFromId (host->modFocus().source().toStdString()); s >= 0 && modui::kindOf (s) != kind) wanted = s;
+    if (wanted == pinnedSource()) return;
+    pinned.reset();
+    if (wanted >= 0)
+    {
+        pinned = std::make_unique<Chip> (*this, wanted, true);
+        addAndMakeVisible (*pinned);
+        updateChip (*pinned);
+    }
+    resized();
+}
+
+void SourceBar::updateChip (Chip& c)
+{
+    c.used = counts[(size_t) c.source];
+    const auto name = modui::sourceName (proc, c.source);
+    c.setTooltip (name + (c.used > 0 ? " (" + juce::String (c.used) + (c.used == 1 ? " route" : " routes") + ": click the number to list and edit them)" : juce::String (" (not used yet)"))
+                  + (c.pinned ? juce::String (". Selected: its group (") + modui::kindName (modui::kindOf (c.source)) + ") is not the one shown. Click it, ALL or Esc to show every source's routes again"
+                              : juce::String (". Click to show and edit only its routes (again, ALL or Esc: all)"))
+                  + ", drag onto any knob to modulate it, double-click to edit it.");
+    c.repaint();
 }
 
 SourceBar::~SourceBar() { stopTimer(); }
@@ -273,9 +358,8 @@ void SourceBar::showKind (int k)
         auto* c = chips.add (new Chip (*this, s));
         addAndMakeVisible (c);
     }
-    seenRoutes = -1;
-    timerCallback();
-    resized();
+    updatePinned();
+    updateCounts(); // the new chips' numbers (also while the bar is not shown yet)
 }
 
 void SourceBar::refreshFocus()
@@ -284,6 +368,7 @@ void SourceBar::refreshFocus()
     if (host == nullptr || host->modFocus().source() == seenFocus) return;
     seenFocus = host->modFocus().source();
     all.setToggleState (seenFocus.isEmpty(), juce::dontSendNotification);
+    updatePinned();
     repaint();
     for (auto* c : chips) c->repaint();
 }
@@ -293,27 +378,38 @@ void SourceBar::timerCallback()
     refreshFocus();
     if (! isShowing()) return;
     const int rv = proc.routesVersion.load(), gen = proc.presetGeneration.load();
-    if (rv != seenRoutes || gen != seenGeneration)
+    if (rv != seenRoutes || gen != seenGeneration) updateCounts();
+    const auto meter = [this] (Chip& c) {
+        const float v = proc.sourceMeters[(size_t) c.source].load();
+        if (std::abs (v - c.lastValue) > 0.01f) { c.lastValue = v; c.repaint(); }
+    };
+    for (auto* c : chips) meter (*c);
+    if (pinned != nullptr) meter (*pinned);
+}
+
+void SourceBar::refreshNow()
+{
+    refreshFocus();
+    updateCounts();
+}
+
+void SourceBar::updateCounts()
+{
     {
-        seenRoutes = rv;
-        seenGeneration = gen;
-        std::array<int, mod::numSources> n {};
+        seenRoutes = proc.routesVersion.load();
+        seenGeneration = proc.presetGeneration.load();
+        // every route the source is in, as the source or the Via (a route with the same source and Via counts once);
+        // off routes too, whatever tab or group is shown. The fixed modulations (envelopes, key tracking) are not routes
+        counts = {};
         for (const auto& r : proc.getModRoutes())
-            for (const auto& id : { r.source, r.via })
-                if (const int s = mod::sourceFromId (id); s >= 0) ++n[(size_t) s];
-        for (auto* c : chips)
         {
-            c->used = n[(size_t) c->source];
-            const auto name = modui::sourceName (proc, c->source);
-            c->setTooltip (name + (c->used > 0 ? " (" + juce::String (c->used) + (c->used == 1 ? " route" : " routes") + ")" : juce::String (" (not used yet)"))
-                           + ". Click to show and edit only its routes (again, ALL or Esc: all), drag onto any knob to modulate it, double-click to edit it.");
+            const int s = mod::sourceFromId (r.source), v = mod::sourceFromId (r.via);
+            if (s >= 0) ++counts[(size_t) s];
+            if (v >= 0 && v != s) ++counts[(size_t) v];
         }
+        for (auto* c : chips) updateChip (*c);
+        if (pinned != nullptr) updateChip (*pinned);
         resized();
-    }
-    for (auto* c : chips)
-    {
-        const float v = proc.sourceMeters[(size_t) c->source].load();
-        if (std::abs (v - c->lastValue) > 0.01f) { c->lastValue = v; c->repaint(); }
     }
 }
 
@@ -322,25 +418,56 @@ void SourceBar::paint (juce::Graphics&) {}
 void SourceBar::resized()
 {
     auto r = getLocalBounds();
-    group.setBounds (r.removeFromLeft (120).reduced (0, 2));
+    const int gap = 4, numGroup = chips.size();
+    const auto f = font (12.0f, true);
+    const auto badgeWidth = [&] (const Chip& c) { return c.used > 0 ? kit::modChipBadge::bounds ({ 0, 0, 96, r.getHeight() }, c.used).getWidth() + 2.0f : 0.0f; };
+    // the kept chip (the selected source of another group) is as wide as its name needs, as far as the group's chips
+    // keep room for their numbers; in a narrow window the group menu gives some of its width for it
+    const int minChip = 26;
+    int groupWidth = 120, keptWidth = 0;
+    if (pinned != nullptr)
+    {
+        const auto name = modui::shortSourceName (proc, pinned->source);
+        const float nameWidth = juce::GlyphArrangement::getStringWidth (f, name);
+        int wanted = juce::jmin (96, juce::roundToInt (nameWidth + 12.0f + badgeWidth (*pinned)));
+        const auto roomFor = [&] (int groupW) { return r.getWidth() - groupW - 6 - 40 - 6 - numGroup * (minChip + gap); };
+        pinned->showBadge = true;
+        if (roomFor (groupWidth) < wanted)
+        {
+            // a narrow window: the name only (its number of routes is in its tooltip and on its chip in its own group)
+            groupWidth = 84;
+            pinned->showBadge = false;
+            wanted = juce::jmin (96, juce::roundToInt (nameWidth * 0.85f + 10.0f));
+        }
+        keptWidth = juce::jlimit (minChip, 96, juce::jmin (wanted, roomFor (groupWidth)));
+        pinned->text = name;
+    }
+    group.setBounds (r.removeFromLeft (groupWidth).reduced (0, 2));
     r.removeFromLeft (6);
     all.setBounds (r.removeFromLeft (40).reduced (0, 2));
     r.removeFromLeft (6);
-    if (chips.isEmpty()) return;
-    const int gap = 4, n = chips.size();
-    const int w = juce::jmin (96, (r.getWidth() - (n - 1) * gap) / n);
-    const auto f = font (12.0f, true);
-    for (int i = 0; i < n; ++i)
+    int x = r.getX();
+    if (pinned != nullptr)
+    {
+        pinned->setBounds (x, r.getY(), keptWidth, r.getHeight());
+        pinned->repaint();
+        x += keptWidth + gap;
+    }
+    if (numGroup == 0) return;
+    const int w = juce::jmin (96, (r.getRight() - x - (numGroup - 1) * gap) / numGroup);
+    // the full names when every one fits (beside its number of routes), else the numbers within the group for all of
+    // them (the group is shown on the left)
+    bool allFit = true;
+    for (auto* c : chips)
+        allFit = allFit && juce::GlyphArrangement::getStringWidth (f, modui::shortSourceName (proc, c->source)) <= (float) w - 10.0f - badgeWidth (*c);
+    for (int i = 0; i < numGroup; ++i)
     {
         auto* c = chips[i];
         const auto full = modui::shortSourceName (proc, c->source);
-        // the full name when it fits, else the number within the group (the group is shown on the left)
-        const bool fits = juce::GlyphArrangement::getStringWidth (f, full) + 10.0f <= (float) w;
-        auto num = full.fromLastOccurrenceOf (" ", false, false);
-        if (num.isEmpty() || ! fits) num = juce::String (i + 1);
-        c->text = fits ? full : num;
-        c->setBounds (r.getX() + i * (w + gap), r.getY(), w, r.getHeight());
+        c->text = allFit ? full : juce::String (i + 1);
+        c->setBounds (x, r.getY(), w, r.getHeight());
         c->repaint();
+        x += w + gap;
     }
 }
 

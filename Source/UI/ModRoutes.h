@@ -58,6 +58,9 @@ private:
 // The source chips of one group at a time (a group menu on the left). Drag a chip onto a knob; double-click it to edit
 // the source (onOpenSource). A click selects the source (the source focus, PS-002 R32: its routes' knobs, rings and
 // handles are strong, the handles change its routes only); the same chip again, ALL or Esc releases it.
+// A chip of a source with routes carries their number (every route it is the source or the Via of, off ones too, on any
+// tab): a click on the number lists them (onShowRoutes). While the selected source is of another group than the one
+// shown, its chip stays in the row, first and marked, so that what is selected and how to release it are always in view.
 class SourceBar final : public juce::Component, private juce::Timer
 {
 public:
@@ -68,9 +71,16 @@ public:
     void showKind (int kind);
     int shownKind() const noexcept { return kind; }
     std::function<void (int source)> onOpenSource;
+    std::function<void (int source, juce::Component& chip)> onShowRoutes; // the number on a chip was clicked
     class Chip;
     int numChips() const;
     Chip* chip (int i) const;
+    // How many routes the source is in (as the source or the Via; off ones too), whatever group is shown.
+    int routeCount (int source) const;
+    void clickBadge (int source);                 // the number on the chip, as the mouse does it (also for tests)
+    juce::Rectangle<int> badgeArea (int source) const; // where a click counts as the number's (in the chip; empty: none)
+    int pinnedSource() const noexcept;            // the selected source kept in the row (-1: its group is shown, or none)
+    void refreshNow();                            // the numbers and the kept chip, now (the timer does it while shown)
     // A chip's click and ALL, as the mouse does them (also for tests). The focus is the ModulationHost's above.
     void clickSource (int source);
     void clickAll();
@@ -85,6 +95,11 @@ private:
     juce::ComboBox group;
     juce::TextButton all { "ALL" };
     juce::OwnedArray<Chip> chips;
+    std::unique_ptr<Chip> pinned;                 // the selected source's chip while its group is not the one shown
+    std::array<int, sonoveil::mod::numSources> counts {};
+    void updatePinned();
+    void updateCounts();
+    void updateChip (Chip&);
     int kind = modui::kindLfo;
     int seenRoutes = -1, seenGeneration = -1;
     juce::String seenFocus;

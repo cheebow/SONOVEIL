@@ -49,7 +49,16 @@ bool SonoveilAudioProcessorEditor::releaseModFocus()
     return true;
 }
 
-bool SonoveilAudioProcessorEditor::keyPressed (const juce::KeyPress& key) { return key == juce::KeyPress::escapeKey && releaseModFocus(); }
+bool SonoveilAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
+{
+    if (key != juce::KeyPress::escapeKey) return false;
+    if (knobRoutes.isOpen()) // the list first (it takes Esc itself while it has the keyboard); the focus stays
+    {
+        knobRoutes.close();
+        return true;
+    }
+    return releaseModFocus();
+}
 
 SonoveilAudioProcessorEditor::SonoveilAudioProcessorEditor (SonoveilAudioProcessor& p)
     : AudioProcessorEditor (&p),
@@ -89,6 +98,7 @@ SonoveilAudioProcessorEditor::SonoveilAudioProcessorEditor (SonoveilAudioProcess
     simplePage.space.onStatus = [this] (const juce::String& t, bool e) { setStatus (t, e); };
     simplePage.motion.onStatus = [this] (const juce::String& t, bool e) { setStatus (t, e); };
     simplePage.fx.onStatus = [this] (const juce::String& t, bool e) { setStatus (t, e); };
+    advancedPage.sourceBar.onShowRoutes = [this] (int source, juce::Component& chip) { showSourceRoutes (source, chip); };
     simplePage.sound.onLayerClicked = [this] (int layer) { // a layer chip: open that layer in Advanced
         showPage (true);
         advancedPage.tabs.setCurrentTabIndex (0);
@@ -291,14 +301,46 @@ int SonoveilAudioProcessorEditor::modulationRouteCount (const juce::String& para
     return count;
 }
 
+ui::kit::ModRoutePopup::Callbacks SonoveilAudioProcessorEditor::routeListCallbacks (std::function<bool (const sonoveil::mod::Route&)> belongs)
+{
+    // The editing of a list of routes (a knob's or a source's), by the routes' positions in the route list: a row changes
+    // that route only, also when the same source goes to the same knob twice. The rows are read again after every edit
+    // (a removal moves the later routes up); an edit of a row that is not the list's route any more does nothing.
+    juce::Component::SafePointer<SonoveilAudioProcessorEditor> safe (this);
+    ui::kit::ModRoutePopup::Callbacks c;
+    // Amount: the ring handles' path (the whole drag, or one typed value, is one undo step)
+    c.beginAmount = [safe, belongs] (int route) {
+        if (safe == nullptr) return;
+        const auto& routes = safe->audioProcessor.getModRoutes();
+        if (route < 0 || route >= (int) routes.size() || ! belongs (routes[(size_t) route])) return;
+        safe->beginHandleDrag (juce::String (routes[(size_t) route].destination), route);
+    };
+    c.setAmount = [safe] (int route, float amount) {
+        if (safe != nullptr && safe->handleDragIndex == route) safe->setHandleAmount (juce::String (safe->handleDragRoute.destination), route, amount);
+    };
+    c.endAmount = [safe] (int, float) { if (safe != nullptr) safe->endHandleDrag(); };
+    // polarity, on / off, remove: one undo step each
+    const auto edit = [safe, belongs] (int route, const std::function<void (std::vector<sonoveil::mod::Route>&)>& change) {
+        if (safe == nullptr) return;
+        auto routes = safe->audioProcessor.getModRoutes();
+        if (route < 0 || route >= (int) routes.size() || ! belongs (routes[(size_t) route])) return; // not this list's route any more
+        change (routes);
+        if (const auto e = safe->audioProcessor.editModRoutes (std::move (routes)); e.isNotEmpty()) safe->setStatus ("Route not changed: " + e, true);
+        ui::refreshModulationRings (*safe);
+    };
+    c.setBipolar = [edit] (int route, bool bipolar) { edit (route, [route, bipolar] (auto& rs) { rs[(size_t) route].bipolar = bipolar; }); };
+    c.setOn = [edit] (int route, bool on) { edit (route, [route, on] (auto& rs) { rs[(size_t) route].enabled = on; }); };
+    c.remove = [edit] (int route) { edit (route, [route] (auto& rs) { rs.erase (rs.begin() + route); }); };
+    c.showInMatrix = [safe] (int route) { if (safe != nullptr) safe->showRoute (route); };
+    return c;
+}
+
 ui::kit::ModRoutePopup::Callbacks SonoveilAudioProcessorEditor::knobRouteCallbacks (const juce::String& paramId)
 {
-    // Every route to the knob (off ones too, whatever source is selected), by its position in the route list: a row
-    // changes that route only, also when the same source goes to the knob twice. The rows are read again after every
-    // edit (a removal moves the later routes up).
+    // Every route to the knob (off ones too, whatever source is selected)
     juce::Component::SafePointer<SonoveilAudioProcessorEditor> safe (this);
     const auto id = paramId.toStdString();
-    ui::kit::ModRoutePopup::Callbacks c;
+    auto c = routeListCallbacks ([id] (const sonoveil::mod::Route& r) { return r.destination == id; });
     c.rows = [safe, id] {
         std::vector<ui::kit::ModRouteRow> rows;
         if (safe == nullptr) return rows;
@@ -313,23 +355,6 @@ ui::kit::ModRoutePopup::Callbacks SonoveilAudioProcessorEditor::knobRouteCallbac
         }
         return rows;
     };
-    // Amount: the ring handles' path (the whole drag, or one typed value, is one undo step)
-    c.beginAmount = [safe, paramId] (int route) { if (safe != nullptr) safe->beginHandleDrag (paramId, route); };
-    c.setAmount = [safe, paramId] (int route, float amount) { if (safe != nullptr) safe->setHandleAmount (paramId, route, amount); };
-    c.endAmount = [safe] (int, float) { if (safe != nullptr) safe->endHandleDrag(); };
-    // polarity, on / off, remove: one undo step each
-    const auto edit = [safe, id] (int route, const std::function<void (std::vector<sonoveil::mod::Route>&)>& change) {
-        if (safe == nullptr) return;
-        auto routes = safe->audioProcessor.getModRoutes();
-        if (route < 0 || route >= (int) routes.size() || routes[(size_t) route].destination != id) return; // not this knob's route any more
-        change (routes);
-        if (const auto e = safe->audioProcessor.editModRoutes (std::move (routes)); e.isNotEmpty()) safe->setStatus ("Route not changed: " + e, true);
-        ui::refreshModulationRings (*safe);
-    };
-    c.setBipolar = [edit] (int route, bool bipolar) { edit (route, [route, bipolar] (auto& rs) { rs[(size_t) route].bipolar = bipolar; }); };
-    c.setOn = [edit] (int route, bool on) { edit (route, [route, on] (auto& rs) { rs[(size_t) route].enabled = on; }); };
-    c.remove = [edit] (int route) { edit (route, [route] (auto& rs) { rs.erase (rs.begin() + route); }); };
-    c.showInMatrix = [safe] (int route) { if (safe != nullptr) safe->showRoute (route); };
     return c;
 }
 
@@ -338,6 +363,70 @@ void SonoveilAudioProcessorEditor::showKnobRoutes (ui::HostKnob& knob)
     if (knob.getParameter() == nullptr) return;
     const auto id = knob.getParameter()->getParameterID();
     knobRoutes.show (*this, getLocalArea (&knob, knob.getLocalBounds()), ui::destinationName (id.toStdString()), knobRouteCallbacks (id));
+}
+
+ui::kit::ModRoutePopup::Callbacks SonoveilAudioProcessorEditor::sourceRouteCallbacks (int source)
+{
+    // Every route the source is in: as the source, or as the Via of another source's route (said under the name).
+    // A row is a destination with where its knob is; a destination without a knob to show says "Matrix only" and has
+    // the Matrix button only.
+    juce::Component::SafePointer<SonoveilAudioProcessorEditor> safe (this);
+    const std::string sid (sonoveil::mod::sourceId (source));
+    auto c = routeListCallbacks ([sid] (const sonoveil::mod::Route& r) { return r.source == sid || r.via == sid; });
+    c.rows = [safe, sid] {
+        std::vector<ui::kit::ModRouteRow> rows;
+        if (safe == nullptr) return rows;
+        const auto& routes = safe->audioProcessor.getModRoutes();
+        for (size_t i = 0; i < routes.size(); ++i)
+        {
+            const auto& r = routes[i];
+            if (r.source != sid && r.via != sid) continue;
+            ui::kit::ModRouteRow row { (int) i, ui::destinationName (r.destination), r.amount, r.enabled, true, r.bipolar, ui::sonoveilTokens().accentPartner };
+            const auto id = juce::String (r.destination);
+            row.canGoTo = safe->advancedPage.hasKnobFor (id);
+            row.detail = safe->advancedPage.placeOf (id);
+            if (r.source != sid) // the source is this route's Via: the route is another source's
+            {
+                const int other = sonoveil::mod::sourceFromId (r.source);
+                row.detail = "Via of " + (other >= 0 ? ui::modui::shortSourceName (safe->audioProcessor, other) : juce::String (r.source)) + " - " + row.detail;
+            }
+            rows.push_back (row);
+        }
+        return rows;
+    };
+    c.goTo = [safe] (int route) {
+        if (safe == nullptr) return;
+        const auto& routes = safe->audioProcessor.getModRoutes();
+        if (route >= 0 && route < (int) routes.size()) safe->goToDestination (juce::String (routes[(size_t) route].destination), route);
+    };
+    return c;
+}
+
+void SonoveilAudioProcessorEditor::showSourceRoutes (int source, juce::Component& chip)
+{
+    if (source < 0 || source >= sonoveil::mod::numSources) return;
+    knobRoutes.show (*this, getLocalArea (&chip, chip.getLocalBounds()), ui::modui::sourceName (audioProcessor, source), sourceRouteCallbacks (source));
+}
+
+bool SonoveilAudioProcessorEditor::goToDestination (const juce::String& paramId, int route)
+{
+    // what is shown only: the tab, the layer, the sub-view, the slot. No parameter and nothing of the sound changes, and
+    // the selected source stays selected
+    knobRoutes.close();
+    showPage (true);
+    if (auto* knob = advancedPage.revealKnob (paramId))
+    {
+        resized(); // the page that was opened is laid out before the knob is marked
+        jump.flash (*knob, ui::sonoveilTokens().accentPartner);
+        setStatus (ui::destinationName (paramId.toStdString()) + ": shown in " + advancedPage.placeOf (paramId), false);
+        return true;
+    }
+    if (route >= 0)
+    {
+        showRoute (route);
+        setStatus (ui::destinationName (paramId.toStdString()) + " has no knob on screen now: its route is shown here instead", false);
+    }
+    return false;
 }
 
 juce::String SonoveilAudioProcessorEditor::handleText (const juce::String& paramId, int route)

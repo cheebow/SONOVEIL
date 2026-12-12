@@ -172,7 +172,7 @@ void SimplePage::resized()
     }
 }
 
-AdvancedPage::AdvancedPage (SonoveilAudioProcessor& processor, const ThemeTokens& tokens, std::function<juce::String()> routesText) : tok (tokens), sourceBar (processor, tokens)
+AdvancedPage::AdvancedPage (SonoveilAudioProcessor& processor, const ThemeTokens& tokens, std::function<juce::String()> routesText) : proc (processor), tok (tokens), sourceBar (processor, tokens)
 {
     auto& apvts = processor.apvts;
     // SPEC §11: LAYERS, MODULATION, MOTION, SPACE, FX, MACROS.
@@ -227,6 +227,152 @@ void AdvancedPage::showRoute (int index, bool preferMacros)
     }
     tabs.setCurrentTabIndex (1);
     if (modulation != nullptr) modulation->showRoute (index);
+}
+
+// ---- going to a destination's knob (from a source's list of routes)
+namespace
+{
+// the FX slot a parameter id belongs to ("fx.master.3.mix" -> its global slot index), or -1
+int fxSlotOf (const juce::String& id)
+{
+    namespace fxr = sonoveil::fx;
+    for (int slot = 0; slot < fxr::numSlots; ++slot)
+    {
+        const auto mix = juce::String (fxr::slotParamId (slot, "mix"));
+        if (id.startsWith (mix.upToLastOccurrenceOf (".", true, false))) return slot;
+    }
+    return -1;
+}
+// the modulator a parameter id belongs to ("mod.lfo1.rate" -> lfo1), or -1
+int modulatorOf (const juce::String& id)
+{
+    namespace m = sonoveil::mod;
+    for (int s = m::lfo1; s <= m::math8; ++s)
+    {
+        const auto prefix = juce::String (std::string (m::modulatorPrefix (s)));
+        if (prefix.isNotEmpty() && id.startsWith (prefix.endsWithChar ('.') ? prefix : prefix + ".")) return s;
+    }
+    return -1;
+}
+bool knobExists (juce::Component& root, const juce::String& id)
+{
+    std::vector<HostKnob*> knobs;
+    collectHostKnobs (root, knobs);
+    for (auto* k : knobs)
+        if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == id) return true;
+    return false;
+}
+} // namespace
+
+HostKnob* AdvancedPage::shownKnob (const juce::String& id)
+{
+    auto* page = tabs.getCurrentContentComponent();
+    if (page == nullptr) return nullptr;
+    std::vector<HostKnob*> knobs;
+    collectHostKnobs (*page, knobs);
+    for (auto* k : knobs)
+    {
+        if (k->getParameter() == nullptr || k->getParameter()->getParameterID() != id || k->getBounds().isEmpty()) continue;
+        bool shown = true;
+        for (juce::Component* c = k; c != nullptr && c != page && shown; c = c->getParentComponent()) shown = c->isVisible();
+        if (shown) return k;
+    }
+    return nullptr;
+}
+
+bool AdvancedPage::hasKnobFor (const juce::String& id) const
+{
+    auto& self = const_cast<AdvancedPage&> (*this);
+    const int area = modui::areaOf (id.toStdString());
+    if (area >= modui::areaLayerA && area <= modui::areaLayerD) return layers != nullptr && knobExists (*self.layers, id);
+    if (area == modui::areaSpace) return space != nullptr && knobExists (*self.space, id);
+    if (area == modui::areaFx)
+    {
+        // a slot's knobs are built when the slot is selected: an empty slot has none
+        if (const int slot = fxSlotOf (id); slot >= 0)
+            if (auto* type = proc.apvts.getRawParameterValue (juce::String (sonoveil::fx::slotParamId (slot, "type")))) return juce::roundToInt (type->load()) != 0;
+        return true; // a bus's own controls
+    }
+    if (area == modui::areaModulators) return modulatorOf (id) >= 0;
+    for (int t = 0; t < tabs.getNumTabs(); ++t) // the pages that are not shown are not the tabs' children
+        if (auto* page = self.tabs.getTabContentComponent (t); page != nullptr && knobExists (*page, id)) return true;
+    return false;
+}
+
+juce::String AdvancedPage::placeOf (const juce::String& id) const
+{
+    if (! hasKnobFor (id)) return "Matrix only";
+    const int area = modui::areaOf (id.toStdString());
+    return area == modui::areaOther ? juce::String ("Global") : modui::areaName (area);
+}
+
+HostKnob* AdvancedPage::revealKnob (const juce::String& id)
+{
+    if (auto* k = shownKnob (id)) return k; // already in view
+    const auto tab = [this] (const char* name) { tabs.setCurrentTabIndex (tabs.getTabNames().indexOf (name)); };
+    const int area = modui::areaOf (id.toStdString());
+    if (area >= modui::areaLayerA && area <= modui::areaLayerD && layers != nullptr)
+    {
+        tab ("LAYERS");
+        layers->select (area - modui::areaLayerA);
+        layers->refresh();
+        for (int view = 0; view < 4; ++view)
+        {
+            layers->showView (view);
+            if (auto* k = shownKnob (id)) return k;
+        }
+        layers->showView (0);
+        return nullptr; // a knob of an engine the layer does not use: the engine is not changed for it
+    }
+    if (area == modui::areaFx && fx != nullptr)
+    {
+        tab ("FX");
+        if (const int slot = fxSlotOf (id); slot >= 0)
+        {
+            fx->selectBus (sonoveil::fx::busOfSlot (slot));
+            fx->selectSlot (slot);
+            return shownKnob (id);
+        }
+        for (int bus = 0; bus < sonoveil::fx::numBuses; ++bus)
+        {
+            fx->selectBus (bus);
+            fx->refreshNow();
+            if (auto* k = shownKnob (id)) return k;
+        }
+        return nullptr;
+    }
+    if (area == modui::areaSpace && space != nullptr)
+    {
+        tab ("SPACE");
+        if (auto* k = shownKnob (id)) return k;
+        for (int band = 0; band < 4; ++band)
+        {
+            space->selectBand (band);
+            if (auto* k = shownKnob (id)) return k;
+        }
+        return nullptr;
+    }
+    if (area == modui::areaModulators && modulation != nullptr)
+    {
+        if (const int s = modulatorOf (id); s >= 0)
+        {
+            tab ("MODULATION");
+            modulation->showView (ModPage::viewSources);
+            modulation->select (s);
+            return shownKnob (id);
+        }
+        return nullptr;
+    }
+    // macros, XY and the rest: whichever tab shows the knob
+    for (int t = 0; t < tabs.getNumTabs(); ++t)
+    {
+        if (auto* page = tabs.getTabContentComponent (t); page != nullptr && knobExists (*page, id))
+        {
+            tabs.setCurrentTabIndex (t);
+            if (auto* k = shownKnob (id)) return k;
+        }
+    }
+    return nullptr;
 }
 
 void AdvancedPage::refresh()
