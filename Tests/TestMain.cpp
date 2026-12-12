@@ -321,6 +321,27 @@ static int writeSnapshots (const juce::File& dir, float scale)
         adv.refresh();
         ui::refreshModulationRings (*ed);
         save ("advanced_layers_rings.png");
+        // the source focus (PS-002 R32): Velocity selected - its route's knob strong (with its handle), the other rings dim
+        sed->modFocus().set ("velocity");
+        save ("advanced_layers_focus.png");
+        sed->modFocus().clear();
+        // the knob's routes (PS-002 R33): opened from the count badge of the cutoff knob (two routes)
+        {
+            std::vector<ui::HostKnob*> knobs;
+            ui::collectHostKnobs (*ed, knobs);
+            for (auto* k : knobs)
+                if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == "layer.a.filter.cutoff" && k->routeBadgeShown())
+                {
+                    static_cast<ui::ModulationHost&> (*sed).showKnobRoutes (*k);
+                    break;
+                }
+            save ("advanced_layers_routes_popup.png");
+            sed->routePopup().close();
+        }
+        // About (a click on the logo); nothing is fetched (only the button does)
+        sed->showAbout ([] (const juce::String&, int, int, ui::kit::FetchCancel&) { return ui::kit::FetchResponse {}; });
+        save ("about.png");
+        sed->aboutLauncher().close();
         // while a source is dragged: the knobs it can go to are outlined (an LFO on LAYERS; velocity on SPACE: none)
         for (const auto& [tab, source, file] : { std::tuple<int, const char*, const char*> { 0, "lfo1", "drag_hint_layers.png" }, { 3, "velocity", "drag_hint_space.png" } })
         {

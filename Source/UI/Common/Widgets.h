@@ -54,6 +54,9 @@ public:
         float lo = 0.0f, hi = 0.0f;
         bool hasPoly = false;
         float polyLo = 0.0f, polyHi = 0.0f;
+        // While a source is selected (modFocus, PS-002 R32): the part of the range that is the selected source's routes.
+        bool focused = false;                      // the selected source has an enabled route here (drawn strong)
+        float focusLo = 0.0f, focusHi = 0.0f;
     };
     virtual Ring modulationRing (const juce::String& paramId) = 0;
     // One line per route ("LFO 1  +25 %"), for the tooltip.
@@ -68,7 +71,18 @@ public:
     virtual void dragOver (const juce::String& sourceId, const juce::String& paramId, const juce::String& problem) { juce::ignoreUnused (sourceId, paramId, problem); }
     // Right-click on a destination knob: the knob's menu (reset, type a value, its routes, add, ...).
     virtual void showKnobMenu (HostKnob& knob) = 0;
-    // Ring handles (PS-002 R31): one per enabled route to the parameter, at the end of its amount (base + amount).
+    // The source focus (PS-002 R32): a state of the screen only, never saved in a sound or the host's state. Nothing
+    // selected ("All"): every route's range shows, a knob with one route has that route's handle, a knob with several shows
+    // their count instead of stacked handles. A source selected: its routes' knobs, rings and handles are strong, the other
+    // rings dim, and the handles are the selected source's routes only. The key is the source's id.
+    kit::ModFocus& modFocus() noexcept { return focus; }
+    const kit::ModFocus& modFocus() const noexcept { return focus; }
+    // How many routes go to the parameter (off ones too): two or more show the count badge on the knob.
+    virtual int modulationRouteCount (const juce::String& paramId) { juce::ignoreUnused (paramId); return 0; }
+    // The badge was clicked: every route of the knob, to edit (PS-002 R33).
+    virtual void showKnobRoutes (HostKnob& knob) { juce::ignoreUnused (knob); }
+    // Ring handles (PS-002 R31): the routes whose handles show on the parameter's ring, at the end of their amount
+    // (base + amount): the only enabled route, or the selected source's enabled routes.
     struct Handle
     {
         int route = -1;      // the route's position in the list
@@ -81,6 +95,9 @@ public:
     virtual void endHandleDrag() {}
     // Hover text of a handle ("Route 3: LFO 1 > Width +25 %").
     virtual juce::String handleText (const juce::String& paramId, int route) { juce::ignoreUnused (paramId, route); return {}; }
+
+private:
+    kit::ModFocus focus;
 };
 inline constexpr const char* modSourceDragPrefix = "modsrc:";
 
@@ -136,6 +153,12 @@ public:
     void beginHandleDrag (int route) { handleLayer.beginDrag (route); }
     void handleDragged (float dy, bool fine) { handleLayer.dragTo (dy, fine); } // dy: pixels moved down since the press
     void endHandleDrag() { handleLayer.endDrag(); }
+    // The count badge (two or more routes to this knob, below the ring): a click opens the knob's routes.
+    bool routeBadgeShown() const { return handleLayer.badgeShown(); }
+    int routeCount() const noexcept { return handleLayer.routeCount(); }
+    juce::Point<float> routeBadgeCentre() const { return handleLayer.badgeCentre(); }
+    bool isFocusDimmed() const { return slider.getProperties().contains ("modDim"); }
+    bool isFocused() const { return slider.getProperties().contains ("modFocusLo"); }
 
 private:
     juce::RangedAudioParameter* param = nullptr;

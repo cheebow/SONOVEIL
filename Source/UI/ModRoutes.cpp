@@ -180,23 +180,40 @@ public:
         const auto b = getLocalBounds().toFloat().reduced (1.0f, 2.0f);
         const auto& t = owner.tok;
         const bool hot = isMouseOver();
+        const auto* host = findParentComponentOfClass<ModulationHost>();
+        const bool selected = host != nullptr && host->modFocus().isSource (juce::String (std::string (mod::sourceId (source))));
         g.setColour (hot ? col::panelHi : col::panel);
         g.fillRoundedRectangle (b, 5.0f);
+        if (selected) // the selected source (the source focus): filled and a thick frame
+        {
+            g.setColour (t.accentPartner.withAlpha (0.38f));
+            g.fillRoundedRectangle (b, 5.0f);
+        }
         // the live value as a bar along the bottom (natural range)
         const float v = owner.proc.sourceMeters[(size_t) source].load();
         const float x = mod::isBipolarSource (source) ? std::abs (v) : juce::jlimit (0.0f, 1.0f, v);
         g.setColour (t.accentPartner.withAlpha (0.55f));
         g.fillRoundedRectangle (b.withTop (b.getBottom() - 3.0f).withWidth (b.getWidth() * juce::jlimit (0.0f, 1.0f, x)), 1.5f);
-        g.setColour (used > 0 ? t.accent : col::outline);
-        g.drawRoundedRectangle (b, 5.0f, used > 0 ? 1.4f : 1.0f);
-        g.setColour (used > 0 ? col::text : col::textDim);
-        g.setFont (font (12.0f, used > 0));
+        g.setColour (selected ? col::text : (used > 0 ? t.accent : col::outline));
+        g.drawRoundedRectangle (selected ? b.reduced (0.5f) : b, 5.0f, selected ? 2.0f : (used > 0 ? 1.4f : 1.0f));
+        g.setColour (used > 0 || selected ? col::text : col::textDim);
+        g.setFont (font (12.0f, used > 0 || selected));
         g.drawFittedText (text, getLocalBounds().reduced (4, 0), juce::Justification::centred, 1, 0.7f);
     }
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
     void mouseDrag (const juce::MouseEvent& e) override { if (e.getDistanceFromDragStart() >= 4) modui::startSourceDrag (*this, source); }
-    void mouseDoubleClick (const juce::MouseEvent&) override { if (owner.onOpenSource) owner.onOpenSource (source); }
+    // a click selects the source or, on the selected one, releases it (the second click of a double-click is the
+    // double-click's: it opens the source and leaves it selected)
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (e.mouseWasClicked() && ! e.mods.isPopupMenu() && e.getNumberOfClicks() == 1) owner.clickSource (source);
+    }
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        if (auto* host = findParentComponentOfClass<ModulationHost>()) host->modFocus().set (juce::String (std::string (mod::sourceId (source))));
+        if (owner.onOpenSource) owner.onOpenSource (source);
+    }
     int source;
     int used = 0;
     juce::String text;
@@ -214,8 +231,31 @@ SourceBar::SourceBar (SonoveilAudioProcessor& p, const ThemeTokens& tokens) : pr
     group.setWantsKeyboardFocus (false);
     group.onChange = [this] { showKind (group.getSelectedId() - 1); };
     addAndMakeVisible (group);
+    all.setTooltip ("Show every source's routes (Esc). Click a chip to show and edit only that source's routes.");
+    all.setWantsKeyboardFocus (false);
+    all.setClickingTogglesState (false);
+    all.setToggleState (true, juce::dontSendNotification);
+    all.onClick = [this] { clickAll(); };
+    addAndMakeVisible (all);
     showKind (kind);
     startTimerHz (15);
+}
+
+void SourceBar::clickSource (int source)
+{
+    if (auto* host = findParentComponentOfClass<ModulationHost>()) host->modFocus().toggle (juce::String (std::string (mod::sourceId (source))));
+}
+
+void SourceBar::clickAll()
+{
+    if (auto* host = findParentComponentOfClass<ModulationHost>()) host->modFocus().clear();
+}
+
+juce::Component* SourceBar::chipFor (int source) const
+{
+    for (auto* c : chips)
+        if (c->source == source) return c;
+    return nullptr;
 }
 
 SourceBar::~SourceBar() { stopTimer(); }
@@ -238,8 +278,19 @@ void SourceBar::showKind (int k)
     resized();
 }
 
+void SourceBar::refreshFocus()
+{
+    const auto* host = findParentComponentOfClass<ModulationHost>();
+    if (host == nullptr || host->modFocus().source() == seenFocus) return;
+    seenFocus = host->modFocus().source();
+    all.setToggleState (seenFocus.isEmpty(), juce::dontSendNotification);
+    repaint();
+    for (auto* c : chips) c->repaint();
+}
+
 void SourceBar::timerCallback()
 {
+    refreshFocus();
     if (! isShowing()) return;
     const int rv = proc.routesVersion.load(), gen = proc.presetGeneration.load();
     if (rv != seenRoutes || gen != seenGeneration)
@@ -255,7 +306,7 @@ void SourceBar::timerCallback()
             c->used = n[(size_t) c->source];
             const auto name = modui::sourceName (proc, c->source);
             c->setTooltip (name + (c->used > 0 ? " (" + juce::String (c->used) + (c->used == 1 ? " route" : " routes") + ")" : juce::String (" (not used yet)"))
-                           + ". Drag onto any knob to modulate it; double-click to edit it.");
+                           + ". Click to show and edit only its routes (again, ALL or Esc: all), drag onto any knob to modulate it, double-click to edit it.");
         }
         resized();
     }
@@ -272,6 +323,8 @@ void SourceBar::resized()
 {
     auto r = getLocalBounds();
     group.setBounds (r.removeFromLeft (120).reduced (0, 2));
+    r.removeFromLeft (6);
+    all.setBounds (r.removeFromLeft (40).reduced (0, 2));
     r.removeFromLeft (6);
     if (chips.isEmpty()) return;
     const int gap = 4, n = chips.size();

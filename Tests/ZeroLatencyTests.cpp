@@ -516,7 +516,7 @@ public:
             ReadingListener host;
             p.addListener (&host);
             const int count = (int) presets::factory().size();
-            expectEquals (count, 129);
+            expectEquals (count, 145); // the 129 of 0.1.x + the 16 added in 0.2.0 (D-097)
             for (int i = 0; i < count; ++i)
             {
                 p.loadFactoryPreset (i);

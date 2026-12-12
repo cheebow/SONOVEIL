@@ -1,11 +1,17 @@
 #include "UI/Common/Header.h"
 
+#include <CheebowBuildInfo.h> // the build kind (Release / Trial / Dev), written by CMake
+#include <cheebow/audio/ui/UpdateCheck.h>
+
 namespace ui
 {
 Header::Options sonoveilHeaderOptions (bool devBuild)
 {
     Header::Options o;
     o.devBuild = devBuild;
+    // A trial build carries the release's name and ids: the TRIAL tag (where DEV goes) keeps it from being mistaken for the release.
+    if (kit::buildKindFromString (CHEEBOW_BUILD_KIND) == kit::BuildKind::trial)
+        o.buildTag = "TRIAL";
     o.showPresets = true;
     o.showSave = true;
     o.compactLogoOnly = true; // as the series' header: below 1100 px the logo mark only

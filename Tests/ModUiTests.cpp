@@ -380,7 +380,7 @@ public:
             }
         }
 
-        beginTest ("ring handles: one per enabled route at the end of its amount; a drag changes only that route (Shift = fine) and is one undo step");
+        beginTest ("ring handles: the selected source's route at the end of its amount; a drag changes only that route (Shift = fine) and is one undo step");
         {
             SonoveilAudioProcessor p;
             std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
@@ -401,14 +401,22 @@ public:
                 off.enabled = false;
                 expectEquals (p.editModRoutes ({ route ("lfo1", id, 0.3f), route ("lfo2", id, -0.2f), off }), juce::String());
                 knob->refreshModulation();
+                // All (no source selected): several routes show their count, not stacked handles (PS-002 R32)
+                expect (knob->handles().empty() && knob->routeCount() == 3 && knob->routeBadgeShown(), "several routes: the count, no handles");
+                // a source selected: its routes' handles only (the route that is off never has one)
+                ed.modFocus().set ("lfo3");
+                expect (knob->handles().empty(), "the route that is off has no handle");
+                ed.modFocus().set ("lfo2");
+                expect (knob->handles().size() == 1 && knob->handles()[0].route == 1 && juce::exactlyEqual (knob->handles()[0].amount, -0.2f));
+                ed.modFocus().set ("lfo1");
                 const auto& h = knob->handles();
-                expectEquals ((int) h.size(), 2, "the route that is off has no handle");
-                if (h.size() == 2)
+                expectEquals ((int) h.size(), 1);
+                if (h.size() == 1)
                 {
-                    expect (h[0].route == 0 && h[1].route == 1 && juce::exactlyEqual (h[1].amount, -0.2f));
+                    expect (h[0].route == 0);
                     // found where it is drawn; the mouse there reaches the handle layer, the knob's centre still the slider
                     const auto at = knob->handlePoint (0);
-                    expect (knob->handleAt (at) == 0 && knob->handleAt (knob->handlePoint (1)) == 1);
+                    expect (knob->handleAt (at) == 0);
                     auto* hit = knob->getComponentAt (at.roundToInt());
                     expect (hit != nullptr && hit != &knob->slider && hit->getParentComponent() == knob, "the handle layer takes the press");
                     expect (knob->getComponentAt (knob->slider.getBounds().getCentre()) == &knob->slider);
@@ -441,6 +449,7 @@ public:
                         p.redo();
                         expectWithinAbsoluteError (p.getModRoutes()[0].amount, 0.51f, 1.0e-4f);
                         // -100 % .. +100 %
+                        ed.modFocus().set ("lfo2");
                         knob->refreshModulation();
                         knob->beginHandleDrag (1);
                         knob->handleDragged (1000.0f, false);
@@ -451,6 +460,7 @@ public:
                         const bool couldUndo = p.canUndo();
                         p.undo(); // (the -100 % drag)
                         const auto routesBefore = p.getModRoutes();
+                        ed.modFocus().set ("lfo1");
                         knob->refreshModulation();
                         knob->beginHandleDrag (0);
                         knob->endHandleDrag();
@@ -459,6 +469,308 @@ public:
                         expect (juce::exactlyEqual (p.getModRoutes()[1].amount, -1.0f), "no step was added by the click (redo still there)");
                     }
                 }
+            }
+        }
+
+        beginTest ("source focus (PS-002 R32): a clicked chip shows and edits only its routes; the same chip, ALL and Esc release it; never saved");
+        {
+            SonoveilAudioProcessor p;
+            std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+            auto& ed = *dynamic_cast<SonoveilAudioProcessorEditor*> (e.get());
+            ed.showPage (true);
+            ed.getAdvancedPage().tabs.setCurrentTabIndex (3); // SPACE
+            std::vector<ui::HostKnob*> knobs;
+            collect (ed, knobs);
+            std::vector<ui::HostKnob*> space;
+            for (auto* k : knobs)
+                if (k->getParameter() != nullptr && k->isModDestination() && k->getParameter()->getParameterID().startsWith ("space.")
+                    && p.routeProblemFor ("lfo1", k->getParameter()->getParameterID()).isEmpty())
+                    space.push_back (k);
+            expect (space.size() >= 2, "two SPACE knobs");
+            if (space.size() >= 2)
+            {
+                auto* a = space[0];
+                auto* b = space[1];
+                const auto idA = a->getParameter()->getParameterID().toStdString(), idB = b->getParameter()->getParameterID().toStdString();
+                expectEquals (p.editModRoutes ({ route ("lfo1", idA, 0.3f), route ("lfo2", idA, -0.2f), route ("lfo2", idB, 0.4f) }), juce::String());
+                ui::refreshModulationRings (ed);
+                juce::MemoryBlock stateBefore;
+                p.getStateInformation (stateBefore);
+                const bool dirtyBefore = p.isPresetDirty();
+                const bool undoBefore = p.canUndo();
+                auto& bar = ed.getAdvancedPage().sourceBar;
+
+                // All: every range; a knob with one route has its handle, a knob with several their count
+                expect (! ed.modFocus().active() && bar.allButton().getToggleState());
+                expect (b->handles().size() == 1 && ! b->routeBadgeShown() && ! b->isFocusDimmed() && ! b->isFocused());
+                expect (a->isModulated() && a->handles().empty() && a->routeBadgeShown() && a->routeCount() == 2);
+
+                // LFO 1 selected: knob A strong (its range and handle), knob B dim (no handle)
+                bar.clickSource (mod::lfo1);
+                expect (ed.modFocus().isSource ("lfo1"));
+                expect (! bar.allButton().getToggleState(), "ALL goes out at once");
+                expect (a->isFocused() && ! a->isFocusDimmed() && a->handles().size() == 1 && a->handles()[0].route == 0);
+                expectWithinAbsoluteError ((float) a->slider.getProperties()["modFocusHi"], 0.3f, 1.0e-6f);
+                expectWithinAbsoluteError ((float) a->slider.getProperties()["modFocusLo"], -0.3f, 1.0e-6f);
+                expectWithinAbsoluteError ((float) a->slider.getProperties()["modLo"], -0.5f, 1.0e-6f, "the whole range is still drawn (dim)");
+                expect (b->isFocusDimmed() && ! b->isFocused() && b->handles().empty());
+                expect (a->routeBadgeShown(), "the count stays: the knob's routes show whatever is selected");
+
+                // the handle changes the selected source's route only
+                a->beginHandleDrag (0);
+                a->handleDragged (-20.0f, false);
+                a->endHandleDrag();
+                expectWithinAbsoluteError (p.getModRoutes()[0].amount, 0.4f, 1.0e-4f);
+                expect (juce::exactlyEqual (p.getModRoutes()[1].amount, -0.2f) && juce::exactlyEqual (p.getModRoutes()[2].amount, 0.4f));
+                p.undo();
+                expect (juce::exactlyEqual (p.getModRoutes()[0].amount, 0.3f));
+
+                // another source, the same chip again, ALL, Esc
+                bar.clickSource (mod::lfo2);
+                expect (ed.modFocus().isSource ("lfo2") && b->isFocused() && a->handles().size() == 1 && a->handles()[0].route == 1);
+                bar.clickSource (mod::lfo2);
+                expect (! ed.modFocus().active() && ! b->isFocused() && a->handles().empty());
+                bar.clickSource (mod::lfo1);
+                bar.clickAll();
+                expect (! ed.modFocus().active());
+                expect (! ed.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)), "Esc is the host's while nothing is selected");
+                bar.clickSource (mod::lfo1);
+                expect (! ed.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)), "every other key stays the host's");
+                expect (ed.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && ! ed.modFocus().active());
+
+                // a real click on the chip selects; a double-click opens the source (as before) and leaves it selected
+                bar.showKind (ui::modui::kindLfo);
+                if (auto* chip = bar.chipFor (mod::lfo2))
+                {
+                    const auto at = chip->getLocalBounds().toFloat().getCentre();
+                    const auto event = [chip, at] (juce::ModifierKeys mods, int clicks) {
+                        const auto now = juce::Time::getCurrentTime();
+                        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods, juce::MouseInputSource::defaultPressure,
+                                                 juce::MouseInputSource::defaultOrientation, juce::MouseInputSource::defaultRotation,
+                                                 juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY, chip, chip, now, at, now, clicks, false);
+                    };
+                    const juce::ModifierKeys left (juce::ModifierKeys::leftButtonModifier);
+                    chip->mouseDown (event (left, 1));
+                    chip->mouseUp (event (left, 1));
+                    expect (ed.modFocus().isSource ("lfo2"));
+                    chip->mouseDown (event (left, 2));
+                    chip->mouseDoubleClick (event (left, 2));
+                    chip->mouseUp (event (left, 2));
+                    expect (ed.modFocus().isSource ("lfo2"), "still selected after the double-click");
+                    expectEquals (ed.getAdvancedPage().tabs.getCurrentTabIndex(), 1, "the double-click still opens the modulator");
+                }
+                else
+                    expect (false, "the LFO 2 chip");
+
+                // a state of the screen only: the saved state, the dirty flag and the undo history are as they were
+                juce::MemoryBlock stateAfter;
+                p.getStateInformation (stateAfter);
+                expect (stateBefore == stateAfter && p.isPresetDirty() == dirtyBefore && p.canUndo() == undoBefore, "the focus is no part of the state");
+                juce::Image image (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true);
+                {
+                    juce::Graphics g (image);
+                    ed.paintEntireComponent (g, true);
+                }
+                // Simple releases it; another editor of the instance starts at All
+                ed.showPage (false);
+                expect (! ed.modFocus().active());
+                std::unique_ptr<juce::AudioProcessorEditor> e2 (p.createEditor());
+                expect (! dynamic_cast<SonoveilAudioProcessorEditor*> (e2.get())->modFocus().active());
+            }
+        }
+
+        beginTest ("the knob's routes (PS-002 R33): the count opens every route; a row edits its own route, also with the same pair twice; undo");
+        {
+            SonoveilAudioProcessor p;
+            std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+            auto& ed = *dynamic_cast<SonoveilAudioProcessorEditor*> (e.get());
+            ed.showPage (true);
+            ed.getAdvancedPage().tabs.setCurrentTabIndex (3); // SPACE
+            std::vector<ui::HostKnob*> knobs;
+            collect (ed, knobs);
+            std::vector<ui::HostKnob*> space;
+            for (auto* k : knobs)
+                if (k->getParameter() != nullptr && k->isModDestination() && k->getParameter()->getParameterID().startsWith ("space.")
+                    && p.routeProblemFor ("lfo1", k->getParameter()->getParameterID()).isEmpty())
+                    space.push_back (k);
+            expect (space.size() >= 2);
+            if (space.size() >= 2)
+            {
+                auto* knob = space[0];
+                const auto idA = knob->getParameter()->getParameterID().toStdString(), idB = space[1]->getParameter()->getParameterID().toStdString();
+                auto second = route ("lfo1", idA, 0.1f); // the same source and destination a second time, off
+                second.enabled = false;
+                expectEquals (p.editModRoutes ({ route ("lfo1", idA, 0.3f), route ("lfo2", idB, 0.4f), second, route ("lfo3", idA, -0.5f) }), juce::String());
+                ui::refreshModulationRings (ed);
+                expect (knob->routeBadgeShown() && knob->routeCount() == 3);
+
+                // the badge belongs to the handle layer; a press and release on it opens the knob's routes and changes nothing
+                const auto badge = knob->routeBadgeCentre();
+                auto* hit = knob->getComponentAt (badge.roundToInt());
+                expect (hit != nullptr && hit != &knob->slider && hit->getParentComponent() == knob, "the badge takes the press");
+                if (hit != nullptr)
+                {
+                    const auto event = [&] (juce::ModifierKeys mods) {
+                        const auto now = juce::Time::getCurrentTime();
+                        const auto pos = hit->getLocalPoint (knob, badge);
+                        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), pos, mods, juce::MouseInputSource::defaultPressure,
+                                                 juce::MouseInputSource::defaultOrientation, juce::MouseInputSource::defaultRotation,
+                                                 juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY, hit, hit, now, pos, now, 1, false);
+                    };
+                    const auto before = p.getModRoutes();
+                    const bool undoBefore = p.canUndo();
+                    hit->mouseDown (event (juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier)));
+                    hit->mouseUp (event (juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier)));
+                    expect (same (p.getModRoutes(), before) && p.canUndo() == undoBefore, "opening changes nothing");
+                }
+                auto* popup = ed.routePopup().get();
+                expect (popup != nullptr, "the knob's routes are open");
+                if (popup != nullptr)
+                {
+                    // every route of the knob, off ones too, whatever source is selected
+                    ed.modFocus().set ("lfo3");
+                    popup->refresh();
+                    expectEquals (popup->numRows(), 3);
+                    expect (popup->routeOfRow (0) == 0 && popup->routeOfRow (1) == 2 && popup->routeOfRow (2) == 3);
+                    expect (ed.getLocalBounds().contains (popup->cardBounds()) && popup->cardBounds().getWidth() > 0, "inside the editor: nothing scrolls");
+                    expect (popup->onButton (1)->getButtonText() == "Off" && popup->polarityButton (0)->getButtonText() == "Bi");
+                    ed.modFocus().clear();
+
+                    // row 2 (the second LFO 1 > the knob): its amount only, one undo step
+                    popup->amountSlider (1)->setValue (-35.0, juce::sendNotificationSync);
+                    expectWithinAbsoluteError (p.getModRoutes()[2].amount, -0.35f, 1.0e-6f);
+                    expect (juce::exactlyEqual (p.getModRoutes()[0].amount, 0.3f), "the first route of the same pair is untouched");
+                    expect (juce::exactlyEqual (p.getModRoutes()[1].amount, 0.4f), "a route to another knob is untouched");
+                    p.undo();
+                    expect (juce::exactlyEqual (p.getModRoutes()[2].amount, 0.1f), "one undo takes the amount back");
+                    p.redo();
+                    expectWithinAbsoluteError (p.getModRoutes()[2].amount, -0.35f, 1.0e-6f);
+
+                    // on / off and polarity: one undo step each
+                    popup->onButton (1)->onClick();
+                    expect (p.getModRoutes()[2].enabled && ! p.getModRoutes()[3].bipolar == ! route ("lfo3", idA).bipolar);
+                    const bool wasBipolar = p.getModRoutes()[3].bipolar;
+                    popup->polarityButton (2)->onClick();
+                    expect (p.getModRoutes()[3].bipolar != wasBipolar && p.getModRoutes()[0].bipolar == route ("lfo1", idA).bipolar);
+                    p.undo();
+                    expect (p.getModRoutes()[3].bipolar == wasBipolar && p.getModRoutes()[2].enabled, "undo: the polarity only");
+                    p.redo();
+
+                    // remove the first: the later routes move up; the next edit goes to the new positions
+                    popup->removeButton (0)->onClick();
+                    popup->refresh();
+                    expectEquals ((int) p.getModRoutes().size(), 3);
+                    expect (p.getModRoutes()[0].destination == idB && p.getModRoutes()[1].source == "lfo1" && p.getModRoutes()[2].source == "lfo3");
+                    expectEquals (popup->numRows(), 2);
+                    expect (popup->routeOfRow (0) == 1 && popup->routeOfRow (1) == 2);
+                    popup->amountSlider (1)->setValue (20.0, juce::sendNotificationSync);
+                    expectWithinAbsoluteError (p.getModRoutes()[2].amount, 0.2f, 1.0e-6f);
+                    expect (juce::exactlyEqual (p.getModRoutes()[0].amount, 0.4f) && juce::exactlyEqual (p.getModRoutes()[1].amount, -0.35f));
+                    p.undo();
+                    p.undo();
+                    expectEquals ((int) p.getModRoutes().size(), 4, "undo: the removed route is back");
+                    p.redo();
+                    p.redo();
+                    popup->refresh();
+
+                    // Matrix: closes and shows the route in MODULATION
+                    popup->matrixButton (1)->onClick();
+                    expect (! ed.routePopup().isOpen());
+                    expectEquals (ed.getAdvancedPage().tabs.getCurrentTabIndex(), 1);
+                }
+                // Esc closes it; so does the browser
+                ed.getAdvancedPage().tabs.setCurrentTabIndex (3);
+                knobs.clear();
+                collect (ed, knobs);
+                ui::HostKnob* again = nullptr;
+                for (auto* k : knobs)
+                    if (again == nullptr && k->getParameter() != nullptr && k->getParameter()->getParameterID().toStdString() == idA) again = k;
+                expect (again != nullptr);
+                if (again != nullptr)
+                {
+                    static_cast<ui::ModulationHost&> (ed).showKnobRoutes (*again);
+                    popup = ed.routePopup().get();
+                    expect (popup != nullptr && ! popup->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)), "other keys stay the host's");
+                    expect (popup != nullptr && popup->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && ! ed.routePopup().isOpen());
+                    static_cast<ui::ModulationHost&> (ed).showKnobRoutes (*again);
+                    expect (ed.routePopup().isOpen());
+                    juce::Image image (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true);
+                    {
+                        juce::Graphics g (image);
+                        ed.paintEntireComponent (g, true);
+                    }
+                    ed.showBrowser (true);
+                    expect (! ed.routePopup().isOpen());
+                    ed.showBrowser (false);
+                }
+            }
+        }
+
+        beginTest ("About: the logo opens it inside the editor; version and build kind come from the build; the network only on the button");
+        {
+            SonoveilAudioProcessor p;
+            std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+            auto& ed = *dynamic_cast<SonoveilAudioProcessorEditor*> (e.get());
+            const auto info = SonoveilAudioProcessorEditor::productInfo (juce::AudioProcessor::wrapperType_VST3);
+            expect (info.id == "sonoveil" && info.name == "SONOVEIL" && info.format == "VST3");
+            expectEquals (info.version, juce::String (SONOVEIL_TEST_VERSION), "the version is the CMake project version");
+            expect (info.kind != ui::kit::BuildKind::release, "a development build never calls itself a release");
+            expect (info.commit.isNotEmpty() && ui::kit::isAllowedLink (info.productUrl) && ui::kit::isAllowedLink (info.guideUrl));
+            expect (ui::kit::versionInfoText (info).contains ("SONOVEIL " + info.version));
+            expect (juce::File (SONOVEIL_SOURCE_DIR).getChildFile ("docs/USER_GUIDE.md").existsAsFile(), "the guide the link names is in the repository");
+
+            auto& logo = ed.getHeader().logoButton();
+            expect (logo.isVisible() && logo.getTooltip() == "About SONOVEIL" && ! ed.aboutLauncher().isOpen());
+            auto fetches = std::make_shared<std::atomic<int>> (0);
+            const auto slowFetch = [fetches] (const juce::String&, int, int, ui::kit::FetchCancel& cancel) {
+                ++*fetches;
+                for (int i = 0; i < 100 && ! cancel.cancelled(); ++i) juce::Thread::sleep (10);
+                return ui::kit::FetchResponse {};
+            };
+            ed.showAbout (slowFetch);
+            auto* panel = ed.aboutLauncher().get();
+            expect (panel != nullptr && fetches->load() == 0, "opening does not fetch");
+            if (panel != nullptr)
+            {
+                expect (panel->getParentComponent() == &ed && panel->getBounds() == ed.getLocalBounds(), "inside the editor (no window of its own)");
+                expect (panel->updateResult().state == ui::kit::UpdateState::notChecked);
+                juce::Image image (juce::Image::ARGB, ed.getWidth(), ed.getHeight(), true);
+                {
+                    juce::Graphics g (image);
+                    ed.paintEntireComponent (g, true);
+                }
+                expect (fetches->load() == 0, "drawing does not fetch either");
+
+                // this product's entry in versions.json
+                const auto json = [] (const juce::String& version) {
+                    return juce::String (R"({"schemaVersion":1,"products":{"sonoveil":{"name":"SONOVEIL","version":")") + version
+                         + R"(","releaseDate":"2027-01-01","minimumMacOS":"13.0","architectures":["arm64","x86_64"],)"
+                           R"("productUrl":"https://cheebow.info/AudioPlugins/sonoveil/","downloadUrl":"https://cheebow.info/AudioPlugins/sonoveil/",)"
+                           R"("releaseNotesUrl":"https://github.com/cheebow/SONOVEIL/releases/tag/v1"}}})";
+                };
+                const ui::kit::SystemInfo system { "14.0", "arm64" };
+                expect (ui::kit::evaluateVersions (json ("9.0.0"), info, system).state == ui::kit::UpdateState::updateAvailable);
+                expect (ui::kit::evaluateVersions (json (info.version), info, system).state == ui::kit::UpdateState::releaseOfThisVersion,
+                        "a development or trial build of the released version says so (never 'up to date')");
+                expect (ui::kit::evaluateVersions (json ("9.0.0"), info, { "12.0", "arm64" }).state == ui::kit::UpdateState::unsupportedSystem);
+                expect (ui::kit::evaluateVersions (R"({"schemaVersion":1,"products":{}})", info, system).state == ui::kit::UpdateState::productMissing);
+
+                // closing while it checks (Esc, the editor going away) is safe; the state is not touched
+                juce::MemoryBlock stateBefore, stateAfter;
+                p.getStateInformation (stateBefore);
+                panel->checkNow();
+                expect (panel->updateResult().state == ui::kit::UpdateState::checking);
+                expect (! panel->keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)), "other keys stay the host's");
+                expect (panel->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && ! ed.aboutLauncher().isOpen());
+                expect (fetches->load() <= 1);
+                {
+                    std::unique_ptr<juce::AudioProcessorEditor> e2 (p.createEditor());
+                    auto& other = *dynamic_cast<SonoveilAudioProcessorEditor*> (e2.get());
+                    other.showAbout (slowFetch);
+                    other.aboutLauncher().get()->checkNow();
+                }
+                p.getStateInformation (stateAfter);
+                expect (stateBefore == stateAfter, "About and the update check do not touch the state");
             }
         }
 

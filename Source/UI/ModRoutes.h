@@ -56,7 +56,8 @@ private:
 };
 
 // The source chips of one group at a time (a group menu on the left). Drag a chip onto a knob; double-click it to edit
-// the source (onOpenSource).
+// the source (onOpenSource). A click selects the source (the source focus, PS-002 R32: its routes' knobs, rings and
+// handles are strong, the handles change its routes only); the same chip again, ALL or Esc releases it.
 class SourceBar final : public juce::Component, private juce::Timer
 {
 public:
@@ -70,15 +71,23 @@ public:
     class Chip;
     int numChips() const;
     Chip* chip (int i) const;
+    // A chip's click and ALL, as the mouse does them (also for tests). The focus is the ModulationHost's above.
+    void clickSource (int source);
+    void clickAll();
+    juce::TextButton& allButton() noexcept { return all; }
+    juce::Component* chipFor (int source) const;
+    void refreshFocus(); // the source focus changed: ALL is lit while nothing is selected, the selected chip is marked
 
 private:
     void timerCallback() override;
     SonoveilAudioProcessor& proc;
     const ThemeTokens& tok;
     juce::ComboBox group;
+    juce::TextButton all { "ALL" };
     juce::OwnedArray<Chip> chips;
     int kind = modui::kindLfo;
     int seenRoutes = -1, seenGeneration = -1;
+    juce::String seenFocus;
 };
 
 class RouteTable final : public juce::Component, private juce::Timer

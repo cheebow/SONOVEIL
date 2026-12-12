@@ -116,6 +116,14 @@ juce::AudioBuffer<float> renderProgression (SonoveilAudioProcessor& proc, const 
 {
     struct Ev { int at; juce::MidiMessage msg; };
     std::vector<Ev> events;
+    // Playing-response checks: SONOVEIL_RENDER_VELOCITY="40" (1..127, default 90) plays every note at that
+    // velocity; SONOVEIL_RENDER_MODWHEEL="127" (0..127) sends the mod wheel (CC 1) before the first note.
+    const auto envInt = [] (const char* name, int fallback, int low, int high) {
+        const char* v = std::getenv (name);
+        return v != nullptr ? juce::jlimit (low, high, juce::String (v).getIntValue()) : fallback;
+    };
+    const int velocity = envInt ("SONOVEIL_RENDER_VELOCITY", 90, 1, 127);
+    const int wheel = envInt ("SONOVEIL_RENDER_MODWHEEL", -1, 0, 127);
     const double secondsPerBeat = 60.0 / prog.bpm;
     double t = 0.0;
     for (const auto& c : prog.chords)
@@ -126,7 +134,7 @@ juce::AudioBuffer<float> renderProgression (SonoveilAudioProcessor& proc, const 
         for (int n : c.notes)
         {
             events.push_back ({ end, juce::MidiMessage::noteOff (1, n) });
-            events.push_back ({ start, juce::MidiMessage::noteOn (1, n, (juce::uint8) 90) });
+            events.push_back ({ start, juce::MidiMessage::noteOn (1, n, (juce::uint8) velocity) });
         }
     }
     // note-offs before note-ons at the same instant (legato chord change)
@@ -134,6 +142,7 @@ juce::AudioBuffer<float> renderProgression (SonoveilAudioProcessor& proc, const 
         if (a.at != b.at) return a.at < b.at;
         return a.msg.isNoteOff() && b.msg.isNoteOn();
     });
+    if (wheel >= 0) events.insert (events.begin(), { 0, juce::MidiMessage::controllerEvent (1, 1, wheel) }); // before the first note
     const int total = (int) std::lround ((t + tailSeconds) * sampleRate);
     steadyFrom = (int) (0.5 * sampleRate);
     steadyTo = (int) std::lround (t * sampleRate);

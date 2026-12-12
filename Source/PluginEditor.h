@@ -8,6 +8,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "UI/Common/Header.h"
 
+#include <cheebow/audio/ui/About.h>
 #include <cheebow/audio/ui/Focus.h>
 #include "UI/Browser.h"
 #include "UI/Pages.h"
@@ -24,6 +25,15 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    // Esc releases the source focus (taken only while a source is selected; every other key is the host's).
+    bool keyPressed (const juce::KeyPress&) override;
+    bool releaseModFocus();
+
+    // About (a click on the logo / the product name): version, build kind (Release / Trial / Dev), format, licence, links
+    // and the update check, which talks to the network only when its button is pressed.
+    static ui::kit::ProductInfo productInfo (juce::AudioProcessor::WrapperType);
+    void showAbout (ui::kit::FetchFunction fetch = ui::kit::fetchHttps);
+    ui::kit::AboutLauncher& aboutLauncher() noexcept { return about; }
 
     static constexpr int defaultWidth = 1200, defaultHeight = 800;
     static constexpr int minWidth = 1000, minHeight = 650;
@@ -58,6 +68,11 @@ private:
     void dragOver (const juce::String& sourceId, const juce::String& paramId, const juce::String& problem) override;
 public:
     void showKnobMenu (ui::HostKnob& knob) override;
+    // Every route of the knob, to edit (the count badge on a knob with two or more routes; PS-002 R33).
+    int modulationRouteCount (const juce::String& paramId) override;
+    void showKnobRoutes (ui::HostKnob& knob) override;
+    ui::kit::ModRoutePopup::Callbacks knobRouteCallbacks (const juce::String& paramId);
+    ui::kit::ModRoutePopupLauncher& routePopup() noexcept { return knobRoutes; }
     std::vector<Handle> modulationHandles (const juce::String& paramId) override;
     void beginHandleDrag (const juce::String& paramId, int route) override;
     void setHandleAmount (const juce::String& paramId, int route, float amount) override;
@@ -101,6 +116,8 @@ private:
     std::vector<juce::Component::SafePointer<ui::HostKnob>> modulatedKnobs; // the knobs with routes (rebuilt with the rings)
     ui::kit::LiveValueClock meterClock;     // whether the audio thread wrote the meters lately (the series' rule, PS-002 R20)
     juce::String hintedDrag;                // the source being dragged, whose drop targets are marked
+    ui::kit::AboutLauncher about;
+    ui::kit::ModRoutePopupLauncher knobRoutes;
     juce::String shownStateMessage;
     int seenPresetGeneration = -1;
 

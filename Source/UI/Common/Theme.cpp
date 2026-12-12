@@ -60,8 +60,15 @@ void SeriesLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
     const float radius = geometry.radius - 2.5f;
     const auto centre = geometry.centre;
     const float alpha = s.isEnabled() ? 1.0f : tok.disabledAlpha;
+    // the source focus (PS-002 R32): the selected source's routes strong and thicker over the dim whole; a knob the
+    // selected source does not reach is dim
+    const bool focused = s.getProperties().contains ("modFocusLo");
+    const float ringAlpha = focused || s.getProperties().contains ("modDim") ? kit::modRing::focusDimAlpha : 1.0f;
     kit::drawModRange (g, geometry, pos + (float) s.getProperties()["modLo"], pos + (float) s.getProperties()["modHi"],
-                       tok.accentPartner.withAlpha (0.9f * alpha), 2.0f);
+                       tok.accentPartner.withAlpha (0.9f * alpha * ringAlpha), 2.0f);
+    if (focused)
+        kit::drawModRange (g, geometry, pos + (float) s.getProperties()["modFocusLo"], pos + (float) s.getProperties()["modFocusHi"],
+                           tok.accentPartner.withAlpha (alpha), 2.0f * kit::modRing::focusThickness);
     const auto angleAt = [&geometry] (float proportion) { return geometry.angleAt (proportion); };
     // the part that moves each note on its own (Poly routes, D-090): a second arc just outside, in the accent
     if (s.getProperties().contains ("modPolyLo"))
@@ -70,7 +77,7 @@ void SeriesLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
         juce::Path poly;
         const float pr = radius + 5.5f;
         poly.addCentredArc (centre.x, centre.y, pr, pr, 0.0f, angleAt (plo), juce::jmax (angleAt (phi), angleAt (plo) + 0.02f), true);
-        g.setColour (tok.accent.withAlpha (0.85f * alpha));
+        g.setColour (tok.accent.withAlpha (0.85f * alpha * ringAlpha));
         g.strokePath (poly, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
     // the value sounding now (read from the audio thread: knob + every route, PS-002 R20 / R21)

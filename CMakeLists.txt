@@ -38,8 +38,8 @@ option(SONOVEIL_BUILD_TESTS "Build the unit test runner" ON)
 # (SDK-MANIFEST.json) を確かめる。
 # 0.15.0: not yet published (series modulation M4). Until it is, pass -DSONOVEIL_KIT_SDK_REPOSITORY=file://<a local copy>.
 set(SONOVEIL_KIT_SDK_VERSION "0.15.0")
-set(SONOVEIL_KIT_SDK_COMMIT "0642a0db2b1b9a78a37918df35990aec12d053e2")
-set(SONOVEIL_KIT_SOURCE_COMMIT "face9856698a1f4785089fb01388e489b3961316")
+set(SONOVEIL_KIT_SDK_COMMIT "4431f2b66b39e4cbbffe27bf7a760926039db132")
+set(SONOVEIL_KIT_SOURCE_COMMIT "c7994d9920c67179f259e21b9f25b04797d2b810")
 # The public repository was renamed from CheebowAudioKit-SDK to CheebowAudioKit-Shared (2026-12-07); the old URL
 # redirects, history, tags and commit SHAs are the same. The name inside SDK-MANIFEST.json ("CheebowAudioKit-SDK",
 # checked below) identifies the manifest and was not renamed.
@@ -231,6 +231,12 @@ juce_add_plugin(SONOVEIL
 # What JUCE will do agrees with SONOVEIL_COPY_PLUGIN (also for each format target)
 cheebow_product_verify_copy_targets(SONOVEIL COPY_VARIABLE SONOVEIL_COPY_PLUGIN)
 
+# About panel: version, build kind (Release / Trial / Dev) and commit (CheebowBuildInfo.h). The version is project(VERSION);
+# the kind is -DCHEEBOW_BUILD_KIND (empty: Release for a distribution build, Dev otherwise; Release only for a distribution
+# build). Every target that compiles the editor links this.
+add_library(sonoveil_build_info INTERFACE)
+cheebow_product_build_info(TARGET sonoveil_build_info DISTRIBUTION_VARIABLE SONOVEIL_DISTRIBUTION_BUILD)
+
 target_sources(SONOVEIL PRIVATE ${SONOVEIL_SHARED_SOURCES})
 target_include_directories(SONOVEIL PRIVATE Source)
 target_compile_definitions(SONOVEIL PUBLIC ${SONOVEIL_JUCE_DEFINITIONS}
@@ -243,6 +249,7 @@ target_link_libraries(SONOVEIL
         sonoveil_core
         SonoveilFactoryPresets
         CheebowAudioKit::juce_ui
+        sonoveil_build_info
         CheebowAudioKit::juce_parameters
         CheebowAudioKit::juce_host
         juce::juce_audio_utils
@@ -299,12 +306,14 @@ if(SONOVEIL_BUILD_TESTS)
         ${SONOVEIL_JUCE_DEFINITIONS}
         SONOVEIL_DEV_IDENTITY=$<BOOL:${SONOVEIL_DEV_IDENTITY}>
         SONOVEIL_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+        SONOVEIL_TEST_VERSION="${PROJECT_VERSION}"
         CHEEBOW_AUDIO_FILE_FAULTS=1)
     target_link_libraries(sonoveil_tests
         PRIVATE
             sonoveil_core
             SonoveilFactoryPresets
             CheebowAudioKit::juce_ui
+            sonoveil_build_info
             CheebowAudioKit::juce_parameters
             CheebowAudioKit::juce_host
             juce::juce_audio_utils
@@ -323,7 +332,7 @@ if(SONOVEIL_BUILD_TESTS)
     target_sources(sonoveil_bench PRIVATE ${SONOVEIL_SHARED_SOURCES} tools/Bench.cpp)
     target_include_directories(sonoveil_bench PRIVATE Source tools)
     target_compile_definitions(sonoveil_bench PRIVATE ${SONOVEIL_JUCE_DEFINITIONS} SONOVEIL_DEV_IDENTITY=$<BOOL:${SONOVEIL_DEV_IDENTITY}>)
-    target_link_libraries(sonoveil_bench PRIVATE sonoveil_core SonoveilFactoryPresets CheebowAudioKit::juce_ui CheebowAudioKit::juce_parameters CheebowAudioKit::juce_host juce::juce_audio_utils
+    target_link_libraries(sonoveil_bench PRIVATE sonoveil_core SonoveilFactoryPresets CheebowAudioKit::juce_ui sonoveil_build_info CheebowAudioKit::juce_parameters CheebowAudioKit::juce_host juce::juce_audio_utils
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
     # Offline renderer for listening tests (SPEC §18: WAV export of every audition patch).
@@ -337,6 +346,7 @@ if(SONOVEIL_BUILD_TESTS)
             sonoveil_core
             SonoveilFactoryPresets
             CheebowAudioKit::juce_ui
+            sonoveil_build_info
             CheebowAudioKit::juce_parameters
             CheebowAudioKit::juce_host
             juce::juce_audio_utils

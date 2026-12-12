@@ -367,3 +367,37 @@ Frozen Glassの計測値（bright_100、wet）：
 **2026-11-30 ユーザーの試聴（XY 1）**：「OK」。スタンドアロン版（Release、23:44のビルド）。どの音色で聴いたか、Blend（2レイヤー以上）とCharacter（1レイヤー）の両方を確かめたかは聞いていない。量は Brightness +0.25、Blend ∓0.12 のまま確定。FXマクロ Depth（Decayに差し替え後）は未試聴のまま。
 
 **2026-12-01 ユーザーの確認**：残っていた2点（FXマクロ Depth の差し替え後の音、Simpleの無効表示の操作＝クリックでMACROSが開く・割当を足すと有効に戻る）を伝えたあとの返答は「問題なさそうです」。どの音色で確かめたか、2点それぞれを個別に確かめたかは聞いていない。
+
+## 0.2.0：129〜144 の 16 音色（D-097）
+
+各カテゴリに 2 音色。`scripts/make_factory_p12.py`。**人による試聴はしていない（全部「候補」）。** 下は計測（48 kHz、ブロック 256、`sonoveil_render`。既定はベロシティ 90、ホイール 0、マクロ 50 %）。
+
+| # | 名前 | カテゴリ | 作り | モジュレーションの使い方 | 状態 | 人による試聴 |
+|---|---|---|---|---|---|---|
+| 129 | Wheel Sunrise | Analog | 閉じた Saw、1 オクターブ上の Saw（小さく）、Pulse のサブ | Mod Wheel → Cutoff（log）・上の層の音量（S）・Space Width（Smoothing）。Velocity → Cutoff | 候補 | 未実施 |
+| 130 | Three Tides | Analog | Saw / Pulse / 高い Tri の 3 層（左右に振る） | 層ごとに別の LFO（0.061・0.043・0.029 Hz）で音量と Cutoff。4 つ目の LFO で PWM | 候補 | 未実施 |
+| 131 | Held Breath | Warm | Tri＋Saw、FM（比 2、ごく小さく） | MSEG（8 秒、Note Trigger、Sustain）→ FM の層の音量（S）・Hall の送り・Cutoff。Velocity → Cutoff | 候補 | 未実施 |
+| 132 | Ember Touch | Warm | Tri＋Saw（暗く）、Saw の層（小さく）、FM のサブ、Tape | Velocity → Saw の層の音量（exp）・両層の Cutoff・FM Index。Aftertouch → Cutoff（Smoothing） | 候補 | 未実施 |
+| 133 | Letter Unsent | Lyrical | Vocal WT、Sine＋Tri、Tape Delay（Send B、初めは 0） | Random Organic → Fine（±数セント、Smoothing）。Mod Wheel → Send B（log）・Cutoff を暗く | 候補 | 未実施 |
+| 134 | After the Rain | Lyrical | Saw＋Tri、FM のしずく（比 4、減衰） | Velocity → FM Index（exp）。Note Random → しずくの Pan と Index。Key → しずくの音量。MSEG → パッドの Cutoff が下がる | 候補 | 未実施 |
+| 135 | Vapor Trail | Airy | 高い Glass WT、帯域のノイズ、Sine、EQ（低域 −6 dB） | LFO → Space Width・Elevation。Random → ノイズ。Mod Wheel → Space Depth（遠く） | 候補 | 未実施 |
+| 136 | Silk Kite | Airy | Additive、高域のノイズ、Tri のサブ、EQ、Cloud（Send B、初めは 0） | Poly LFO（音ごと）→ Pan・音量。Random Walk → Tilt。Mod Wheel → Send B（log） | 候補 | 未実施 |
+| 137 | Shimmer Bloom | Sparkle | Glass WT、FM（比 3）、Sine のサブ、Shimmer（Send B） | MSEG（9 秒）→ Send B（S）・WT Position。Velocity → FM Index・音量 | 候補 | 未実施 |
+| 138 | Halo Glint | Sparkle | Sine＋Tri、FM のきらめき（比 6）、Additive（小さく） | Note Random → FM Index・Pan。Key → Index（高い音ほど控えめ）。Poly LFO → FM Level。Mod Wheel → Additive の音量 | 候補 | 未実施 |
+| 139 | Counter Currents | Motion | Saw、Organ WT、Additive（1 オクターブ上） | 1 つの LFO（0.031 Hz）で 2 層の音量を逆向きに。別の LFO で Cutoff と WT Position。Random で上の層 | 候補 | 未実施 |
+| 140 | Long Horizon | Motion | Soft Morph WT、Saw、ノイズ | MSEG（20 秒）→ 2 層の Cutoff・WT Position・ノイズ・Space Size・Width。LFO → Pan を **Via MSEG**（開いてから揺れる） | 候補 | 未実施 |
+| 141 | Pulse Lantern | Rhythm | Saw＋Tri、Pulse Sweep WT | テンポ同期の LFO（1/8、Saw、Smoothing）→ WT の層の音量・Cutoff。**Via Mod Wheel** で脈を深く。2 小節の LFO で明るさ | 候補 | 未実施 |
+| 142 | Clockwork Rain | Rhythm | Sine＋Tri、Additive のアルペジオ（上下、16 分、2 オクターブ）、Ping-Pong | Step（1 小節ごと、4 段、Glide）→ アルペジオの Cutoff・Tilt。Velocity → アルペジオの音量。Mod Wheel → エコーと Cutoff | 候補 | 未実施 |
+| 143 | Drowned Cathedral | Special | 暗い FM（比 2）、小さな非整数比の FM（比 3.53）、ブラウンノイズ、Cathedral（Send B） | MSEG（28 秒のループ）→ ノイズ。LFO → 残響の Tone。Random → 上の層。Mod Wheel → Space Depth・Cutoff | 候補 | 未実施 |
+| 144 | Signal From Far | Special | Pulse Sweep WT（バンドパス）、音程のあるノイズ、Sine、Diffusion Delay | Random → WT Position。LFO → ディレイの Feedback。Mod Wheel → Space Depth（近く）・Cutoff・Resonance | 候補 | 未実施 |
+
+**計測の結果**
+
+- 音量とピーク（bright_100、wet）: 定常 RMS は 16 音色とも −19.3〜−19.4 dBFS（Factory の中央値 −19.3）。ピークは −4.8〜−7.6 dBFS。全フィクスチャー（8 種 × 16 音色 = 128 本）で最大ピーク −4.8 dBFS、クリップ 0、非有限値 0、無音なし。
+- 異常な発振・雑音: 10 kHz より上のエネルギーの割合は最大 0.62 %（Silk Kite の高い音。空気のノイズの層）、ほかは 0.15 % 未満。サンプル間の跳び（クリックの目安。ピークに対する比）は最大 0.36（低い音と高い音を同時に弾くフィクスチャーの高い倍音）、和音のフィクスチャーでは 0.11 以下。DC は 1e-4 未満。
+- 余韻: 最後のノートオフから 1〜2 秒 / 4〜5 秒 / 5.75〜6 秒の大きさが、どれも単調に下がる（いちばん長い Drowned Cathedral で −40 / −67 / −81 dBFS、Shimmer Bloom で −41 / −79 / −96）。途中で切れるものはない。
+- テンポ同期（リズムの層だけを書き出して、音量の包絡のいちばん強い周期を測った）: Pulse Lantern の脈（ホイール最大）は 100 BPM で 3.33 Hz（8 分 = 3.33 Hz）、180 BPM で 5.97 Hz（6.00 Hz）。Clockwork Rain のアルペジオは 100 BPM で 6.67 Hz（16 分 = 6.67 Hz）、180 BPM で 12.00 Hz（12.00 Hz）。
+- 弾き方への反応（bright_100。ベロシティ 90・ホイール 0 との差）: ベロシティ 40 / 120 で、音量は −4.9〜−8.2 dB / +1.7〜+4.0 dB。明るさも変わるのは Wheel Sunrise（−14 % / +8 %）、Ember Touch（−12 % / +2 %、音量は −8.2 / +4.0 dB）、Clockwork Rain（−10 % / +9 %）、Shimmer Bloom（−8 % / +7 %）、Held Breath（−7 % / +5 %）。ホイール最大では Wheel Sunrise（+2.4 dB、明るさ +130 %）、Halo Glint（+1.2 dB、+68 %）、Letter Unsent（明るさ −28 %、エコー）、Vapor Trail（相関 −0.31、明るさ −18 %）、Silk Kite（相関 −0.19）、Signal From Far（明るさ +29 %）、Clockwork Rain（明るさ +17 %）、Drowned Cathedral（明るさ −7 %）。ホイールを使わない音色は 7 つ（時間かベロシティで変わる）。After the Rain のしずくは減衰が速く、この指標（定常部分の平均）にはベロシティの差が出ない。
+- マクロ: 標準の 8 つの Sound マクロと FX マクロを 100 % にしたとき、12 のマクロ（Sound 8、FX の Space・Width・Depth・Movement）のうち、音色ごとに 8〜12 個で指標が動く（音量 0.5 dB、明るさ 5 %、相関 0.05 のどれか以上）。Presence（Macro 5）を 100 % にするとピークが −3 dBFS を超える音色が 11（最大 −1.3 dBFS。Three Tides）。これは標準の割り当て（層の音量を上げる）によるもので、既存の音色と同じ性質。
+- 似た音色（bright_100 の帯域 × 時間の形と広がりの差。3 未満は「役割がほぼ同じ」の目安）: 新しい 16 音色の、全 144 音色の中でいちばん近い相手との距離は、最小 1.7（Ember Touch と Amber Room）、中央値 2.8。既存の 128 音色どうしは、最小 1.3、下位 10 % が 2.0、中央値 2.6 なので、既存の並びより近くはない。距離が 2 前後のもの（Ember Touch と Amber Room、Wheel Sunrise と Honey Glow 1.9）は、どちらも「何もしないときの音」が近く、違いは弾き方（ベロシティ、ホイール）で出る。**耳での確認が要る候補: この 2 つ。**
+- 計測で直したもの: Vapor Trail・Silk Kite（主の層のハイパスを EQ に替えた。Brightness のマクロ 100 % で −7〜−8 dB 痩せていた）、Signal From Far（相関 0.97 → 0.83。ユニゾンと Ensemble）、Ember Touch（弱い層に Saw を混ぜ、ベロシティで明るさが変わるように）、Three Tides・Counter Currents（揺れの深さを少し下げた。Motion のマクロ 100 % のピーク）。

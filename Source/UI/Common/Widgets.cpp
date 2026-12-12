@@ -44,6 +44,7 @@ HostKnob::HostKnob (juce::AudioProcessorValueTreeState& apvts, const juce::Strin
         return host != nullptr && param != nullptr ? host->handleText (param->getParameterID(), route) : juce::String();
     };
     handleLayer.callbacks.showMenu = [this] { if (auto* host = findParentComponentOfClass<ModulationHost>()) host->showKnobMenu (*this); };
+    handleLayer.callbacks.showRoutes = [this] { if (auto* host = findParentComponentOfClass<ModulationHost>()) host->showKnobRoutes (*this); };
     // the whole knob (caption included) takes the mouse: drops of modulation sources and clicks on an unassigned macro
     setInterceptsMouseClicks (true, true);
     param = apvts.getParameter (paramId);
@@ -81,6 +82,25 @@ void HostKnob::refreshModulation()
     auto& props = slider.getProperties();
     const bool had = props.contains ("modLo"), hadPoly = props.contains ("modPolyLo");
     modulated = ring.lo < 0.0f || ring.hi > 0.0f;
+    // the source focus (PS-002 R32): the selected source's part of the range strong, a knob without it dim
+    const bool focusActive = host->modFocus().active();
+    const bool focusedNow = modulated && focusActive && ring.focused;
+    const bool dimNow = modulated && focusActive && ! ring.focused;
+    bool focusChanged = dimNow != props.contains ("modDim") || focusedNow != props.contains ("modFocusLo");
+    if (focusedNow)
+    {
+        focusChanged = focusChanged || ! juce::approximatelyEqual ((float) props["modFocusLo"], ring.focusLo)
+                    || ! juce::approximatelyEqual ((float) props["modFocusHi"], ring.focusHi);
+        props.set ("modFocusLo", ring.focusLo);
+        props.set ("modFocusHi", ring.focusHi);
+    }
+    else
+    {
+        props.remove ("modFocusLo");
+        props.remove ("modFocusHi");
+    }
+    if (dimNow) props.set ("modDim", true);
+    else props.remove ("modDim");
     if (modulated)
     {
         props.set ("modLo", ring.lo);
@@ -115,10 +135,13 @@ void HostKnob::refreshModulation()
         handleLayer.setHandles (std::move (shown));
         repaint();
     }
+    // two or more routes (off ones too): their count, which opens the knob's routes (no stacked handles)
+    handleLayer.setRouteCount (unassigned ? 0 : host->modulationRouteCount (id));
+    if (focusChanged) repaint();
     const auto summary = host->modulationSummary (id);
     slider.setTooltip (summary.isEmpty() ? baseTooltip : baseTooltip + "\nModulation (outer ring; dot = the value sounding now):\n" + summary);
     refreshLive();
-    if (had || hadPoly || props.contains ("modLo")) slider.repaint();
+    if (had || hadPoly || focusChanged || props.contains ("modLo")) slider.repaint();
 }
 
 void HostKnob::refreshLive() { refreshLive (juce::Time::getMillisecondCounter()); }
@@ -245,11 +268,12 @@ float HostKnob::storedProportion() const
 void HostKnob::paintOverChildren (juce::Graphics& g)
 {
     // each route's handle at the end of its amount: a ring that can be grabbed (filled while hovered or dragged)
-    if (handleLayer.isVisible() && ! shownHandles.empty())
+    // ... and, for a knob with two or more routes, their count (a click opens the knob's routes)
+    if (handleLayer.isVisible())
     {
         handleLayer.paintHandles (g, kit::themeOf (*this).accentPartner, col::text, col::bg);
         // the value sounding now stays visible on top of a handle
-        if (slider.getProperties().contains ("modLive"))
+        if (! shownHandles.empty() && slider.getProperties().contains ("modLive"))
             kit::drawLiveDot (g, ringGeometry().pointAt ((float) slider.getProperties()["modLive"]), col::text, col::bg);
     }
     const auto box = slider.getBounds().toFloat().reduced (1.0f);
