@@ -65,6 +65,19 @@ public:
     virtual void dragOver (const juce::String& sourceId, const juce::String& paramId, const juce::String& problem) { juce::ignoreUnused (sourceId, paramId, problem); }
     // Right-click on a destination knob: the knob's menu (reset, type a value, its routes, add, ...).
     virtual void showKnobMenu (HostKnob& knob) = 0;
+    // Ring handles (PS-002 R31): one per enabled route to the parameter, at the end of its amount (base + amount).
+    struct Handle
+    {
+        int route = -1;      // the route's position in the list
+        float amount = 0.0f; // normalised offset of the handle from the knob's value (the route's Amount)
+    };
+    virtual std::vector<Handle> modulationHandles (const juce::String& paramId) { juce::ignoreUnused (paramId); return {}; }
+    // A handle's drag: begin, the new amount (-1..1) while the mouse moves, end (one undo step for the whole drag).
+    virtual void beginHandleDrag (const juce::String& paramId, int route) { juce::ignoreUnused (paramId, route); }
+    virtual void setHandleAmount (const juce::String& paramId, int route, float amount) { juce::ignoreUnused (paramId, route, amount); }
+    virtual void endHandleDrag() {}
+    // Hover text of a handle ("Route 3: LFO 1 > Width +25 %").
+    virtual juce::String handleText (const juce::String& paramId, int route) { juce::ignoreUnused (paramId, route); return {}; }
 };
 inline constexpr const char* modSourceDragPrefix = "modsrc:";
 
@@ -103,6 +116,18 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void showStandardMenu();                // the Kit's items only (no ModulationHost above)
+    void resized() override;
+
+    // Ring handles (PS-002 R31): drag one up or down to change that route's amount (Shift = fine). The live dot is a
+    // small filled dot; a handle is a larger ring that fills while hovered or dragged.
+    const std::vector<ModulationHost::Handle>& handles() const noexcept { return shownHandles; }
+    int handleAt (juce::Point<float> pos) const; // this knob's coordinates; the topmost one, or -1
+    juce::Point<float> handlePoint (int route) const;
+    int activeHandle() const noexcept { return dragRoute >= 0 ? dragRoute : hoverRoute; }
+    void beginHandleDrag (int route);
+    void handleDragged (float dy, bool fine); // dy: pixels moved down since the press
+    void endHandleDrag();
+    static constexpr float handlePixelsPerUnit = 200.0f; // 200 px up = +100 % (Shift: 1/5)
 
 private:
     juce::RangedAudioParameter* param = nullptr;
@@ -112,6 +137,21 @@ private:
     int dropState = 0;                      // a drag over this knob: 1 = would add, 2 = would not
     int dragHint = 0;
     bool unassigned = false;
+    struct RingGeometry
+    {
+        juce::Point<float> centre;
+        float radius = 0.0f, start = 0.0f, end = 0.0f;
+        float angleAt (float proportion) const { return start + juce::jlimit (0.0f, 1.0f, proportion) * (end - start); }
+        juce::Point<float> pointAt (float proportion) const { return centre.getPointOnCircumference (radius, angleAt (proportion)); }
+    };
+    RingGeometry ringGeometry() const;
+    float storedProportion() const;
+    struct HandleLayer;
+    friend struct HandleLayer;
+    std::unique_ptr<HandleLayer> handleLayer;
+    std::vector<ModulationHost::Handle> shownHandles;
+    int hoverRoute = -1, dragRoute = -1;
+    float dragAmount = 0.0f, dragLastDy = 0.0f;
 };
 // Calls refreshModulation() on every HostKnob below `root` (after routes changed).
 void refreshModulationRings (juce::Component& root);

@@ -58,6 +58,11 @@ private:
     void dragOver (const juce::String& sourceId, const juce::String& paramId, const juce::String& problem) override;
 public:
     void showKnobMenu (ui::HostKnob& knob) override;
+    std::vector<Handle> modulationHandles (const juce::String& paramId) override;
+    void beginHandleDrag (const juce::String& paramId, int route) override;
+    void setHandleAmount (const juce::String& paramId, int route, float amount) override;
+    void endHandleDrag() override;
+    juce::String handleText (const juce::String& paramId, int route) override;
     // The knob's menu as it would open, and what choosing an item does (tests; showKnobMenu shows the first and runs
     // the second with the chosen item).
     juce::PopupMenu buildKnobMenu (ui::HostKnob& knob);
@@ -69,6 +74,8 @@ public:
     void showRoute (int index);
     void refreshDragHints(); // the editor's timer (tests call it): marks the knobs a dragged source can go to
 private:
+    sonoveil::mod::Route handleDragRoute; // the route a ring handle's drag holds (handleDragIndex < 0: no drag)
+    int handleDragIndex = -1;
     bool metersFresh() const;
     void refreshPresetInfo();
     void saveDialog();

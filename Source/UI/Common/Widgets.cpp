@@ -25,8 +25,50 @@ double valueFromPlainText (const juce::String& text, const juce::String& unit, d
 }
 
 // --------------------------------------------------------------------------------- HostKnob
+// Over the knob, catching the mouse only on a route's handle (elsewhere the slider and the knob get it as before).
+struct HostKnob::HandleLayer final : public juce::Component, public juce::TooltipClient
+{
+    explicit HandleLayer (HostKnob& o) : owner (o)
+    {
+        setInterceptsMouseClicks (true, false);
+        setAlwaysOnTop (true);
+        setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    }
+    bool hitTest (int x, int y) override { return owner.handleAt (owner.getLocalPoint (this, juce::Point<float> ((float) x, (float) y))) >= 0; }
+    juce::String getTooltip() override
+    {
+        const int r = owner.activeHandle();
+        auto* host = owner.findParentComponentOfClass<ModulationHost>();
+        return r >= 0 && host != nullptr && owner.param != nullptr
+                 ? host->handleText (owner.param->getParameterID(), r) + "  (drag up / down to change; Shift = fine)"
+                 : juce::String();
+    }
+    void mouseMove (const juce::MouseEvent& e) override { setHover (owner.handleAt (e.getEventRelativeTo (&owner).position)); }
+    void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+        {
+            if (auto* host = owner.findParentComponentOfClass<ModulationHost>()) host->showKnobMenu (owner);
+            return;
+        }
+        owner.beginHandleDrag (owner.handleAt (e.getEventRelativeTo (&owner).position));
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { owner.handleDragged ((float) e.getDistanceFromDragStartY(), e.mods.isShiftDown()); }
+    void mouseUp (const juce::MouseEvent&) override { owner.endHandleDrag(); }
+    void setHover (int r)
+    {
+        if (r == owner.hoverRoute) return;
+        owner.hoverRoute = r;
+        owner.repaint();
+    }
+    HostKnob& owner;
+};
+
 HostKnob::HostKnob (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, const juce::String& text) : Knob (text)
 {
+    handleLayer = std::make_unique<HandleLayer> (*this);
+    addChildComponent (*handleLayer);
     // the whole knob (caption included) takes the mouse: drops of modulation sources and clicks on an unassigned macro
     setInterceptsMouseClicks (true, true);
     param = apvts.getParameter (paramId);
@@ -88,6 +130,18 @@ void HostKnob::refreshModulation()
     {
         props.remove ("modPolyLo");
         props.remove ("modPolyHi");
+    }
+    auto handles = modulated && ! unassigned ? host->modulationHandles (id) : std::vector<ModulationHost::Handle> {};
+    const bool handlesChanged = handles.size() != shownHandles.size()
+                             || ! std::equal (handles.begin(), handles.end(), shownHandles.begin(), [] (const auto& a, const auto& b) {
+                                    return a.route == b.route && juce::exactlyEqual (a.amount, b.amount);
+                                });
+    if (handlesChanged)
+    {
+        shownHandles = std::move (handles);
+        handleLayer->setVisible (dragRoute >= 0 || ! shownHandles.empty());
+        if (hoverRoute >= 0 && handleAt (getMouseXYRelative().toFloat()) != hoverRoute) hoverRoute = -1;
+        repaint();
     }
     const auto summary = host->modulationSummary (id);
     slider.setTooltip (summary.isEmpty() ? baseTooltip : baseTooltip + "\nModulation (outer ring; dot = the value sounding now):\n" + summary);
@@ -192,8 +246,108 @@ void HostKnob::mouseUp (const juce::MouseEvent& e)
     if (unassigned && e.mouseWasClicked() && ! e.mods.isPopupMenu() && onUnassignedClick) onUnassignedClick();
 }
 
+void HostKnob::resized()
+{
+    Knob::resized();
+    handleLayer->setBounds (getLocalBounds());
+}
+
+HostKnob::RingGeometry HostKnob::ringGeometry() const
+{
+    // the modulation ring's circle (SeriesLookAndFeel::drawRotarySlider: the dial's radius + 2.5 px)
+    auto& s = const_cast<juce::Slider&> (static_cast<const juce::Slider&> (slider)); // (JUCE: not marked const)
+    const auto layout = s.getLookAndFeel().getSliderLayout (s);
+    const auto bounds = layout.sliderBounds.translated (slider.getX(), slider.getY()).toFloat().reduced (4.0f);
+    const auto rotary = slider.getRotaryParameters();
+    RingGeometry g;
+    g.centre = bounds.getCentre();
+    g.radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f + 2.5f;
+    g.start = rotary.startAngleRadians;
+    g.end = rotary.endAngleRadians;
+    return g;
+}
+
+float HostKnob::storedProportion() const
+{
+    auto& s = const_cast<juce::Slider&> (static_cast<const juce::Slider&> (slider));
+    return (float) s.valueToProportionOfLength (s.getValue());
+}
+
+juce::Point<float> HostKnob::handlePoint (int route) const
+{
+    for (const auto& h : shownHandles)
+        if (h.route == route) return ringGeometry().pointAt (storedProportion() + h.amount);
+    return {};
+}
+
+int HostKnob::handleAt (juce::Point<float> pos) const
+{
+    if (shownHandles.empty() || unassigned || ! slider.isEnabled()) return -1;
+    const auto geometry = ringGeometry();
+    const float position = storedProportion();
+    for (auto it = shownHandles.rbegin(); it != shownHandles.rend(); ++it) // the one drawn last is on top
+        if (geometry.pointAt (position + it->amount).getDistanceFrom (pos) <= 7.0f) return it->route;
+    return -1;
+}
+
+void HostKnob::beginHandleDrag (int route)
+{
+    auto* host = findParentComponentOfClass<ModulationHost>();
+    if (route < 0 || host == nullptr || param == nullptr) return;
+    for (const auto& h : shownHandles)
+        if (h.route == route)
+        {
+            dragRoute = route;
+            dragAmount = h.amount;
+            dragLastDy = 0.0f;
+            host->beginHandleDrag (param->getParameterID(), route);
+            repaint();
+            return;
+        }
+}
+
+void HostKnob::handleDragged (float dy, bool fine)
+{
+    auto* host = findParentComponentOfClass<ModulationHost>();
+    if (dragRoute < 0 || host == nullptr || param == nullptr) return;
+    dragAmount = juce::jlimit (-1.0f, 1.0f, dragAmount - (dy - dragLastDy) / handlePixelsPerUnit * (fine ? 0.2f : 1.0f));
+    dragLastDy = dy;
+    host->setHandleAmount (param->getParameterID(), dragRoute, std::round (dragAmount * 1000.0f) / 1000.0f); // 0.1 % steps
+}
+
+void HostKnob::endHandleDrag()
+{
+    if (dragRoute < 0) return;
+    dragRoute = -1;
+    if (auto* host = findParentComponentOfClass<ModulationHost>()) host->endHandleDrag();
+    repaint();
+}
+
 void HostKnob::paintOverChildren (juce::Graphics& g)
 {
+    // each route's handle at the end of its amount: a ring that can be grabbed (filled while hovered or dragged)
+    if (! shownHandles.empty() && ! unassigned && slider.isEnabled())
+    {
+        const auto& tok = kit::themeOf (*this);
+        const auto geometry = ringGeometry();
+        const float position = storedProportion();
+        for (const auto& h : shownHandles)
+        {
+            const auto box = juce::Rectangle<float> (9.0f, 9.0f).withCentre (geometry.pointAt (position + h.amount));
+            const bool active = h.route == activeHandle();
+            g.setColour (col::bg);
+            g.fillEllipse (box);
+            g.setColour (active ? col::text : tok.accentPartner);
+            if (active) g.fillEllipse (box.reduced (1.5f));
+            g.drawEllipse (box, 1.6f);
+        }
+        // the value sounding now stays visible on top of a handle
+        if (slider.getProperties().contains ("modLive"))
+        {
+            g.setColour (col::text);
+            g.fillEllipse (juce::Rectangle<float> (4.4f, 4.4f).withCentre (geometry.pointAt ((float) slider.getProperties()["modLive"])));
+        }
+    }
     const auto box = slider.getBounds().toFloat().reduced (1.0f);
     if (dropState == 1) // a drop here adds a route
     {

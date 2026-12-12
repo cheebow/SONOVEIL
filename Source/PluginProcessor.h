@@ -163,6 +163,11 @@ public:
     // ---- route editing for every entrance (D-090: MODULATION, MACROS, the knobs' menu, drops; one list, modRoutes)
     // Replaces the routes as one undo step (none when they do not compile: the error is returned, nothing changes).
     juce::String editModRoutes (std::vector<sonoveil::mod::Route> routes);
+    // A ring handle's drag (PS-002 R31): the routes follow the mouse (dragModRoutes), and the whole drag is one
+    // undo step (recorded by endModRouteDrag when something changed). Outside a drag, dragModRoutes = editModRoutes.
+    void beginModRouteDrag();
+    juce::String dragModRoutes (std::vector<sonoveil::mod::Route> routes);
+    void endModRouteDrag();
     // Why `sourceId` -> `paramId` cannot be added now (empty: it can): unknown, not modulatable, Poly -> Global,
     // a cycle, 128 routes. Checked against the current routes and modulator settings (message thread).
     juce::String routeProblemFor (const juce::String& sourceId, const juce::String& paramId) const;
@@ -359,6 +364,8 @@ private:
     };
     // Message thread, at the start of every change of the model: no other thread applies a sound until
     // it ends, and the model of a state a host set from another thread is taken over first.
+    juce::MemoryBlock routeDragBefore;               // message thread: the state before a ring handle's drag
+    bool routeDragging = false;
     struct ModelChange
     {
         explicit ModelChange (SonoveilAudioProcessor& p) : scope (p) { p.commitPendingState(); }

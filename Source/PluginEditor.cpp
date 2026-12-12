@@ -208,6 +208,62 @@ ui::ModulationHost::Ring SonoveilAudioProcessorEditor::modulationRing (const juc
     return ring;
 }
 
+std::vector<ui::ModulationHost::Handle> SonoveilAudioProcessorEditor::modulationHandles (const juce::String& paramId)
+{
+    std::vector<Handle> out;
+    const auto id = paramId.toStdString();
+    const auto& routes = audioProcessor.getModRoutes();
+    for (size_t i = 0; i < routes.size(); ++i)
+        if (routes[i].enabled && routes[i].destination == id) out.push_back ({ (int) i, routes[i].amount });
+    return out;
+}
+
+juce::String SonoveilAudioProcessorEditor::handleText (const juce::String& paramId, int route)
+{
+    const auto& routes = audioProcessor.getModRoutes();
+    if (route < 0 || route >= (int) routes.size() || routes[(size_t) route].destination != paramId.toStdString()) return {};
+    const auto& r = routes[(size_t) route];
+    const int s = sonoveil::mod::sourceFromId (r.source);
+    const auto* d = sonoveil::params::find (r.destination);
+    const int pct = juce::roundToInt (r.amount * 100.0f);
+    return "Route " + juce::String (route + 1) + ": " + (s >= 0 ? juce::String (sonoveil::mod::sourceName (s).data(), sonoveil::mod::sourceName (s).size()) : juce::String (r.source))
+         + " > " + (d != nullptr ? juce::String (d->name.data(), d->name.size()) : paramId) + " " + (pct > 0 ? "+" : "") + juce::String (pct) + " %";
+}
+
+void SonoveilAudioProcessorEditor::beginHandleDrag (const juce::String& paramId, int route)
+{
+    const auto& routes = audioProcessor.getModRoutes();
+    if (route < 0 || route >= (int) routes.size() || routes[(size_t) route].destination != paramId.toStdString()) return;
+    handleDragRoute = routes[(size_t) route];
+    handleDragIndex = route;
+    audioProcessor.beginModRouteDrag();
+}
+
+void SonoveilAudioProcessorEditor::setHandleAmount (const juce::String& paramId, int route, float amount)
+{
+    auto routes = audioProcessor.getModRoutes();
+    // another entrance changed the list under the mouse: the route is not the one grabbed any more
+    if (route != handleDragIndex || route < 0 || route >= (int) routes.size() || routes[(size_t) route].source != handleDragRoute.source
+        || routes[(size_t) route].destination != paramId.toStdString())
+        return;
+    routes[(size_t) route].amount = juce::jlimit (-1.0f, 1.0f, amount);
+    if (const auto error = audioProcessor.dragModRoutes (std::move (routes)); error.isNotEmpty())
+    {
+        setStatus ("Route not changed: " + error, true);
+        return;
+    }
+    ui::refreshModulationRings (*this);
+    setStatus (handleText (paramId, route), false);
+}
+
+void SonoveilAudioProcessorEditor::endHandleDrag()
+{
+    if (handleDragIndex < 0) return;
+    handleDragIndex = -1;
+    audioProcessor.endModRouteDrag();
+    ui::refreshModulationRings (*this);
+}
+
 juce::String SonoveilAudioProcessorEditor::modulationSummary (const juce::String& paramId)
 {
     auto text = audioProcessor.modulationSummary (paramId);

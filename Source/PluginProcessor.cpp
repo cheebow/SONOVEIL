@@ -939,6 +939,30 @@ juce::String SonoveilAudioProcessor::editModRoutes (std::vector<sonoveil::mod::R
     return error;
 }
 
+void SonoveilAudioProcessor::beginModRouteDrag()
+{
+    routeDragBefore.reset();
+    getStateInformation (routeDragBefore);
+    routeDragging = true;
+}
+
+juce::String SonoveilAudioProcessor::dragModRoutes (std::vector<sonoveil::mod::Route> routes)
+{
+    if (! routeDragging) return editModRoutes (std::move (routes));
+    const ModelChange change (*this);
+    return setModRoutes (std::move (routes)); // (an error keeps the routes as they were)
+}
+
+void SonoveilAudioProcessor::endModRouteDrag()
+{
+    if (! routeDragging) return;
+    routeDragging = false;
+    juce::MemoryBlock after;
+    getStateInformation (after);
+    if (! (routeDragBefore == after)) restoreForUndo (routeDragBefore, after);
+    routeDragBefore.reset();
+}
+
 juce::String SonoveilAudioProcessor::routeProblemFor (const juce::String& sourceId, const juce::String& paramId) const
 {
     namespace m = sonoveil::mod;

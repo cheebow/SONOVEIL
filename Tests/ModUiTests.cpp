@@ -380,6 +380,88 @@ public:
             }
         }
 
+        beginTest ("ring handles: one per enabled route at the end of its amount; a drag changes only that route (Shift = fine) and is one undo step");
+        {
+            SonoveilAudioProcessor p;
+            std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+            auto& ed = *dynamic_cast<SonoveilAudioProcessorEditor*> (e.get());
+            ed.showPage (true);
+            ed.getAdvancedPage().tabs.setCurrentTabIndex (3); // SPACE (only the shown tab's page is there)
+            std::vector<ui::HostKnob*> knobs;
+            collect (ed, knobs);
+            ui::HostKnob* knob = nullptr;
+            for (auto* k : knobs)
+                if (knob == nullptr && k->getParameter() != nullptr && k->isModDestination() && k->getParameter()->getParameterID().startsWith ("space."))
+                    knob = k;
+            expect (knob != nullptr, "a SPACE knob");
+            if (knob != nullptr)
+            {
+                const auto id = knob->getParameter()->getParameterID().toStdString();
+                auto off = route ("lfo3", id, 0.9f);
+                off.enabled = false;
+                expectEquals (p.editModRoutes ({ route ("lfo1", id, 0.3f), route ("lfo2", id, -0.2f), off }), juce::String());
+                knob->refreshModulation();
+                const auto& h = knob->handles();
+                expectEquals ((int) h.size(), 2, "the route that is off has no handle");
+                if (h.size() == 2)
+                {
+                    expect (h[0].route == 0 && h[1].route == 1 && juce::exactlyEqual (h[1].amount, -0.2f));
+                    // found where it is drawn; the mouse there reaches the handle layer, the knob's centre still the slider
+                    const auto at = knob->handlePoint (0);
+                    expect (knob->handleAt (at) == 0 && knob->handleAt (knob->handlePoint (1)) == 1);
+                    auto* hit = knob->getComponentAt (at.roundToInt());
+                    expect (hit != nullptr && hit != &knob->slider && hit->getParentComponent() == knob, "the handle layer takes the press");
+                    expect (knob->getComponentAt (knob->slider.getBounds().getCentre()) == &knob->slider);
+                    if (hit != nullptr)
+                    {
+                        const auto event = [&] (juce::Point<float> pos, juce::ModifierKeys mods) {
+                            const auto now = juce::Time::getCurrentTime();
+                            return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), hit->getLocalPoint (knob, pos), mods,
+                                                     juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+                                                     juce::MouseInputSource::defaultRotation, juce::MouseInputSource::defaultTiltX,
+                                                     juce::MouseInputSource::defaultTiltY, hit, hit, now, hit->getLocalPoint (knob, at), now, 1, true);
+                        };
+                        const auto value = knob->slider.getValue();
+                        const auto left = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+                        hit->mouseDown (event (at, left));
+                        expect (knob->activeHandle() == 0);
+                        hit->mouseDrag (event (at.translated (0.0f, -40.0f), left)); // 40 px up: +20 %
+                        expectWithinAbsoluteError (p.getModRoutes()[0].amount, 0.5f, 1.0e-4f);
+                        hit->mouseDrag (event (at.translated (0.0f, -50.0f), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier)));
+                        expectWithinAbsoluteError (p.getModRoutes()[0].amount, 0.51f, 1.0e-4f); // Shift: 10 px = +1 %
+                        expectWithinAbsoluteError (knob->handles()[0].amount, 0.51f, 1.0e-4f, "the ring follows during the drag");
+                        hit->mouseUp (event (at.translated (0.0f, -50.0f), left));
+                        expect (juce::exactlyEqual (p.getModRoutes()[1].amount, -0.2f), "the other route is untouched");
+                        expect (juce::exactlyEqual (knob->slider.getValue(), value), "and so is the knob's value");
+                        auto& mhost = static_cast<ui::ModulationHost&> (ed);
+                        expect (mhost.handleText (juce::String (id), 0).contains ("+51 %"));
+                        // the whole drag is one undo step
+                        p.undo();
+                        expect (juce::exactlyEqual (p.getModRoutes()[0].amount, 0.3f), "one undo takes the whole drag back");
+                        p.redo();
+                        expectWithinAbsoluteError (p.getModRoutes()[0].amount, 0.51f, 1.0e-4f);
+                        // -100 % .. +100 %
+                        knob->refreshModulation();
+                        knob->beginHandleDrag (1);
+                        knob->handleDragged (1000.0f, false);
+                        knob->endHandleDrag();
+                        expect (juce::exactlyEqual (p.getModRoutes()[1].amount, -1.0f));
+                        // a press and release without moving: no undo step
+                        knob->refreshModulation();
+                        const bool couldUndo = p.canUndo();
+                        p.undo(); // (the -100 % drag)
+                        const auto routesBefore = p.getModRoutes();
+                        knob->refreshModulation();
+                        knob->beginHandleDrag (0);
+                        knob->endHandleDrag();
+                        expect (couldUndo && same (p.getModRoutes(), routesBefore));
+                        p.redo();
+                        expect (juce::exactlyEqual (p.getModRoutes()[1].amount, -1.0f), "no step was added by the click (redo still there)");
+                    }
+                }
+            }
+        }
+
         beginTest ("MSEG shapes: an ADSR template writes the MSEG's own points and sustain; undo takes it back");
         {
             SonoveilAudioProcessor p;
