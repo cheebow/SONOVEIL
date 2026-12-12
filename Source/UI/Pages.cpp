@@ -55,9 +55,6 @@ SimplePage::SimplePage (SonoveilAudioProcessor& processor, const ThemeTokens& to
         addAndMakeVisible (*k);
         fxKnobs.push_back (std::move (k));
     }
-    for (int i = 0; i < numSoundMacros; ++i) grips.push_back (std::make_unique<SourceGrip> (processor, sonoveil::mod::macroSound1 + i));
-    for (int i = 0; i < numFxMacros; ++i) grips.push_back (std::make_unique<SourceGrip> (processor, sonoveil::mod::macroFx1 + i));
-    for (auto& g : grips) addAndMakeVisible (*g);
     xy1 = std::make_unique<XYPad> (apvts, tok, 1);
     xy2 = std::make_unique<XYPad> (apvts, tok, 2);
     xy1->onUnassignedClick = [this] { if (onAssignRequested) onAssignRequested (sonoveil::mod::xy1x); };
@@ -173,19 +170,6 @@ void SimplePage::resized()
         xy1->setBounds (left.withSizeKeepingCentre (side, side));
         xy2->setBounds (pads.withSizeKeepingCentre (side, side));
     }
-    // the grips: at the top left of each macro's dial
-    for (size_t i = 0; i < grips.size(); ++i)
-    {
-        const auto* k = i < soundKnobs.size() ? soundKnobs[i].get() : fxKnobs[i - soundKnobs.size()].get();
-        const auto dial = k->slider.getBounds().translated (k->getX(), k->getY());
-        const int d = juce::jmin (dial.getWidth(), dial.getHeight());
-        grips[i]->setTopLeftPosition (dial.getCentreX() - d / 2 - SourceGrip::size + 2, dial.getY());
-    }
-}
-
-void SimplePage::refreshGrips()
-{
-    for (auto& g : grips) g->refreshTooltip();
 }
 
 AdvancedPage::AdvancedPage (SonoveilAudioProcessor& processor, const ThemeTokens& tokens, std::function<juce::String()> routesText) : tok (tokens), sourceBar (processor, tokens)

@@ -501,7 +501,6 @@ void SonoveilAudioProcessorEditor::timerCallback()
             if (k->isModulated()) modulatedKnobs.emplace_back (k);
         }
         simplePage.refreshAssigned (audioProcessor.getModRoutes());
-        simplePage.refreshGrips();
     }
     else
         for (auto& k : modulatedKnobs) // the live dots (PS-002 R20 / R21), only the knobs with routes that show

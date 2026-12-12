@@ -524,6 +524,22 @@ public:
             }
         }
 
+        beginTest ("Simple has no source grips (D-093): modulation is edited in Advanced; MACROS keeps its grips");
+        {
+            SonoveilAudioProcessor p;
+            std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+            auto& ed = *dynamic_cast<SonoveilAudioProcessorEditor*> (e.get());
+            std::vector<ui::SourceGrip*> simpleGrips, advancedGrips;
+            collect (ed.getSimplePage(), simpleGrips);
+            expectEquals ((int) simpleGrips.size(), 0);
+            collect (ed.getAdvancedPage(), advancedGrips);
+            ed.showPage (true);
+            ed.getAdvancedPage().tabs.setCurrentTabIndex (ed.getAdvancedPage().tabs.getNumTabs() - 1); // MACROS
+            advancedGrips.clear();
+            collect (ed.getAdvancedPage(), advancedGrips);
+            expect (! advancedGrips.empty(), "MACROS still has its grips");
+        }
+
         beginTest ("MSEG shapes: an ADSR template writes the MSEG's own points and sustain; undo takes it back");
         {
             SonoveilAudioProcessor p;
