@@ -9,9 +9,7 @@ Header::Options sonoveilHeaderOptions (bool devBuild)
 {
     Header::Options o;
     o.devBuild = devBuild;
-    // A trial build carries the release's name and ids: the TRIAL tag (where DEV goes) keeps it from being mistaken for the release.
-    if (kit::buildKindFromString (CHEEBOW_BUILD_KIND) == kit::BuildKind::trial)
-        o.buildTag = "TRIAL";
+    // The only tag is DEV. A trial build has no tag: the same header as the release (its kind, version and commit are in About).
     o.showPresets = true;
     o.showSave = true;
     o.compactLogoOnly = true; // as the series' header: below 1100 px the logo mark only
