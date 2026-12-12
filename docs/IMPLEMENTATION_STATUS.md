@@ -486,7 +486,7 @@ Kit の段階 6F-5。SDK を 0.5.0 → 0.8.0（`1351eb3`。無効な値の欄は
 - 版（0.1.1）、識別子、パラメーター、形式、音色、DSP は変えていない。リリース、署名、公証、インストールはしていない。
 
 ## Preset Level（2026-12-11、D-088。枝 `feature/preset-level`、コミット `96e62eb`）
-音色ごとの音量の補正 `preset.level`（−24〜+24 dB、既定 0 dB）。FMLUME・POLYBRISK・KAWAIIWAVE と同じ役割。
+音色ごとの音量の補正 `preset.level`（−24〜+24 dB、既定 0 dB）。FMLUME・POLYBRISK と同じ役割。
 
 | 項目 | 状態 |
 |---|---|

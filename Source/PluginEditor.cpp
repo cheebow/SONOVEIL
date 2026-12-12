@@ -278,21 +278,14 @@ juce::String SonoveilAudioProcessorEditor::modulationSummary (const juce::String
 
 void SonoveilAudioProcessorEditor::updateMeterClock (juce::uint32 nowMs)
 {
-    meterNow = nowMs == 0 ? 1 : nowMs; // (0 means "never")
-    const auto blocks = audioProcessor.getMeterBlocks();
-    if (! meterBlocksSeen || blocks != seenMeterBlocks)
-    {
-        // the first look only takes the count: blocks counted before the editor opened are not "the audio runs now"
-        if (meterBlocksSeen) meterBlocksChangedAt = meterNow;
-        meterBlocksSeen = true;
-        seenMeterBlocks = blocks;
-    }
+    // the first look only takes the count: blocks counted before the editor opened are not "the audio runs now"
+    meterClock.observe (audioProcessor.getMeterBlocks(), nowMs);
 }
 
 bool SonoveilAudioProcessorEditor::metersFresh() const
 {
     // the audio thread wrote the meters within the last half second (else: no audio, nothing to show)
-    return meterBlocksChangedAt != 0 && meterNow - meterBlocksChangedAt < 500;
+    return meterClock.audioRunning();
 }
 
 bool SonoveilAudioProcessorEditor::modulationNoteSounds() { return audioProcessor.activeVoices.load (std::memory_order_relaxed) > 0; }
@@ -316,11 +309,7 @@ void SonoveilAudioProcessorEditor::dragOver (const juce::String& sourceId, const
 void SonoveilAudioProcessorEditor::refreshDragHints()
 {
     juce::String dragged;
-    if (isDragAndDropActive())
-    {
-        const auto d = getCurrentDragDescription().toString();
-        if (d.startsWith (ui::modSourceDragPrefix)) dragged = d.fromFirstOccurrenceOf (ui::modSourceDragPrefix, false, false);
-    }
+    if (isDragAndDropActive()) dragged = ui::kit::modSourceDrag::sourceKey (getCurrentDragDescription(), ui::modSourceDragPrefix).value_or (juce::String());
     if (dragged == hintedDrag) return;
     hintedDrag = dragged;
     std::vector<ui::HostKnob*> knobs;

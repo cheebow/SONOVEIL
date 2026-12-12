@@ -615,7 +615,7 @@ LayersPage::LayersPage (juce::AudioProcessorValueTreeState& apvts, const ThemeTo
     chordTime.setWantsKeyboardFocus (false);
     addAndMakeVisible (chordTime);
 
-    // Preset Level, as in POLYBRISK / FMLUME / KAWAIIWAVE: a series knob for the level of the whole sound.
+    // Preset Level, as in POLYBRISK / FMLUME: a series knob for the level of the whole sound.
     // Grows from the 0 dB centre; a double-click puts it back to 0 dB (as the header's OUT), the value is
     // typed from the right-click menu.
     presetLevel = std::make_unique<HostKnob> (apvts, "preset.level", "Preset Level");

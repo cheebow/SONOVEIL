@@ -11,6 +11,7 @@
 
 #include <cheebow/audio/ui/Controls.h>
 #include <cheebow/audio/ui/Focus.h>
+#include <cheebow/audio/ui/Modulation.h>
 #include <cheebow/audio/ui/Popups.h>
 #include <cheebow/audio/ui/Widgets.h>
 
@@ -91,7 +92,9 @@ std::optional<float> parseParameterText (const juce::String& text, const juce::R
 // Knob attached to a host (APVTS) parameter. Begin/end gestures are sent by the attachment.
 // A modulatable parameter's knob (the registry's `modulatable`) accepts modulation sources dropped on it, shows the
 // modulation range, the per-note part and the live value as an outer ring, and has the modulation menu on the right
-// button (the Kit's two items first; the Kit's slider menu has no way to add items: a Kit gap, M4).
+// button (the Kit's two items first). The ring's geometry, the handles, the live dot's rule and the right-click hook are
+// the series' shared parts (CheebowAudioKit ui/Modulation.h and ValueSlider::onContextMenu, M4); routes, undo and text
+// are SONOVEIL's.
 class HostKnob final : public Knob, public juce::DragAndDropTarget, public juce::SettableTooltipClient
 {
 public:
@@ -127,13 +130,12 @@ public:
     // Ring handles (PS-002 R31): drag one up or down to change that route's amount (Shift = fine). The live dot is a
     // small filled dot; a handle is a larger ring that fills while hovered or dragged.
     const std::vector<ModulationHost::Handle>& handles() const noexcept { return shownHandles; }
-    int handleAt (juce::Point<float> pos) const; // this knob's coordinates; the topmost one, or -1
-    juce::Point<float> handlePoint (int route) const;
-    int activeHandle() const noexcept { return dragRoute >= 0 ? dragRoute : hoverRoute; }
-    void beginHandleDrag (int route);
-    void handleDragged (float dy, bool fine); // dy: pixels moved down since the press
-    void endHandleDrag();
-    static constexpr float handlePixelsPerUnit = 200.0f; // 200 px up = +100 % (Shift: 1/5)
+    int handleAt (juce::Point<float> pos) const { return handleLayer.handleAt (pos); } // this knob's coordinates; the topmost one, or -1
+    juce::Point<float> handlePoint (int route) const { return handleLayer.handlePoint (route); }
+    int activeHandle() const noexcept { return handleLayer.activeHandle(); }
+    void beginHandleDrag (int route) { handleLayer.beginDrag (route); }
+    void handleDragged (float dy, bool fine) { handleLayer.dragTo (dy, fine); } // dy: pixels moved down since the press
+    void endHandleDrag() { handleLayer.endDrag(); }
 
 private:
     juce::RangedAudioParameter* param = nullptr;
@@ -143,22 +145,11 @@ private:
     int dropState = 0;                      // a drag over this knob: 1 = would add, 2 = would not
     int dragHint = 0;
     bool unassigned = false;
-    struct RingGeometry
-    {
-        juce::Point<float> centre;
-        float radius = 0.0f, start = 0.0f, end = 0.0f;
-        float angleAt (float proportion) const { return start + juce::jlimit (0.0f, 1.0f, proportion) * (end - start); }
-        juce::Point<float> pointAt (float proportion) const { return centre.getPointOnCircumference (radius, angleAt (proportion)); }
-    };
-    RingGeometry ringGeometry() const;
+    kit::ModRingGeometry ringGeometry() const;
     float storedProportion() const;
-    struct HandleLayer;
-    friend struct HandleLayer;
-    std::unique_ptr<HandleLayer> handleLayer;
     std::vector<ModulationHost::Handle> shownHandles;
-    int hoverRoute = -1, dragRoute = -1;
-    float dragAmount = 0.0f, dragLastDy = 0.0f;
-    juce::uint32 liveMovedAt = 0;           // when the live value last moved (0: not yet)
+    kit::ModHandleLayer handleLayer;
+    kit::LiveDotHold liveHold;
 };
 // Calls refreshModulation() on every HostKnob below `root` (after routes changed).
 void refreshModulationRings (juce::Component& root);

@@ -492,7 +492,7 @@ std::vector<ParameterDescriptor> build()
         cs.add ("voice.chordSmoothTime", "Chord Smoothing Time", 30.0f, 2000.0f, 300.0f, "ms", 300.0f, 0.0f, 0.0f, false);
     }
 
-    // Preset Level (D-088, as POLYBRISK / FMLUME / KAWAIIWAVE): the level trim of the sound, 0 dB = no change.
+    // Preset Level (D-088, as POLYBRISK / FMLUME): the level trim of the sound, 0 dB = no change.
     // The first parameter added after a public release (0.1.2): appended at the end, with version hint 2
     // (docs/PARAMETER_IDS.md: the hint is the number of the release that added the parameter; the AU wrapper
     // orders parameters by it, so the released ones keep their places). Not a modulation destination: it is

@@ -1,5 +1,7 @@
 #include "UI/Common/Theme.h"
 
+#include <cheebow/audio/ui/Modulation.h>
+
 // The series drawing is the Kit's (cheebow::audio::ui::LookAndFeel). Here: SONOVEIL's tokens, logo mark and
 // modulation ring (see Theme.h / docs/REUSE_LOG.md).
 
@@ -54,18 +56,13 @@ void SeriesLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
     // the Kit: radius + 2.5 px, 2 px wide).
     if (! s.getProperties().contains ("modLo")) return;
     const auto& tok = theme();
-    const auto bounds = juce::Rectangle<int> (x, y, w, h).toFloat().reduced (4.0f);
-    const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
-    const auto centre = bounds.getCentre();
+    const auto geometry = kit::ModRingGeometry::fromRotary (juce::Rectangle<int> (x, y, w, h).toFloat(), startAngle, endAngle, 2.5f);
+    const float radius = geometry.radius - 2.5f;
+    const auto centre = geometry.centre;
     const float alpha = s.isEnabled() ? 1.0f : tok.disabledAlpha;
-    const float lo = juce::jlimit (0.0f, 1.0f, pos + (float) s.getProperties()["modLo"]);
-    const float hi = juce::jlimit (0.0f, 1.0f, pos + (float) s.getProperties()["modHi"]);
-    juce::Path ring;
-    const float rr = radius + 2.5f;
-    ring.addCentredArc (centre.x, centre.y, rr, rr, 0.0f, startAngle + lo * (endAngle - startAngle), startAngle + hi * (endAngle - startAngle), true);
-    g.setColour (tok.accentPartner.withAlpha (0.9f * alpha));
-    g.strokePath (ring, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    auto angleAt = [&] (float proportion) { return startAngle + juce::jlimit (0.0f, 1.0f, proportion) * (endAngle - startAngle); };
+    kit::drawModRange (g, geometry, pos + (float) s.getProperties()["modLo"], pos + (float) s.getProperties()["modHi"],
+                       tok.accentPartner.withAlpha (0.9f * alpha), 2.0f);
+    const auto angleAt = [&geometry] (float proportion) { return geometry.angleAt (proportion); };
     // the part that moves each note on its own (Poly routes, D-090): a second arc just outside, in the accent
     if (s.getProperties().contains ("modPolyLo"))
     {
@@ -77,17 +74,9 @@ void SeriesLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
         g.strokePath (poly, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
     // the value sounding now (read from the audio thread: knob + every route, PS-002 R20 / R21)
+    // a small filled dot (not a handle: the handles, PS-002 R31, are larger rings drawn by HostKnob) with a rim of the
+    // background, so that it shows on the arc and on a handle (PS-002 R20)
     if (s.getProperties().contains ("modLive"))
-    {
-        const float a = angleAt ((float) s.getProperties()["modLive"]) - juce::MathConstants<float>::halfPi;
-        const juce::Point<float> dot { centre.x + rr * std::cos (a), centre.y + rr * std::sin (a) };
-        // a small filled dot (not a handle: the handles, PS-002 R31, are larger rings drawn by HostKnob)
-        // with a rim of the background, so that it shows on the arc and on a handle (PS-002 R20)
-        const auto box = juce::Rectangle<float> (4.4f, 4.4f).withCentre (dot);
-        g.setColour (col::bg);
-        g.fillEllipse (box.expanded (1.0f));
-        g.setColour (col::text.withAlpha (alpha));
-        g.fillEllipse (box);
-    }
+        kit::drawLiveDot (g, geometry.pointAt ((float) s.getProperties()["modLive"]), col::text.withAlpha (alpha), col::bg);
 }
 } // namespace ui

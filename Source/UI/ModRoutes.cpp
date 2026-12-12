@@ -119,7 +119,7 @@ void startSourceDrag (juce::Component& from, int source)
 {
     if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (&from))
         if (! container->isDragAndDropActive())
-            container->startDragging (juce::String (modSourceDragPrefix) + jstr (mod::sourceId (source)), &from);
+            container->startDragging (kit::modSourceDrag::description (modSourceDragPrefix, jstr (mod::sourceId (source))), &from);
 }
 
 juce::PopupMenu sourceMenu (const SonoveilAudioProcessor& proc, std::function<juce::String (int)> problemOf, int ticked)

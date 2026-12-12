@@ -740,7 +740,7 @@ public:
     {
         if (e.getDistanceFromDragStart() < 6) return;
         if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this))
-            if (! container->isDragAndDropActive()) container->startDragging (juce::String (modSourceDragPrefix) + srcId (source), this);
+            if (! container->isDragAndDropActive()) container->startDragging (kit::modSourceDrag::description (modSourceDragPrefix, srcId (source)), this);
     }
     int sourceIndex() const { return source; }
     int routes = 0;

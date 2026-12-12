@@ -99,10 +99,7 @@ private:
     int seenRoutesVersion = -1;
     int ringTicks = 0;
     std::vector<juce::Component::SafePointer<ui::HostKnob>> modulatedKnobs; // the knobs with routes (rebuilt with the rings)
-    std::uint32_t seenMeterBlocks = 0;
-    juce::uint32 meterBlocksChangedAt = 0;  // ms: when the audio thread last wrote the meters (0: not since the editor opened)
-    juce::uint32 meterNow = 0;              // ms: the time of the last updateMeterClock
-    bool meterBlocksSeen = false;
+    ui::kit::LiveValueClock meterClock;     // whether the audio thread wrote the meters lately (the series' rule, PS-002 R20)
     juce::String hintedDrag;                // the source being dragged, whose drop targets are marked
     juce::String shownStateMessage;
     int seenPresetGeneration = -1;
