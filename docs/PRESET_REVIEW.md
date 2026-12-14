@@ -389,7 +389,7 @@ Frozen Glassの計測値（bright_100、wet）：
 | 141 | Pulse Lantern | Rhythm | Saw＋Tri、Pulse Sweep WT | テンポ同期の LFO（1/8、Saw、Smoothing）→ WT の層の音量・Cutoff。**Via Mod Wheel** で脈を深く。2 小節の LFO で明るさ | 候補 | 未実施 |
 | 142 | Clockwork Rain | Rhythm | Sine＋Tri、Additive のアルペジオ（上下、16 分、2 オクターブ）、Ping-Pong | Step（1 小節ごと、4 段、Glide）→ アルペジオの Cutoff・Tilt。Velocity → アルペジオの音量。Mod Wheel → エコーと Cutoff | 候補 | 未実施 |
 | 143 | Drowned Cathedral | Special | 暗い FM（比 2）、小さな非整数比の FM（比 3.53）、ブラウンノイズ、Cathedral（Send B） | MSEG（28 秒のループ）→ ノイズ。LFO → 残響の Tone。Random → 上の層。Mod Wheel → Space Depth・Cutoff | 候補 | 未実施 |
-| 144 | Signal From Far | Special | Pulse Sweep WT（バンドパス）、音程のあるノイズ、Sine、Diffusion Delay | Random → WT Position。LFO → ディレイの Feedback。Mod Wheel → Space Depth（近く）・Cutoff・Resonance | 候補 | 未実施 |
+| 144 | Signal From Far | Special | Pulse Sweep WT（バンドパス）、音程のあるノイズ、Sine（弾いた音の高さ。D-099）、Diffusion Delay | Random → WT Position。LFO → ディレイの Feedback。Mod Wheel → Space Depth（近く）・Cutoff・Resonance | 候補 | 未実施 |
 
 **計測の結果**
 

@@ -311,14 +311,17 @@ SOUNDS = [
       r("random1", "layer.b.level", 0.12), r("random1", "layer.b.pan", 0.3),
       r("modWheel", "space.depth", 0.35, smooth=0.6),
       r("modWheel", "layer.a.filter.cutoff", -0.1, smooth=0.6)]),
+    # 0.2.0 listening review: "the low end may be muddy". Measured alone, the sine layer (an octave below the note)
+    # was 11 dB above the wavetable layer, so a chord was mostly a stack of low sines (86 % of the power below
+    # 250 Hz, with the effects off too: the echo and the hall were not the cause). The sine now sits at the pitch
+    # of the note and under the wavetable layer, whose band-pass is lower and wider so the sound keeps a body.
     (144, "Signal From Far", "special",
      "A hollow, pulsing wavetable and a thread of tuned noise, smeared by a diffuse echo whose regeneration breathes. It sounds received rather than played. The wheel brings the signal closer and clearer.",
      {"Cinematic": 70, "Cosmic": 65, "Mysterious": 60, "Digital": 55, "Sparse": 50, "Distant": 60},
-     merge(L("a", engine=WT, level=-8, wt_table=PULSE_SWEEP, wt_position=55, wt_unison=3, wt_detune=9, wt_spread=100,
-             filter_type=BP12, filter_cutoff=1300, filter_resonance=20, filter_keytrack=50, amp_attack=0.7, amp_decay=2, amp_sustain=100, amp_release=3.0, amp_velocity=35),
-           L("b", engine=NOISE, level=-22, noise_type=WHITE, noise_color=10, noise_resonance=70, filter_type=BP12, filter_cutoff=2400, filter_resonance=55, filter_keytrack=100,
-             amp_attack=1.0, amp_release=3.0, amp_velocity=30),
-           L("c", level=-16, va_osc1_wave=SINE, transpose=-12, amp_attack=0.7, amp_release=3.0, amp_velocity=35),
+     merge(L("a", engine=WT, level=-2.5, wt_table=PULSE_SWEEP, wt_position=55, wt_unison=3, wt_detune=9, wt_spread=70,
+             filter_type=BP12, filter_cutoff=800, filter_resonance=12, filter_keytrack=50, amp_attack=0.7, amp_decay=2, amp_sustain=100, amp_release=3.0, amp_velocity=35),
+           L("b", engine=NOISE, level=-17.5, noise_type=WHITE, noise_color=10, noise_resonance=70, filter_type=BP12, filter_cutoff=2400, filter_resonance=55, filter_keytrack=100, amp_attack=1.0, amp_release=3.0, amp_velocity=30),
+           L("c", level=-19.5, va_osc1_wave=SINE, amp_attack=0.7, amp_release=3.0, amp_velocity=35),
            rnd(1, R_SMOOTH, 0.4, 40), lfo(1, 0.06), lfo(2, 0.09, LFO_TRI),
            hall(18, 64, 4.5, 22, 44), ens(18), width(125),
            {"fx.sendB.fromA": 30, "fx.sendB.fromB": 35, "space.depth": 35, "space.diffusion": 30}),

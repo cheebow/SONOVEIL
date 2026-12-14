@@ -4386,29 +4386,29 @@
       "nonFinite": 0
     },
     "full/Signal From Far/bright_100/wet": {
-      "rmsDb": -19.260000000000002,
-      "peakDb": -7.44,
-      "brightnessHz": 299.199999999999989,
-      "correlation": 0.83,
-      "monoLossDb": -0.39,
-      "tailDb": -116.299999999999997,
+      "rmsDb": -19.850000000000001,
+      "peakDb": -5.71,
+      "brightnessHz": 553.899999999999977,
+      "correlation": 0.621,
+      "monoLossDb": -0.91,
+      "tailDb": -114.780000000000001,
       "nonFinite": 0
     },
     "full/Signal From Far/stabs_100/wet": {
-      "rmsDb": -28.240000000000002,
-      "peakDb": -11.710000000000001,
-      "brightnessHz": 274.0,
-      "correlation": 0.814,
-      "monoLossDb": -0.42,
-      "tailDb": -200.0,
+      "rmsDb": -28.440000000000001,
+      "peakDb": -10.950000000000001,
+      "brightnessHz": 485.5,
+      "correlation": 0.617,
+      "monoLossDb": -0.92,
+      "tailDb": -145.22999999999999,
       "nonFinite": 0
     },
     "full/Signal From Far/bright_100/dry": {
-      "rmsDb": -18.27,
-      "peakDb": -6.4,
-      "brightnessHz": 292.100000000000023,
-      "correlation": 0.9,
-      "monoLossDb": -0.23,
+      "rmsDb": -19.330000000000002,
+      "peakDb": -5.79,
+      "brightnessHz": 550.0,
+      "correlation": 0.853,
+      "monoLossDb": -0.33,
       "tailDb": -200.0,
       "nonFinite": 0
     }
