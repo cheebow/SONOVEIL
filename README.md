@@ -2,7 +2,9 @@
 
 作曲・編曲でコードを薄く鳴らして、曲の空気と感情を下塗りするための macOS 用パッド・シンセサイザー（AU / VST3 / Standalone）。
 
-4 つのレイヤーと 5 種類の音源方式、Factory 音色 129（8 カテゴリ × 16 音色と Init）、54 種類のエフェクトが入っています。どのエフェクトにも、DAW が補正する必要のある処理の遅れ（プラグインのレイテンシー）がありません（オーディオインターフェースや DAW のバッファーによる遅れは、ほかの音源と同じようにあります）。
+4 つのレイヤーと 5 種類の音源方式、Factory 音色 145（8 カテゴリ × 18 音色と Init）、54 種類のエフェクトが入っています。どのエフェクトにも、DAW が補正する必要のある処理の遅れ（プラグインのレイテンシー）がありません（オーディオインターフェースや DAW のバッファーによる遅れは、ほかの音源と同じようにあります）。
+
+0.2.0 で、モジュレーションの割り当てを、ノブの上で見て、その場で直せるようになりました（ノブのリングのつまみ、右クリックのメニュー、ソースの帯、MODULATION の SOURCES と MATRIX の画面）。音色ごとの音量を合わせる Preset Level も加わりました。上部のバーのロゴか製品名をクリックすると、About の画面が開きます。版、動作中の形式（VST3 / AU / Standalone）、ライセンスを確かめられ、**Check for Updates** で新しい版があるかを確かめられます。SONOVEIL がインターネットに接続するのは、このボタンを押したときだけです（自動でダウンロードやインストールはしません）。
 
 音を聞きたい方、画面を見たい方は [紹介ページ](https://cheebow.info/AudioPlugins/sonoveil/) をどうぞ。使い方は [ユーザーガイド](docs/USER_GUIDE.md)（[Web 版](https://cheebow.info/AudioPlugins/sonoveil/guide.html)）にあります。
 
@@ -10,11 +12,26 @@
 
 [最新のリリース](https://github.com/cheebow/SONOVEIL/releases/latest) からインストーラー（`.pkg`）をダウンロードして開き、画面の案内に沿って進めてください。VST3、Audio Unit、Standalone アプリの中から、入れたいものを選べます。
 
-最新版は **0.1.2**（2026-12-08。不具合を直したメンテナンスアップデート。[リリースノート](https://github.com/cheebow/SONOVEIL/releases/tag/v0.1.2)）。0.1.1 の上からそのままインストールできます。ダウンロードしたファイルは、リリースページの SHA-256 と照らし合わせられます。
+最新版は **0.2.0**（2026-12-15。モジュレーションの割り当てを、ノブの上で見て、その場で直せるようにしたアップデート。変更点は [リリースノート](https://github.com/cheebow/SONOVEIL/releases/tag/v0.2.0)）。前の版の上からそのままインストールできます。0.1.2 までに保存したプロジェクトとプリセットは、そのまま開けます（上部の OUT の扱いだけが変わりました。リリースノートの「知っておいてほしいこと」を見てください）。
 
 - macOS 13 以降
 - Universal（Apple Silicon / Intel）。Apple Silicon の Mac で確認しています。Intel 向けの部分は Rosetta 2 で自動検証しましたが、Intel Mac の実機ではまだ試せていません。
 - Apple の公証済みです
+
+リリースページには、次のファイルがあります。
+
+| ファイル | 内容 |
+|---|---|
+| `SONOVEIL-0.2.0-macOS.pkg` | インストーラー（Developer ID で署名し、Apple の公証を受けています） |
+| `SONOVEIL-0.2.0-source-with-dependencies.tar.gz` | 依存するソフトウェアを含むソース一式 |
+| `SONOVEIL-0.2.0-LICENSES.txt` | ライセンスと、第三者のソフトウェアの表記とライセンスの全文（インストーラーに表示されるものと同じ） |
+| `SONOVEIL-0.2.0-SHA256SUMS.txt` | 上の 3 つのファイルの SHA-256 |
+
+ダウンロードしたファイルが元のままであることは、`SONOVEIL-0.2.0-SHA256SUMS.txt` を同じフォルダーに置いて、ターミナルで確かめられます（ダウンロードしていないファイルは飛ばします）。
+
+```sh
+shasum -a 256 --ignore-missing -c SONOVEIL-0.2.0-SHA256SUMS.txt
+```
 
 ### アンインストール
 
@@ -32,7 +49,9 @@
 
 ここから下は、ソースからビルドする人向けの説明です。仕様は `SPEC.md`、進捗は `docs/IMPLEMENTATION_STATUS.md`。
 
-**現在の状態: 0.1.2 を公開しました（2026-12-08）。** VST3 と Audio Unit は、自動検証（製品のテスト、PluginLab、pluginval、auval）で確かめました。0.1.2 は Cubase（VST3）で、発音・プリセットの切り替え・サイドチェーン・プロジェクトの保存と復元も確かめました。ほかの DAW と Intel Mac の実機は未確認です。
+**現在の状態: 0.2.0 を公開しました（2026-12-15）。** 0.2.0 は、自動検証（製品のテスト、pluginval の strictness 10、PluginLab、auval。製品のテストと pluginval は、Apple Silicon と、Rosetta 2 で動かした Intel 向けのコードの両方）と、署名・公証したインストーラーをインストールした後の確認（インストールされたファイルの照合、Audio Unit の auval と pluginval の strictness 10）で確かめました。DAW では、Cubase で動作を確認しました。Logic Pro と Intel Mac の実機では、まだ試せていません。
+
+これまでの版では、0.1.2 を Cubase（VST3）で、発音・プリセットの切り替え・サイドチェーン・プロジェクトの保存と復元について確かめています。ほかの DAW と Intel Mac の実機は未確認です。
 
 開発のフェーズ（`SPEC.md` §15）は Phase 0〜7 で、**すべて完了しました**（進捗の記録は `docs/IMPLEMENTATION_STATUS.md`）。
 
@@ -43,6 +62,8 @@
 - Phase 5：残りの FX（全 54 種類、FX Chain / FX Slot プリセット、テンプレート）。レイテンシーなし（D-076 で Spectral Blur を削除し、Limiter を先読みなしにした）。
 - Phase 6：Sound Explorer（タグから規則で 8 候補を作る、ブラウザーの Explore）、Chord Smoothing。A/B Morph と Note Expression は作らない。
 - Phase 7：実用プリセットの拡充（Factory 音色 129）、楽曲内試聴、性能、ホスト互換、配布準備（署名・公証）。0.1.1 の公開で完了。
+
+Phase の完了の後の 0.2.0 では、モジュレーションの割り当ての画面（ノブの上のつまみ、ソースの帯、SOURCES / MATRIX、Via、MSEG のひな形）、Preset Level、About とアップデートの確認を足し、Factory 音色を 16 増やしました（合わせて 144 と Init）。
 
 ### ソースからビルドする
 
@@ -82,3 +103,5 @@ scripts/validate.sh Debug   # auval + pluginval
 `scripts/build.sh` は、既定ではプラグインをどこへもコピーしません。`SONOVEIL_COPY_PLUGIN=ON` を付けたときだけ、ビルドの後に「SONOVEIL Dev」をコピーします（`scripts/validate.sh` の auval は、コピーした AU を使います）。
 
 ライセンス：AGPL-3.0（[`LICENSE`](LICENSE)。当面。`docs/DECISIONS.md` D-002）。使っているソフトウェアの表記は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+
+0.2.0 のインストーラーに対応するソースコードは、このリポジトリーのタグ `v0.2.0` のコミットです。0.2.0 のリリースのページには、依存するソフトウェアを含むソース一式（`SONOVEIL-0.2.0-source-with-dependencies.tar.gz`）と、ライセンスと第三者のソフトウェアの表記・ライセンスの全文（`SONOVEIL-0.2.0-LICENSES.txt`。インストーラーに表示されるものと同じ）も置いています。JUCE に含まれる第三者のソフトウェアの一覧は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)、そのライセンスの全文は [`licenses/ADDITIONAL_THIRD_PARTY_NOTICES.txt`](licenses/ADDITIONAL_THIRD_PARTY_NOTICES.txt) にあります。
