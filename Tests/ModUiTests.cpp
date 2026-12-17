@@ -16,6 +16,7 @@
 #include "UI/ModRoutes.h"
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <chrono>
 #include <cstring>
 #include <juce_core/juce_core.h>
 
@@ -24,6 +25,21 @@ namespace
 namespace mod = sonoveil::mod;
 
 void pump (double seconds = 0.05) { CFRunLoopRunInMode (kCFRunLoopDefaultMode, seconds, false); }
+
+// Runs the message loop in short steps until done() holds, for at most about limitMs on a monotonic clock, and returns at once when
+// it holds. For what a component tells asynchronously (a TextEditor posts its change to the message queue): a fixed wait can end
+// before a busy queue reaches the change.
+template <typename Done>
+bool pumpUntil (Done&& done, double limitMs = 2000.0)
+{
+    const auto start = std::chrono::steady_clock::now();
+    while (! done())
+    {
+        if (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - start).count() >= limitMs) return false;
+        CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0.01, true); // returns after one source is handled, or after 10 ms
+    }
+    return true;
+}
 
 template <typename T>
 void collect (juce::Component& c, std::vector<T*>& out)
@@ -261,10 +277,33 @@ public:
                 expectEquals (t.numShown(), 128);
                 const auto onPage = t.routesOnPage();
                 expect (std::find (onPage.begin(), onPage.end(), 100) != onPage.end(), "route 100 on the page shown");
-                // the search
-                t.searchBox().setText ("LFO 8", true);
-                pump(); // a TextEditor tells its change asynchronously
-                expectEquals (t.numShown(), 16);
+                // the search, as typed: the TextEditor tells its change through the message queue, so wait until the list has
+                // changed (at most about 2 s), then check it exactly
+                auto typeInSearch = [&] (const juce::String& text, int expected)
+                {
+                    const int before = t.numShown();
+                    t.searchBox().setText (text, true);
+                    expect (pumpUntil ([&] { return t.numShown() != before; }),
+                            "search \"" + text + "\": the list did not change within 2 s (expected " + juce::String (expected) + ", shown "
+                                + juce::String (t.numShown()) + ", count \"" + t.countText() + "\")");
+                    expectEquals (t.numShown(), expected, "search \"" + text + "\"");
+                };
+                expectEquals (t.numShown(), 128, "before the search");
+                typeInSearch ("LFO 8", 16);
+                {
+                    std::vector<int> found; // the routes found: those of LFO 8, each once
+                    for (int pg = 0; pg < t.numPages(); ++pg)
+                    {
+                        t.showPage (pg);
+                        for (int i : t.routesOnPage()) found.push_back (i);
+                    }
+                    std::sort (found.begin(), found.end());
+                    expectEquals ((int) found.size(), 16, "routes found");
+                    expect (std::adjacent_find (found.begin(), found.end()) == found.end());
+                    const auto& routes = p.getModRoutes();
+                    for (int i : found) expectEquals (mod::sourceFromId (routes[(size_t) i].source), (int) mod::lfo1 + 7, "a route found is of LFO 8");
+                }
+                typeInSearch ({}, 128); // the search emptied, as typed
                 t.clearFilters();
                 // the Sources sub-tab: the routes of the selected modulator only
                 page.showView (ui::ModPage::viewSources);
