@@ -48,10 +48,10 @@ public:
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
     // Host bypass: silence (also on the sidechain channels, which share the buffer) and a clean engine
-    // when it ends: the note-offs sent while bypassed never reach the engine.
+    // when it ends: the note-offs sent while bypassed never reach the engine, so MIDI carried from before it is dropped too.
     void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlockBypassed;
-    void reset() override { panicRequested = true; } // host reset: voices, FX tails, modulator phases (applied at the next block)
+    void reset() override { panicRequested = true; } // host reset: voices, FX tails, modulator phases, carried MIDI (at the start of the next block, before its MIDI)
     // VST3: the stereo input is a side-chain (Aux), not a main input (hosts offer their side-chain routing for Aux buses only)
     juce::VST3ClientExtensions* getVST3ClientExtensions() override { return &vst3Extensions; }
 

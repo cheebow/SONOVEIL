@@ -468,6 +468,7 @@ void SonoveilAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buf
     buffer.clear();           // all channels: the side-chain input shares this buffer and must not reach the output
     for (const auto meta : midi) keyboardDisplay.push (meta.data, meta.numBytes); // the keys still follow the MIDI
     midi.clear();
+    numCarried = 0;           // MIDI carried from an empty block before the bypass: its Note Offs may come now, and are dropped (D-102)
     panicRequested = true;    // un-bypassed with a clean engine (no hung notes, no old tails)
 }
 
@@ -1267,6 +1268,9 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     if (renderL.empty()) { out.clear(); return; } // not prepared
     if (panicRequested.exchange (false))
     {
+        // before this block's MIDI is taken: what an empty block carried from before the reset / Panic / bypass is dropped,
+        // what arrives from here on (this block, empty or not) is kept (D-102)
+        numCarried = 0;
         engine.reset(); // voices, FX tails and frozen reverbs
         panicsDone.fetch_add (1);
         keyPressure.fill (0);
