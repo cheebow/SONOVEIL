@@ -369,7 +369,7 @@ Codexのレビュー（`docs/PRE_RELEASE_QUALITY_REVIEW.md`）で正式リリー
 - 追加したテスト：`StateOrderTests.cpp`、`PresetGuardTests.cpp`、`ExploreLifecycleTests.cpp`。
 - 意図して変わる出力：状態を復元した直後の最初の数十ミリ秒（古いFXのフェードとドライ区間が無くなる）。工場音色のレンダリングは基準と一致。
 - 未検証：DAWでの動作、AUのpluginvalとauval、モジュールのアンロード、ロック非対応ボリュームの実機、配布ビルド。手動確認の手順は修正報告の §6。
-- 着手していない（次回アップデート）：JUCEラッパーのRT改善、過密MIDI、大きなブロックのサイドチェーン、−59.9 dBの表示、JSONの重複キー、Similarの問題、Dev版と製品版の保存先の分離。
+- 着手していない（次回アップデート）：JUCEラッパーのRT改善、過密MIDI（2026-12-17 に対応、D-100）、大きなブロックのサイドチェーン、−59.9 dBの表示、JSONの重複キー、Similarの問題、Dev版と製品版の保存先の分離。
 
 ### 最終レビューへの対応とコミット（2026-11-30、コミット済み。DAWでの実機確認待ち）
 最終レビュー（`docs/PRE_RELEASE_QUALITY_FINAL_REVIEW.md`）は、R-01〜R-07の解消を確認し、リリース前に必ず修正する問題は無いと判定した。ユーザーの判断で、N-2だけを正式リリース前に修正した。詳細、コミット一覧、手動確認のチェックリストは `docs/PRE_RELEASE_COMPLETION_REPORT.md`、判断はD-072。

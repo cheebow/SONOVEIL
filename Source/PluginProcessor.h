@@ -297,9 +297,21 @@ private:
     sonoveil::LatestValue<sonoveil::mod::CompiledGraph> publishedGraph;
     std::unique_ptr<sonoveil::mod::CompiledGraph> audioGraph = std::make_unique<sonoveil::mod::CompiledGraph>(); // audio thread copy
     std::vector<float> paramValues;                       // registry order, physical units
+    // MIDI of one block. Beyond maxEvents nothing more is queued: every note is released and the controllers take their last
+    // value (LostEvents, D-100), in places kept free for it behind the queue.
     static constexpr int maxEvents = 4096;
-    std::array<sonoveil::dsp::MidiEvent, maxEvents> events {};
-    std::array<sonoveil::dsp::MidiEvent, maxEvents> chunkEvents {};
+    struct LostEvents
+    {
+        bool any = false, soundOff = false;
+        int sampleOffset = 0;                                       // of the first one
+        float sustain = -1.0f, modWheel = -1.0f, aftertouch = -1.0f; // the last value, < 0 = none came
+        float pitchBend = -2.0f;                                     // < -1 = none came
+        void add (const sonoveil::dsp::MidiEvent&) noexcept;
+        static constexpr int maxWritten = 5;
+        int write (sonoveil::dsp::MidiEvent* to) const noexcept;     // what stands for them; returns how many
+    };
+    std::array<sonoveil::dsp::MidiEvent, maxEvents + LostEvents::maxWritten> events {};
+    std::array<sonoveil::dsp::MidiEvent, maxEvents + LostEvents::maxWritten> chunkEvents {};
     std::vector<float> renderL, renderR, sideL, sideR;
     int engineBlock = 512;
     juce::String lastStateMessage;

@@ -270,6 +270,7 @@ if(SONOVEIL_BUILD_TESTS)
         Tests/ParameterRegistryTests.cpp
         Tests/StateTests.cpp
         Tests/ProcessorTests.cpp
+        Tests/MidiOverflowTests.cpp
         Tests/EngineTests.cpp
         Tests/ModulationTests.cpp
         Tests/PresetTests.cpp

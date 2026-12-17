@@ -1229,6 +1229,35 @@ void SonoveilAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     outputMeter.peakR.store (0.0f);
 }
 
+void SonoveilAudioProcessor::LostEvents::add (const sonoveil::dsp::MidiEvent& e) noexcept
+{
+    using Type = sonoveil::dsp::MidiEvent::Type;
+    if (! any) sampleOffset = e.sampleOffset;
+    any = true;
+    switch (e.type)
+    {
+        case Type::sustain: sustain = e.value; break;
+        case Type::pitchBend: pitchBend = e.value; break;
+        case Type::modWheel: modWheel = e.value; break;
+        case Type::aftertouch: aftertouch = e.value; break;
+        case Type::allSoundOff: soundOff = true; break;
+        case Type::noteOn: case Type::noteOff: case Type::allNotesOff: break; // covered by the release of every note
+    }
+}
+
+int SonoveilAudioProcessor::LostEvents::write (sonoveil::dsp::MidiEvent* to) const noexcept
+{
+    using Type = sonoveil::dsp::MidiEvent::Type;
+    if (! any) return 0;
+    int n = 0;
+    to[n++] = { sampleOffset, soundOff ? Type::allSoundOff : Type::allNotesOff, 0, 0.0f };
+    if (sustain >= 0.0f) to[n++] = { sampleOffset, Type::sustain, 0, sustain };
+    if (pitchBend >= -1.0f) to[n++] = { sampleOffset, Type::pitchBend, 0, pitchBend };
+    if (modWheel >= 0.0f) to[n++] = { sampleOffset, Type::modWheel, 0, modWheel };
+    if (aftertouch >= 0.0f) to[n++] = { sampleOffset, Type::aftertouch, 0, aftertouch };
+    return n;
+}
+
 void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -1269,7 +1298,20 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     // ---- MIDI -> engine events (sample offsets preserved, SPEC §4)
     int numEvents = numCarried; // events of an empty (0-sample) block before this one, kept at the front
     numCarried = 0;
-    auto push = [&] (sonoveil::dsp::MidiEvent e) { if (numEvents < maxEvents) events[(size_t) numEvents++] = e; };
+    LostEvents lost;
+    auto push = [&] (sonoveil::dsp::MidiEvent e)
+    {
+        if (numEvents >= maxEvents && numSamples == 0)
+        {
+            // Empty blocks filled the queue. All of it is one moment, so it can be replaced by what it amounts to, and what
+            // arrives from here on (this block or the next) finds room again.
+            LostEvents all;
+            for (int i = 0; i < numEvents; ++i) all.add (events[(size_t) i]);
+            numEvents = all.write (events.data());
+        }
+        if (numEvents < maxEvents) events[(size_t) numEvents++] = e;
+        else lost.add (e);
+    };
     using EType = sonoveil::dsp::MidiEvent::Type;
     // On-screen keyboard and wheels (Standalone): lock-free, applied at the block start.
     {
@@ -1335,6 +1377,8 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         }
         else if (m.isAllSoundOff()) push ({ t, EType::allSoundOff, 0, 0.0f });
     }
+
+    numEvents += lost.write (events.data() + numEvents); // (at or after the last queued event: both are in time order)
 
     // ---- render (in chunks if the host block exceeds the prepared size)
     // optional external sidechain (SPEC §2) for the envelope followers: the input bus shares channels

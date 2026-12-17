@@ -216,6 +216,29 @@ public:
             expect (blocks > 1000);
         }
 
+        beginTest ("more MIDI than a block can carry makes no heap call, empty blocks included (D-100)");
+        if (heapWatchWorks())
+        {
+            SonoveilAudioProcessor p;
+            p.setPlayConfigDetails (0, 2, 48000.0, 256);
+            p.prepareToPlay (48000.0, 256);
+            juce::AudioBuffer<float> buffer (2, 256), empty (2, 0);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < 9000; ++i) midi.addEvent (juce::MidiMessage::noteOn (1, i % 128, (juce::uint8) (i % 3 == 0 ? 0 : 90)), i / 64);
+            int events = 0;
+            {
+                HeapWatch watch;
+                p.processBlock (empty, midi);
+                p.processBlock (buffer, midi);
+                p.processBlock (empty, midi);
+                p.processBlock (buffer, midi);
+                events = watch.stop();
+            }
+            expectEquals (events, 0);
+        }
+        else
+            expect (true);
+
         beginTest ("the bypassed block and the tail query make no heap call");
         if (heapWatchWorks())
         {
