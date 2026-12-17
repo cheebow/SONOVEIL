@@ -1221,7 +1221,7 @@ void SonoveilAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     numCarried = 0;
     spaceMeter.prepare (sampleRate);
     renderL.assign ((size_t) engineBlock, 0.0f);
-    sideL.assign ((size_t) juce::jmax (8192, samplesPerBlock), 0.0f);
+    sideL.assign ((size_t) engineBlock, 0.0f); // one chunk of the external sidechain (processBlock)
     sideR.assign (sideL.size(), 0.0f);
     renderR.assign ((size_t) engineBlock, 0.0f);
     lastUiPitchBend = lastUiModWheel = 2.0f; // (out of range) the engine was reset: the on-screen wheels are sent again
@@ -1381,27 +1381,24 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     numEvents += lost.write (events.data() + numEvents); // (at or after the last queued event: both are in time order)
 
     // ---- render (in chunks if the host block exceeds the prepared size)
-    // optional external sidechain (SPEC §2) for the envelope followers: the input bus shares channels
-    // with the output, so copy it before the output is cleared
-    bool hasSidechain = false;
-    if (getBusCount (true) > 0 && getBus (true, 0) != nullptr && getBus (true, 0)->isEnabled() && numSamples <= (int) sideL.size())
+    // optional external sidechain (SPEC §2) for the envelope followers and the FX: the input bus shares channels with the
+    // output, so each chunk of it is copied just before that chunk of the output is written (any host block size)
+    const float* sideInL = nullptr;
+    const float* sideInR = nullptr;
+    if (getBusCount (true) > 0 && getBus (true, 0) != nullptr && getBus (true, 0)->isEnabled())
     {
         const auto sc = getBusBuffer (buffer, true, 0);
         if (sc.getNumChannels() > 0)
         {
-            hasSidechain = true;
-            juce::FloatVectorOperations::copy (sideL.data(), sc.getReadPointer (0), numSamples);
-            juce::FloatVectorOperations::copy (sideR.data(), sc.getReadPointer (juce::jmin (1, sc.getNumChannels() - 1)), numSamples);
-            for (int i = 0; i < numSamples; ++i) // a broken plug-in upstream must not poison the envelope followers
-            {
-                if (! std::isfinite (sideL[(size_t) i])) sideL[(size_t) i] = 0.0f;
-                if (! std::isfinite (sideR[(size_t) i])) sideR[(size_t) i] = 0.0f;
-            }
+            sideInL = sc.getReadPointer (0);
+            sideInR = sc.getReadPointer (juce::jmin (1, sc.getNumChannels() - 1));
         }
     }
-    out.clear();
-    if (numSamples == 0) { numCarried = numEvents; return; } // nothing to render: the events wait for the next block
+    const bool hasSidechain = sideInL != nullptr;
     const int channels0 = out.getNumChannels();
+    for (int ch = hasSidechain ? 2 : 0; ch < channels0; ++ch) // every chunk writes channels 0 and 1; clear the rest (or all, without a sidechain to keep)
+        out.clear (ch, 0, numSamples);
+    if (numSamples == 0) { numCarried = numEvents; return; } // nothing to render: the events wait for the next block
     int eventIndex = 0;
     for (int start = 0; start < numSamples; start += engineBlock)
     {
@@ -1415,7 +1412,17 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         }
         // a host block longer than the engine block runs in chunks: each chunk starts at its own song position
         if (start > 0) engine.setTransport (bpm, ppq + (double) start / getSampleRate() * bpm / 60.0, isPlaying, sigNum, sigDen);
-        engine.setSidechain (hasSidechain ? sideL.data() + start : nullptr, hasSidechain ? sideR.data() + start : nullptr);
+        if (hasSidechain)
+        {
+            juce::FloatVectorOperations::copy (sideL.data(), sideInL + start, len);
+            juce::FloatVectorOperations::copy (sideR.data(), sideInR + start, len);
+            for (int i = 0; i < len; ++i) // a broken plug-in upstream must not poison the envelope followers
+            {
+                if (! std::isfinite (sideL[(size_t) i])) sideL[(size_t) i] = 0.0f;
+                if (! std::isfinite (sideR[(size_t) i])) sideR[(size_t) i] = 0.0f;
+            }
+        }
+        engine.setSidechain (hasSidechain ? sideL.data() : nullptr, hasSidechain ? sideR.data() : nullptr);
         engine.process (renderL.data(), renderR.data(), len, std::span<const sonoveil::dsp::MidiEvent> (chunkEvents.data(), (size_t) n));
         engine.setSidechain (nullptr, nullptr);
         if (channels0 > 0) juce::FloatVectorOperations::copy (out.getWritePointer (0, start), renderL.data(), len);
