@@ -4,6 +4,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace
@@ -245,4 +247,128 @@ public:
 };
 
 MidiOverflowTests midiOverflowTests;
+
+// MIDI carried over from an empty (0-sample) block and a boundary before the next block (D-102): host bypass, a host reset
+// (juce::AudioProcessor::reset, which an AU calls without preparing again) and Panic. What came before the boundary
+// does not play after it; what arrives after it plays, whether its block is empty or not.
+class CarriedMidiBoundaryTests final : public juce::UnitTest
+{
+public:
+    CarriedMidiBoundaryTests() : juce::UnitTest ("Carried MIDI and resets", "processor") {}
+
+    static float peakOf (const std::vector<float>& samples)
+    {
+        float peak = 0.0f;
+        for (const float s : samples) peak = std::max (peak, std::abs (s));
+        return peak;
+    }
+    // blocks with no input (no MIDI, nothing on screen): the loudest sample, and the voices after them
+    static float silencePeak (Rig& r, int blocks)
+    {
+        float peak = 0.0f;
+        for (int i = 0; i < blocks; ++i) peak = std::max (peak, peakOf (r.run()));
+        return peak;
+    }
+    static void bypassed (Rig& r, const juce::MidiBuffer& events, int samples = blockSize)
+    {
+        juce::AudioBuffer<float> buffer (2, samples);
+        buffer.clear();
+        auto midi = events;
+        r.p.processBlockBypassed (buffer, midi);
+    }
+    static void hostReset (Rig& r) { static_cast<juce::AudioProcessor&> (r.p).reset(); } // as the AU wrapper calls it
+
+    void runTest() override
+    {
+        beginTest ("control: a Note On of an empty block plays once in the next block, and its Note Off ends it");
+        {
+            Rig r;
+            r.flush (single (on (60)));
+            const float first = peakOf (r.run());
+            expectEquals (r.p.activeVoices.load(), 1, "the carried note plays");
+            expect (first > 1.0e-4f, "and is heard: " + juce::String (first));
+            r.run();
+            expectEquals (r.p.activeVoices.load(), 1, "once: not again in the block after");
+            r.run (single (off (60)));
+            expectEquals (r.voicesAfter (2.0), 0, "its Note Off releases it");
+        }
+
+        beginTest ("an empty block's Note On, the Note Off while bypassed, then normal blocks with no input: silence");
+        for (const int bypassSamples : { blockSize, 0 })
+        {
+            Rig r;
+            r.flush (single (on (60)));
+            bypassed (r, single (off (60)), bypassSamples);
+            const float peak = silencePeak (r, 40);
+            expectEquals (r.p.activeVoices.load(), 0, "no voice after the bypass (" + juce::String (bypassSamples) + "-sample bypassed block)");
+            expectEquals (peak, 0.0f, "nothing heard after the bypass");
+        }
+
+        beginTest ("an empty block's Note On, a host reset (no prepareToPlay), then normal blocks with no input: silence");
+        {
+            Rig r;
+            r.flush (single (on (60)));
+            hostReset (r);
+            const float peak = silencePeak (r, 40);
+            expectEquals (r.p.activeVoices.load(), 0, "no voice after the reset");
+            expectEquals (peak, 0.0f, "nothing heard after the reset");
+        }
+
+        beginTest ("an empty block's Note On, Panic, then normal blocks with no input: silence");
+        {
+            Rig r;
+            r.flush (single (on (60)));
+            const int panicsBefore = r.p.panicCount();
+            r.p.panic();
+            const float peak = silencePeak (r, 40);
+            expectEquals (r.p.panicCount(), panicsBefore + 1, "the panic was done");
+            expectEquals (r.p.activeVoices.load(), 0, "no voice after the panic");
+            expectEquals (peak, 0.0f, "nothing heard after the panic");
+        }
+
+        beginTest ("the reset is done before the MIDI of the block after it: a new Note On plays, empty block or not");
+        for (const int boundary : { 0, 1, 2 }) // host reset, Panic, bypass
+            for (const bool emptyBlock : { true, false })
+            {
+                const auto what = juce::String (boundary == 0 ? "reset" : boundary == 1 ? "panic" : "bypass")
+                                + (emptyBlock ? ", the new note in an empty block" : ", the new note in a full block");
+                Rig r;
+                r.flush (single (on (60))); // the old note, carried
+                if (boundary == 0) hostReset (r);
+                else if (boundary == 1) r.p.panic();
+                else bypassed (r, {});
+                if (emptyBlock)
+                {
+                    r.flush (single (on (67)));       // received right after the boundary, in an empty block
+                    expectEquals (r.p.activeVoices.load(), 0, what + ": nothing yet");
+                    r.run();
+                }
+                else r.run (single (on (67), 10));
+                expectEquals (r.voicesAfter (0.2), 1, what + ": the new note plays, the old one does not");
+                r.run (single (off (67)));             // releases the new note: had the old one played, it would still sound
+                expectEquals (r.voicesAfter (2.0), 0, what + ": the new note's Note Off ends it, nothing else sounds");
+                r.run (single (on (72)));
+                expectEquals (r.p.activeVoices.load(), 1, what + ": and the next note plays");
+                r.run (single (off (72)));
+                expectEquals (r.voicesAfter (2.0), 0, what + ": and ends");
+            }
+
+        beginTest ("events carried in several empty blocks before a reset are all dropped; those after it all kept");
+        {
+            Rig r;
+            r.flush (single (on (60)));
+            r.flush (single (on (64)));
+            hostReset (r);
+            r.flush (single (on (67)));
+            r.flush (single (on (71)));
+            r.run();
+            expectEquals (r.voicesAfter (0.2), 2, "the two notes after the reset");
+            r.run (single (off (67)));
+            r.run (single (off (71)));
+            expectEquals (r.voicesAfter (2.0), 0, "their Note Offs end both");
+        }
+    }
+};
+
+CarriedMidiBoundaryTests carriedMidiBoundaryTests;
 } // namespace
