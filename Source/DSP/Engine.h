@@ -225,6 +225,7 @@ private:
     struct ArpState
     {
         std::int64_t lastStep = -1;
+        int rate = -1;                   // the rate `lastStep` was counted with
         int index = 0;
         bool restart = true;             // first step plays immediately on the first key
     };

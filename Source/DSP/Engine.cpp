@@ -247,8 +247,18 @@ void Engine::runArpeggiators() noexcept
         auto k = (std::int64_t) std::floor (pos);
         if ((k & 1) != 0 && pos - (double) k < (double) lp.arp.swing) --k; // swing delays every second step
         if (st.restart) { st.restart = false; st.index = 0; st.lastStep = k; }
+        else if (lp.arp.rate != st.rate)
+        {
+            // The rate changed with keys held (M9-Bugfix-1, D-103). The step number is counted in steps of the rate, so
+            // the old number says nothing about the new grid: compared as it is, the change itself looked like a new
+            // step and played an extra note in the middle of a step. The keys and the place in the pattern stay; the
+            // next note is the next step of the new grid (at once only if the change falls on the head of a step).
+            const double tickBeats = bpm / 60.0 * (double) controlInterval / sampleRate;
+            if ((pos - (double) k) * stepBeats > tickBeats) { st.rate = lp.arp.rate; st.lastStep = k; continue; }
+        }
         else if (k == st.lastStep) continue;
         st.lastStep = k;
+        st.rate = lp.arp.rate;
 
         // notes: ascending, or in the order they were pressed
         int notes[64];

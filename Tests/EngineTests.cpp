@@ -434,6 +434,97 @@ public:
             expect (lo > 0.02, "layer A must sustain between arp steps: " + juce::String (lo));
         }
 
+        beginTest ("arpeggiator: a rate change with a key held goes on with the next step of the new grid, without an extra note (M9-Bugfix-1)");
+        {
+            // One key, a short percussive sound, gate 50 %: every step is a separate burst, so the steps can be
+            // counted in the audio (a release tail is not a step). The rate changes in the gap between two steps,
+            // in the middle of a step of the new grid.
+            auto p = defaultParams();
+            p.layers[0].levelDb = -60.0f;
+            p.layers[1].enabled = true;
+            p.layers[1].engine = dsp::EngineType::fm;
+            p.layers[1].arp.enabled = true;
+            p.layers[1].arp.mode = 0;
+            p.layers[1].arp.gate = 0.5f;
+            p.layers[1].amp.attack = 0.002f;
+            p.layers[1].amp.release = 0.01f;
+
+            const auto onsets = [] (const std::vector<float>& x)
+            {
+                const size_t win = 96; // 2 ms
+                std::vector<double> env;
+                double top = 0.0;
+                for (size_t i = 0; i + win <= x.size(); i += win)
+                {
+                    double sum = 0.0;
+                    for (size_t k = i; k < i + win; ++k) sum += (double) x[k] * x[k];
+                    env.push_back (std::sqrt (sum / (double) win));
+                    top = std::max (top, env.back());
+                }
+                std::vector<int> result;
+                bool high = false;
+                for (size_t i = 0; i < env.size(); ++i)
+                {
+                    if (! high && env[i] > 0.3 * top) { high = true; result.push_back ((int) (i * win)); }
+                    else if (high && env[i] < 0.1 * top) high = false;
+                }
+                return result;
+            };
+
+            const int stepOf[] = { 24000, 12000, 8000, 6000, 4000, 3000 }; // samples at 120 BPM, 48 kHz
+            int cases = 0, extraNote = 0, offGrid = 0, tooFew = 0, hung = 0;
+            for (const bool playing : { false, true })
+                for (const int block : { 64, 256 })
+                    for (const int from : { 0, 1, 3, 5 })
+                        for (const int to : { 0, 1, 3, 5 })
+                        {
+                            if (from == to) continue;
+                            const int oldStep = stepOf[from], step = stepOf[to];
+                            const int steps = from == 5 ? 10 : (from == 3 ? 8 : (from == 1 ? 4 : 2));
+                            const int changeTime = (int) ((steps + (from == 5 ? 0.8 : 0.7)) * oldStep) / block * block;
+                            const int releaseTime = changeTime + 8 * step, total = releaseTime + 48000;
+
+                            dsp::Engine e;
+                            e.prepare (sr, 512);
+                            p.layers[1].arp.rate = from;
+                            e.setParams (p);
+                            e.buildFx (p);
+                            std::vector<float> l ((size_t) total), r ((size_t) total);
+                            for (int start = 0; start < total; start += block)
+                            {
+                                const int len = std::min (block, total - start);
+                                if (start == changeTime) { p.layers[1].arp.rate = to; e.setParams (p); }
+                                e.setTransport (120.0, (double) start / 24000.0, playing);
+                                std::vector<MidiEvent> ev;
+                                if (start == 0) ev.push_back (on (0, 60));
+                                if (start <= releaseTime && releaseTime < start + len) ev.push_back (off (releaseTime - start, 60));
+                                e.process (l.data() + start, r.data() + start, len, ev);
+                            }
+                            ++cases;
+
+                            std::vector<int> after;
+                            for (const int t : onsets (l))
+                                if (t >= changeTime - 96) after.push_back (t);
+                            bool grid = true;
+                            for (const int t : after)
+                            {
+                                const int phase = t % step;
+                                grid = grid && (phase < 400 || phase > step - 200); // the burst is found up to a few ms late
+                            }
+                            // the first new note is the next step of the new grid, not a note at the change
+                            extraNote += (! after.empty() && after[0] < changeTime + (step - changeTime % step) - 200) ? 1 : 0;
+                            offGrid += grid ? 0 : 1;
+                            tooFew += (int) after.size() >= 7 && (int) after.size() <= 8 ? 0 : 1; // new notes go on, one per step
+                            hung += e.activeVoiceCount() == 0 ? 0 : 1;
+                        }
+
+            expectEquals (cases, 2 * 2 * 4 * 3);
+            expectEquals (extraNote, 0, "an extra note at the moment of the change");
+            expectEquals (offGrid, 0, "a note off the grid of the new rate");
+            expectEquals (tooFew, 0, "the steps of the new rate do not go on, one note per step");
+            expectEquals (hung, 0, "a voice is left after the key is up");
+        }
+
         beginTest ("arpeggiator Chord mode retriggers all held notes on each step; release of keys stops it");
         {
             auto p = defaultParams();
