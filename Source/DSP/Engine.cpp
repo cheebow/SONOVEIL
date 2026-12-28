@@ -240,6 +240,7 @@ void Engine::runArpeggiators() noexcept
             st.lastStep = -1;
             st.restart = true;
             st.index = 0;
+            st.lastStart = -1.0e300;
             continue;
         }
         const double stepBeats = rateBeats[std::clamp (lp.arp.rate, 0, 5)];
@@ -253,12 +254,16 @@ void Engine::runArpeggiators() noexcept
             // the old number says nothing about the new grid: compared as it is, the change itself looked like a new
             // step and played an extra note in the middle of a step. The keys and the place in the pattern stay; the
             // next note is the next step of the new grid (at once only if the change falls on the head of a step).
+            // A change in the tick right after a step was played finds the same place at the head of a step of the
+            // new grid: that place has been played (M9-Bugfix-2). After a jump back (loop) the old place says nothing.
             const double tickBeats = bpm / 60.0 * (double) controlInterval / sampleRate;
-            if ((pos - (double) k) * stepBeats > tickBeats) { st.rate = lp.arp.rate; st.lastStep = k; continue; }
+            const bool played = pos * stepBeats >= st.lastStart && (double) k * stepBeats <= st.lastStart + 1.0e-7;
+            if (played || (pos - (double) k) * stepBeats > tickBeats) { st.rate = lp.arp.rate; st.lastStep = k; continue; }
         }
         else if (k == st.lastStep) continue;
         st.lastStep = k;
         st.rate = lp.arp.rate;
+        st.lastStart = (double) k * stepBeats;
 
         // notes: ascending, or in the order they were pressed
         int notes[64];

@@ -226,6 +226,7 @@ private:
     {
         std::int64_t lastStep = -1;
         int rate = -1;                   // the rate `lastStep` was counted with
+        double lastStart = -1.0e300;     // head of the last step played (beats): a rate change does not play that place again
         int index = 0;
         bool restart = true;             // first step plays immediately on the first key
     };

@@ -525,6 +525,171 @@ public:
             expectEquals (hung, 0, "a voice is left after the key is up");
         }
 
+        beginTest ("arpeggiator: a rate change around a step boundary, and with a chord, quick changes, the pedal and released keys (M9-Bugfix-2)");
+        {
+            auto p = defaultParams();
+            p.layers[0].levelDb = -60.0f;
+            p.layers[1].enabled = true;
+            p.layers[1].engine = dsp::EngineType::fm;
+            p.layers[1].arp.enabled = true;
+            p.layers[1].arp.mode = 0;
+            p.layers[1].arp.gate = 0.5f;
+            p.layers[1].amp.attack = 0.002f;
+            p.layers[1].amp.release = 0.01f;
+
+            const auto onsets = [] (const std::vector<float>& x)
+            {
+                const size_t win = 96; // 2 ms
+                std::vector<double> env;
+                double top = 0.0;
+                for (size_t i = 0; i + win <= x.size(); i += win)
+                {
+                    double sum = 0.0;
+                    for (size_t k = i; k < i + win; ++k) sum += (double) x[k] * x[k];
+                    env.push_back (std::sqrt (sum / (double) win));
+                    top = std::max (top, env.back());
+                }
+                std::vector<int> result;
+                bool high = false;
+                for (size_t i = 0; i < env.size(); ++i)
+                {
+                    if (! high && env[i] > 0.3 * top) { high = true; result.push_back ((int) (i * win)); }
+                    else if (high && env[i] < 0.1 * top) high = false;
+                }
+                return result;
+            };
+            // which of the keys a burst plays (the strongest fundamental)
+            const auto keyOf = [] (const std::vector<float>& x, int at, std::initializer_list<int> keys)
+            {
+                int best = -1;
+                double top = 0.0;
+                for (const int key : keys)
+                {
+                    const double level = toneLevel (x, (size_t) at + 96, (size_t) at + 1056, 440.0 * std::pow (2.0, (key - 69) / 12.0), sr);
+                    if (level > top) { top = level; best = key; }
+                }
+                return best;
+            };
+            const int stepOf[] = { 24000, 12000, 8000, 6000, 4000, 3000 }; // samples at 120 BPM, 48 kHz
+
+            // 1. Three keys; the rate changes a few control ticks before, at and after sample 96000 (4 beats: the head of a
+            //    step of the old and of the new grid). From there: one note per step of the new grid, and the Up order of
+            //    the three keys goes on (a note played twice at the boundary would skip a key). Gate 20 %: the note of
+            //    the slowest rate ends before the next step of the fastest, so every note is a burst of its own.
+            int cases = 0, wrongCount = 0, offGrid = 0, orderBroken = 0, hung = 0;
+            p.layers[1].arp.gate = 0.2f;
+            for (const bool playing : { false, true })
+                for (const int from : { 0, 1, 3 })
+                    for (const int to : { 0, 1, 3 })
+                    {
+                        if (from == to) continue;
+                        for (const int delta : { -64, -16, 0, 16, 32, 64 })
+                        {
+                            const int block = 16, step = stepOf[to];
+                            const int changeTime = 96000 + delta, releaseTime = 96000 + 6 * step - 480, total = releaseTime + 48000;
+                            dsp::Engine e;
+                            e.prepare (sr, 512);
+                            p.layers[1].arp.rate = from;
+                            e.setParams (p);
+                            e.buildFx (p);
+                            std::vector<float> l ((size_t) total), r ((size_t) total);
+                            for (int start = 0; start < total; start += block)
+                            {
+                                const int len = std::min (block, total - start);
+                                if (start == changeTime) { p.layers[1].arp.rate = to; e.setParams (p); }
+                                e.setTransport (120.0, (double) start / 24000.0, playing);
+                                std::vector<MidiEvent> ev;
+                                if (start == 0) { ev.push_back (on (0, 60)); ev.push_back (on (0, 64)); ev.push_back (on (0, 67)); }
+                                if (start <= releaseTime && releaseTime < start + len)
+                                    for (const int key : { 60, 64, 67 }) ev.push_back (off (releaseTime - start, key));
+                                e.process (l.data() + start, r.data() + start, len, ev);
+                            }
+                            ++cases;
+
+                            const auto all = onsets (l);
+                            int after = 0;
+                            bool grid = true, order = true;
+                            int previous = -1;
+                            for (const int t : all)
+                            {
+                                const int key = keyOf (l, t, { 60, 64, 67 });
+                                if (previous >= 0) order = order && key == (previous == 60 ? 64 : (previous == 64 ? 67 : 60));
+                                previous = key;
+                                if (t < 96000 - 96) continue;
+                                ++after;
+                                const int phase = (t - 96000) % step;
+                                grid = grid && (phase < 400 || phase > step - 200);
+                            }
+                            wrongCount += after == 6 ? 0 : 1;
+                            offGrid += grid ? 0 : 1;
+                            orderBroken += order ? 0 : 1;
+                            hung += e.activeVoiceCount() == 0 ? 0 : 1;
+                        }
+                    }
+            p.layers[1].arp.gate = 0.5f;
+            expectEquals (cases, 2 * 6 * 6);
+            expectEquals (wrongCount, 0, "not one note per step from the boundary on");
+            expectEquals (offGrid, 0, "a note off the grid of the new rate");
+            expectEquals (orderBroken, 0, "the Up order of the keys does not go on (a note played twice, or one missing)");
+            expectEquals (hung, 0, "a voice is left after the keys are up");
+
+            // 2. Four keys; three rate changes within 70 ms; two keys released; the pedal goes down and the last keys
+            //    are released (the pedal keeps the arpeggio); the pedal goes up (it stops).
+            for (const bool playing : { false, true })
+                for (const int block : { 64, 256 })
+                {
+                    const int total = 348000;
+                    const auto at = [block] (int t) { return (t + block - 1) / block * block; };
+                    dsp::Engine e;
+                    e.prepare (sr, 512);
+                    p.layers[1].arp.rate = 3;
+                    e.setParams (p);
+                    e.buildFx (p);
+                    std::vector<float> l ((size_t) total), r ((size_t) total);
+                    for (int start = 0; start < total; start += block)
+                    {
+                        const int len = std::min (block, total - start);
+                        const auto rate = [&] (int t, int value) { if (start == at (t)) { p.layers[1].arp.rate = value; e.setParams (p); } };
+                        rate (30000, 1);
+                        rate (60000, 5);
+                        rate (61600, 3);
+                        rate (63200, 0);
+                        e.setTransport (120.0, (double) start / 24000.0, playing);
+                        std::vector<MidiEvent> ev;
+                        if (start == 0) for (const int key : { 60, 64, 67, 72 }) ev.push_back (on (0, key));
+                        if (start == at (150000)) { ev.push_back (off (0, 67)); ev.push_back (off (0, 72)); }
+                        if (start == at (200000)) ev.push_back ({ 0, EType::sustain, 0, 1.0f });
+                        if (start == at (210000)) { ev.push_back (off (0, 60)); ev.push_back (off (0, 64)); }
+                        if (start == at (300000)) ev.push_back ({ 0, EType::sustain, 0, 0.0f });
+                        e.process (l.data() + start, r.data() + start, len, ev);
+                    }
+
+                    int during = 0, quarters = 0, pedalled = 0, late = 0;
+                    bool grid = true, keys = true;
+                    for (const int t : onsets (l))
+                    {
+                        during += t >= 60000 + 400 && t < 72000 - 200 ? 1 : 0;        // no note at any of the three changes
+                        if (t >= 72000 - 96 && t < 300000 - 200)
+                        {
+                            ++quarters;
+                            const int phase = t % 24000;
+                            grid = grid && (phase < 400 || phase > 24000 - 200);
+                        }
+                        if (t >= 168000 - 96 && t < 300000 - 200) keys = keys && keyOf (l, t, { 60, 64, 67, 72 }) <= 64;
+                        pedalled += t >= 216000 - 96 && t < 300000 - 200 ? 1 : 0;
+                        late += t >= 300000 + 400 ? 1 : 0;
+                    }
+                    const juce::String where = juce::String (playing ? " (host playing" : " (internal clock") + ", block " + juce::String (block) + ")";
+                    expectEquals (during, 0, "a note at one of the quick changes" + where);
+                    expectEquals (quarters, 10, "quarter notes after the last change, one per step" + where);
+                    expect (grid, "a note off the quarter-note grid" + where);
+                    expect (keys, "a released key is still played" + where);
+                    expectEquals (pedalled, 4, "the pedal keeps the arpeggio after all keys are up" + where);
+                    expectEquals (late, 0, "a note after the pedal is up" + where);
+                    expectEquals (e.activeVoiceCount(), 0, "a voice is left" + where);
+                }
+        }
+
         beginTest ("arpeggiator Chord mode retriggers all held notes on each step; release of keys stops it");
         {
             auto p = defaultParams();
