@@ -26,7 +26,7 @@ This software is based in part on the work of the Independent JPEG Group.
 
 JUCE's code for LV2, ARA, AAX, VST2 and Unity plug-ins is not used.
 
-ライセンスの全文は `licenses/ADDITIONAL_THIRD_PARTY_NOTICES.txt`（JUCE のソースツリーから写したもの）。このファイルは、SONOVEIL 0.2.0 のインストーラーが SONOVEIL のライセンスと第三者の表記の後に表示する部分、リリースのページの `SONOVEIL-0.2.0-LICENSES.txt` の末尾の部分と、一字も違わない。ファイルの中の「the list above」は、この文書を指す。
+ライセンスの全文は `licenses/ADDITIONAL_THIRD_PARTY_NOTICES.txt`（JUCE のソースツリーから写したもの）。このファイルは、SONOVEIL 0.2.1 のインストーラーが SONOVEIL のライセンスと第三者の表記の後に表示する部分、リリースのページの `SONOVEIL-0.2.1-LICENSES.txt` の末尾の部分と、一字も違わない。ファイルの中の「the list above」は、この文書を指す。
 
 ## CheebowAudioKit-Shared（旧名 CheebowAudioKit-SDK）
 - https://github.com/cheebow/CheebowAudioKit-Shared（CHEEBOW のプラグインシリーズの共有ライブラリー。コミットは `CMakeLists.txt` で固定。(c) CHEEBOW、SONOVEIL の作者）
