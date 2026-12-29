@@ -12,7 +12,7 @@
 
 [最新のリリース](https://github.com/cheebow/SONOVEIL/releases/latest) からインストーラー（`.pkg`）をダウンロードして開き、画面の案内に沿って進めてください。VST3、Audio Unit、Standalone アプリの中から、入れたいものを選べます。
 
-最新版は **0.2.0**（2026-12-15。モジュレーションの割り当てを、ノブの上で見て、その場で直せるようにしたアップデート。変更点は [リリースノート](https://github.com/cheebow/SONOVEIL/releases/tag/v0.2.0)）。前の版の上からそのままインストールできます。0.1.2 までに保存したプロジェクトとプリセットは、そのまま開けます（上部の OUT の扱いだけが変わりました。リリースノートの「知っておいてほしいこと」を見てください）。
+最新版は **0.2.1**（2026-12-29。不具合の修正のアップデート: アルペジエーターの Rate を変えたときの発音、MIDI と外部サイドチェーンの修正、インストーラーの安全。変更点は [リリースノート](https://github.com/cheebow/SONOVEIL/releases/tag/v0.2.1)）。前の版の上からそのままインストールできます。0.1.2 までに保存したプロジェクトとプリセットは、そのまま開けます（上部の OUT の扱いだけが変わりました。リリースノートの「知っておいてほしいこと」を見てください）。
 
 - macOS 13 以降
 - Universal（Apple Silicon / Intel）。Apple Silicon の Mac で確認しています。Intel 向けの部分は Rosetta 2 で自動検証しましたが、Intel Mac の実機ではまだ試せていません。
@@ -22,15 +22,15 @@
 
 | ファイル | 内容 |
 |---|---|
-| `SONOVEIL-0.2.0-macOS.pkg` | インストーラー（Developer ID で署名し、Apple の公証を受けています） |
-| `SONOVEIL-0.2.0-source-with-dependencies.tar.gz` | 依存するソフトウェアを含むソース一式 |
-| `SONOVEIL-0.2.0-LICENSES.txt` | ライセンスと、第三者のソフトウェアの表記とライセンスの全文（インストーラーに表示されるものと同じ） |
-| `SONOVEIL-0.2.0-SHA256SUMS.txt` | 上の 3 つのファイルの SHA-256 |
+| `SONOVEIL-0.2.1-macOS.pkg` | インストーラー（Developer ID で署名し、Apple の公証を受けています） |
+| `SONOVEIL-0.2.1-source-with-dependencies.tar.gz` | 依存するソフトウェアを含むソース一式 |
+| `SONOVEIL-0.2.1-LICENSES.txt` | ライセンスと、第三者のソフトウェアの表記とライセンスの全文（インストーラーに表示されるものと同じ） |
+| `SONOVEIL-0.2.1-SHA256SUMS.txt` | 上の 3 つのファイルの SHA-256 |
 
-ダウンロードしたファイルが元のままであることは、`SONOVEIL-0.2.0-SHA256SUMS.txt` を同じフォルダーに置いて、ターミナルで確かめられます（ダウンロードしていないファイルは飛ばします）。
+ダウンロードしたファイルが元のままであることは、`SONOVEIL-0.2.1-SHA256SUMS.txt` を同じフォルダーに置いて、ターミナルで確かめられます（ダウンロードしていないファイルは飛ばします）。
 
 ```sh
-shasum -a 256 --ignore-missing -c SONOVEIL-0.2.0-SHA256SUMS.txt
+shasum -a 256 --ignore-missing -c SONOVEIL-0.2.1-SHA256SUMS.txt
 ```
 
 ### アンインストール
@@ -49,7 +49,7 @@ shasum -a 256 --ignore-missing -c SONOVEIL-0.2.0-SHA256SUMS.txt
 
 ここから下は、ソースからビルドする人向けの説明です。仕様は `SPEC.md`、進捗は `docs/IMPLEMENTATION_STATUS.md`。
 
-**現在の状態: 0.2.0 を公開しました（2026-12-15）。** 0.2.0 は、自動検証（製品のテスト、pluginval の strictness 10、PluginLab、auval。製品のテストと pluginval は、Apple Silicon と、Rosetta 2 で動かした Intel 向けのコードの両方）と、署名・公証したインストーラーをインストールした後の確認（インストールされたファイルの照合、Audio Unit の auval と pluginval の strictness 10）で確かめました。DAW では、Cubase で動作を確認しました。Logic Pro と Intel Mac の実機では、まだ試せていません。
+**現在の状態: 0.2.1 を公開しました（2026-12-29）。** 0.2.1 は、自動検証（製品のテスト、pluginval の strictness 10、PluginLab、auval。製品のテストと pluginval は、Apple Silicon と、Rosetta 2 で動かした Intel 向けのコードの両方）と、署名・公証したインストーラーをインストールした後の確認（インストールされたファイルの照合、Audio Unit の auval と pluginval の strictness 10）で確かめました。DAW では、Cubase で、画面の操作と表示で確かめました（前の版のころのプロジェクトが開けること、再生中にアルペジエーターの Rate を変えても出力が続くこと。音は耳では確かめていません）。Logic Pro と Intel Mac の実機では、まだ試せていません。
 
 これまでの版では、0.1.2 を Cubase（VST3）で、発音・プリセットの切り替え・サイドチェーン・プロジェクトの保存と復元について確かめています。ほかの DAW と Intel Mac の実機は未確認です。
 
@@ -104,4 +104,4 @@ scripts/validate.sh Debug   # auval + pluginval
 
 ライセンス：AGPL-3.0（[`LICENSE`](LICENSE)。当面。`docs/DECISIONS.md` D-002）。使っているソフトウェアの表記は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
-0.2.0 のインストーラーに対応するソースコードは、このリポジトリーのタグ `v0.2.0` のコミットです。0.2.0 のリリースのページには、依存するソフトウェアを含むソース一式（`SONOVEIL-0.2.0-source-with-dependencies.tar.gz`）と、ライセンスと第三者のソフトウェアの表記・ライセンスの全文（`SONOVEIL-0.2.0-LICENSES.txt`。インストーラーに表示されるものと同じ）も置いています。JUCE に含まれる第三者のソフトウェアの一覧は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)、そのライセンスの全文は [`licenses/ADDITIONAL_THIRD_PARTY_NOTICES.txt`](licenses/ADDITIONAL_THIRD_PARTY_NOTICES.txt) にあります。
+0.2.1 のインストーラーに対応するソースコードは、このリポジトリーのタグ `v0.2.1` のコミットです。0.2.1 のリリースのページには、依存するソフトウェアを含むソース一式（`SONOVEIL-0.2.1-source-with-dependencies.tar.gz`）と、ライセンスと第三者のソフトウェアの表記・ライセンスの全文（`SONOVEIL-0.2.1-LICENSES.txt`。インストーラーに表示されるものと同じ）も置いています。JUCE に含まれる第三者のソフトウェアの一覧は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)、そのライセンスの全文は [`licenses/ADDITIONAL_THIRD_PARTY_NOTICES.txt`](licenses/ADDITIONAL_THIRD_PARTY_NOTICES.txt) にあります。
