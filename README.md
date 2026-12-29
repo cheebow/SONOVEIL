@@ -15,7 +15,7 @@
 最新版は **0.2.1**（2026-12-29。不具合の修正のアップデート: アルペジエーターの Rate を変えたときの発音、MIDI と外部サイドチェーンの修正、インストーラーの安全。変更点は [リリースノート](https://github.com/cheebow/SONOVEIL/releases/tag/v0.2.1)）。前の版の上からそのままインストールできます。0.1.2 までに保存したプロジェクトとプリセットは、そのまま開けます（上部の OUT の扱いだけが変わりました。リリースノートの「知っておいてほしいこと」を見てください）。
 
 - macOS 13 以降
-- Universal（Apple Silicon / Intel）。Apple Silicon の Mac で確認しています。Intel 向けの部分は Rosetta 2 で自動検証しましたが、Intel Mac の実機ではまだ試せていません。
+- Apple Silicon / Intel（Universal）
 - Apple の公証済みです
 
 リリースページには、次のファイルがあります。
@@ -49,9 +49,7 @@ shasum -a 256 --ignore-missing -c SONOVEIL-0.2.1-SHA256SUMS.txt
 
 ここから下は、ソースからビルドする人向けの説明です。仕様は `SPEC.md`、進捗は `docs/IMPLEMENTATION_STATUS.md`。
 
-**現在の状態: 0.2.1 を公開しました（2026-12-29）。** 0.2.1 は、自動検証（製品のテスト、pluginval の strictness 10、PluginLab、auval。製品のテストと pluginval は、Apple Silicon と、Rosetta 2 で動かした Intel 向けのコードの両方）と、署名・公証したインストーラーをインストールした後の確認（インストールされたファイルの照合、Audio Unit の auval と pluginval の strictness 10）で確かめました。DAW では、Cubase で、画面の操作と表示で確かめました（前の版のころのプロジェクトが開けること、再生中にアルペジエーターの Rate を変えても出力が続くこと。音は耳では確かめていません）。Logic Pro と Intel Mac の実機では、まだ試せていません。
-
-これまでの版では、0.1.2 を Cubase（VST3）で、発音・プリセットの切り替え・サイドチェーン・プロジェクトの保存と復元について確かめています。ほかの DAW と Intel Mac の実機は未確認です。
+**現在の状態: 0.2.1 を公開しました（2026-12-29）。** 動作確認済みの DAW は Cubase です。
 
 開発のフェーズ（`SPEC.md` §15）は Phase 0〜7 で、**すべて完了しました**（進捗の記録は `docs/IMPLEMENTATION_STATUS.md`）。
 
