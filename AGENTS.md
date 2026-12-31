@@ -1,90 +1,97 @@
-# SONOVEIL: 開発の指示（AI のセッション向け。Claude Code は `CLAUDE.md` からこのファイルを読む）
+# SONOVEIL: 開発の指示（Claude Code と Codex で共通。`CLAUDE.md` はこのファイルを読み込む）
 
 SONOVEIL: 作曲・編曲でコードを薄く鳴らして曲を下塗りするための macOS 用パッド・シンセサイザー（AU / VST3 / スタンドアロン）。このリポジトリーは公開されている。
 
 ## 最初に読むもの
 
-`SPEC.md`（製品仕様の正本）、`UI_GUIDELINES.md`、`COMMON_ARCHITECTURE.md`、`PRESET_DESIGN.md`、`docs/IMPLEMENTATION_STATUS.md`、`docs/DECISIONS.md`。作業の前に `git status` と対象のコミットを確かめ、利用者の未コミットの変更を上書きしない。
+`SPEC.md`（製品仕様の正本）。必要に応じて `UI_GUIDELINES.md`、`COMMON_ARCHITECTURE.md`、`PRESET_DESIGN.md`、`docs/IMPLEMENTATION_STATUS.md`、`docs/DECISIONS.md`。
 
-## 製品と共通基盤の役割
+## 進め方と承認
 
-- **この製品のもの**: VA/FM の音源エンジンと DSP、Motion・Space・FX、パラメーターの表と値の解釈（ValueText・NumberText）、状態の移行、独立プリセットとタグ、画面のレイアウトと見た目。製品固有の見た目・操作性・音は、共通化のために変えない。
-- **共通基盤（CheebowAudioKit-Shared）のもの**: ファイルの安全な保存とロック、JSON の数値の検査、シリーズ共通の UI 部品（テーマ、ノブ・スライダー・選択・トグル、ヘッダー、メニューとダイアログ、フォーカスの見張り）、ビルドの検査（`cmake/CheebowProductBuild.cmake`）など。`CMakeLists.txt` で公開した Shared の完全なコミットを固定して取得する。**Shared の側を直接直さない**（Shared は、保守者の開発リポジトリー CheebowAudioKit から生成される）。共通の部品を製品の中で作り直さない。
-- 共通の部品の不具合・不足に当たったら、製品の中で回避の実装を作らず、何が足りないかを記録して利用者に伝える。共通基盤の変更は、利用者の承認を得て、開発リポジトリーの側で行う。その後、その製品だけが新しい Shared の版を固定する（全製品を一斉に更新しない）。
+**1 つ上のフォルダーに、シリーズ共通の開発ルール（`../AGENTS.md`）があれば、先に読む**（保守者の環境。進め方・承認・Git・検証・リリース・報告は、そちらが優先）。なければ、このファイルだけで足りる。
 
-## 日常の開発
+- 承認された作業は、実装・検証・文書・コミットまで 1 つの作業として進め、承認済みのことを聞き直さない。技術的な判断と、作業の枝へのコミットに、個別の承認は要らない。
+- **利用者の判断が要るもの**: 製品仕様の重大な変更、既存の音が変わる変更、互換性を失う変更、このリポジトリーへの push と `main` への統合（指示に含まれていれば、改めて聞かない）、署名・公証・タグ・Release・サイトの公開、インストール（利用者が行う）、依存（JUCE、共有ライブラリーなど）の版の変更、ライセンスの実質的な問題、復旧できない削除。
+- 枝を作って作業する（`main` へ直接コミットしない）。force push をしない。始める前に `git status` を見て、利用者の未コミットの変更を守る。
+- 変更に伴う文書の更新は、同じ作業の中で続けて行う。判断と互換性への影響は `docs/DECISIONS.md` に書く。失敗と未実施を隠さず、実行していない検証を確認済みと書かない。
 
-1. 枝を作る（`main` へ直接コミットしない）。小さな単位で、テスト → 実装 → ビルド → 回帰テスト。
-2. ビルドとテストは README の手順。下の「この製品の決まり」のビルドと検証の安全を必ず守る（自動コピー `OFF`、`CMakeCache.txt` の確認、検証は空の `HOME`・`CFFIXED_USER_HOME`・`TMPDIR`）。
-3. 変更に合った深さで検証する（下）。
-   ビルドのフォルダー（`build*/`）は、消しても何も失わない一時領域にする。残す配布物・検証の証跡を置かない（保守者は CheebowAudioKit の `artifacts/`・`evidence/` に置く）。安全に再利用できるビルドは再利用し、作業の終わりに不要なものを消す。
-4. コミット、push、CI。合格したら `main` へ統合し、統合した枝を消す（どれも利用者の指示・承認の範囲で）。
-5. **製品だけの変更では、ほかの製品のビルドや検証、Shared の更新をしない。**
-6. 判断と互換性への影響は `docs/DECISIONS.md` に、今の状態は `docs/IMPLEMENTATION_STATUS.md`（あれば）に書く。失敗と未実施を隠さない。実行していない検証を確認済みと書かない。
+## 製品と共通基盤
 
-## 検証の深さ（変更に応じて選ぶ）
+- **この製品のもの**: VA/FM の音源エンジンと DSP、Motion・Space・FX、パラメーターの表と値の解釈（ValueText・NumberText）、状態の移行（FxMigration・ModData）、独立プリセットとタグ、画面のレイアウトと見た目。共通化のために、見た目・操作性・音を変えない。
+- **共通基盤（CheebowAudioKit-Shared）のもの**: ファイルの安全な保存、JSON の検査、共通の UI 部品、ビルドの検査など。`CMakeLists.txt` が、公開した版の完全なコミットを固定して取得する。**Shared の側を直接直さない**（保守者の開発リポジトリー CheebowAudioKit から生成される）。製品の中で同じ部品や回避の実装を作らず、足りないものを記録して利用者に伝える。
+- 製品だけの変更では、ほかの製品のビルド・検証と、Shared の更新をしない。
 
-| 深さ | いつ | すること |
-|---|---|---|
-| Quick | 通常の変更 | 差分と影響範囲の確認、arm64 のビルド、変更箇所に関係するテスト、CI |
-| Standard | DSP、ホストのパラメーター、状態の復元、ファイル管理、RT 処理に触れた | 影響に応じて必要なものだけ: 全テスト、x86_64（Rosetta 2）、pluginval、PluginLab の音声・状態・パラメーターの比較、サニタイザー。選んだ理由と省いた理由を報告に書く |
-| Deep | 正式リリースの前 | 全テスト、両アーキテクチャー、pluginval 強さ 10、配布用ビルドの検証、PluginLab、auval |
+## 検証（変更の種類で選ぶ）
 
-- 先送りしない: データの消失、互換性（パラメーターの ID・順序・範囲・既定値・versionHint、プリセットと DAW の状態の保存形式）、RT 安全性は、その変更の工程で確かめる。
-- 既存のプリセット・DAW のプロジェクトとの互換性を保つ。前の版で保存したものが同じ音・同じパラメーターで開けることを、自動検証（製品のテスト、PluginLab の公開版との比較）で確かめる。公開版から採った比較の基準（fixture・baseline）を書き換えない。
-- 同じコミット・同じバイナリーの合格済みの検証を繰り返さない。DSP に影響しない変更では、全音色の比較を省く。
-- 利用者に頼む手動確認は、実際の DAW でしか確かめられず、リリースの判断に重要なもの（既存のプロジェクトを開く、実際の操作感）だけ。自動で確かめられることを頼まない。利用者が持っていない DAW・機材での確認を求めない。
+| 変更 | すること |
+|---|---|
+| 内部文書、README やガイドの誤字 | 差分とリンクを見る。ビルド・テスト・CI は要らない |
+| ユーザーガイド、同梱文書（利用条件など） | 原稿から作り直し、内容とリンクを見る。配布物の中身は、配布物を作り直すときに照合する。製品のテストと音の検証は要らない |
+| UI など、音・状態・ファイルに触れないコード | arm64 のビルド、関係するテスト、変えた画面とフォーカスの確認（`scripts/kit.sh check quick`） |
+| DSP、リアルタイム処理 | 全テスト（確保の検出を含む）、公開版との音の比較。影響に応じて x86_64・pluginval・サニタイザー。既存の音が変わるなら、変える前に利用者の判断を求める |
+| パラメーター、プリセット、状態の保存形式 | パラメーターの一覧の照合、前の版の状態とプリセットの読み込みと往復、公開版との比較 |
+| インストーラー | 実行せずに中身を確かめる。利用者のファイル・ほかの製品・プラグインのフォルダーを消さない（まとめて消す処理を作らない） |
+| 正式リリース | Deep（全テスト、両アーキテクチャー、pluginval 強さ 10、配布用ビルド、公開版との比較）を 1 回 |
+
+- 前の版で保存した DAW のプロジェクトとプリセットが、同じ音・同じパラメーターで開けることを保つ（パラメーターの ID・順序・範囲・既定値・versionHint、保存形式）。公開版から採った比較の基準を書き換えない。
+- 同じコミット・同じバイナリーの合格済みの検証を繰り返さない。データの消失・互換性・リアルタイム安全性の確認は先送りしない。
+- 利用者に頼む手動の確認は、実際の DAW でしか分からない重要なものだけ。
+
+## ビルドと検証: インストール済みプラグインを変えない
+
+保守者は `scripts/kit.sh check` を使う（下の確認を自動で行う）。手でビルドするときは:
+
+1. CMake の引数は、配列か個別の引数で渡す（複数の `-D` を 1 つの文字列にしない）。検証には、新しいビルドフォルダーを使う。
+
+   ```sh
+   args=(-G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DSONOVEIL_COPY_PLUGIN=OFF -DJUCE_COPY_PLUGIN_AFTER_BUILD=OFF -DCHEEBOW_FORBID_PLUGIN_COPY=ON)
+   cmake -S . -B "$build" "${args[@]}"
+   grep -qx 'SONOVEIL_COPY_PLUGIN:BOOL=OFF' "$build/CMakeCache.txt" || { echo "auto-copy is not OFF: stop"; exit 1; }
+   ```
+
+2. **`SONOVEIL_COPY_PLUGIN` が厳密に `OFF` でなければ、ビルドしない。** 既定は `OFF` だが、前に構成したフォルダーには `ON` が残ることがある。`ON` にできるのは、`SONOVEIL_DEV_IDENTITY=ON` の開発用ビルドだけ。構成の検査は `cmake/CheebowProductBuild.cmake`（Shared）、そのテストは `scripts/test_cmake_guards.sh`。
+3. テストと開発ツールは、`HOME`・`CFFIXED_USER_HOME`・`TMPDIR` を空のフォルダーにして実行する（`HOME` だけでは、JUCE は本来のホームを使う）。利用者の実際のプリセットと設定を使わない・変えない。
+4. プラグインをインストールしない（コピー・上書き・削除、インストーラーの実行は利用者が行う）。インストール済みのものが変わったら、独断で戻さず、止めて報告する。
+
+この製品では:
+
+- Shared は構成のときに取得して中身を確かめる（`<ビルド>/sonoveil-kit-source.txt` の `kind=sdk`）。`-DFETCHCONTENT_FULLY_DISCONNECTED=ON` は使わない。公開前の Shared は `-DSONOVEIL_KIT_SDK_REPOSITORY=file://<ローカルのリポジトリー>`、Kit と一緒に変えるときだけ `-DFETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT=<手元の CheebowAudioKit>`（配布用ビルドは拒否する）。
+- テストだけなら テストのターゲットだけをビルドする（README）（プラグインのコピーは走らない）。
+- ビルドのフォルダーは、消しても何も失わない一時領域にする。残す配布物と証跡を置かず、作業の終わりに不要なものを消す。
 
 ## 保守者の道具（`scripts/kit.sh`）
 
-保守者の環境では、検証・PluginLab・リリースの道具（開発リポジトリー CheebowAudioKit にある。Private）を、このフォルダーから `scripts/kit.sh` で使う。Kit の場所は `CHEEBOW_KIT_DIR`、なければこのリポジトリーの隣の `../CheebowAudioKit`。詳しい手順は `scripts/kit.sh doc` が示す文書。
+保守者の環境では、検証とリリースの道具（非公開の CheebowAudioKit。`CHEEBOW_KIT_DIR` か、隣の `../CheebowAudioKit`）をこのフォルダーから使う。手順は `scripts/kit.sh doc` が示す文書。
 
-| コマンド | すること |
-|---|---|
-| `scripts/kit.sh where` | Kit と製品のコミット、版、固定した Shared |
-| `scripts/kit.sh check quick` / `standard --items …` / `deep` | この製品だけのビルドとテスト（`--dry-run` で内容だけ。`--kit local` で手元の Kit の変更を試す） |
-| `scripts/kit.sh release plan` / `notes` / `build` / `verify …` / `pluginlab` / `record …` / `status` | リリース候補の作成と検証（記録は Kit の側。このリポジトリーには書かない） |
-| `scripts/kit.sh release package` / `dist-check` / `install-check` / `publish` | 署名・公証・配布物の検証・公開（下の承認が要る） |
+- `check quick` / `check standard --items …` / `check deep`: ビルドとテスト（自動コピー OFF の確認と、隔離した環境を含む。`--dry-run` で内容だけ）
+- `prepare run SONOVEIL`: リリースの準備をまとめて行う（止まったら同じコマンドで再開）
+- `release …`・`backup …`: 署名・公証、配布物の検証、外部バックアップ（公開の前に必須）、公開。`--approve-…` は、利用者がその操作を承認しているときだけ付ける
 
-Kit がない環境（一般の開発者）では、README の手順でビルドとテストを行う。製品のビルドとテストに Kit を必要とする変更をしない。
-
-## 利用者の承認が要る操作
-
-- commit・push・`main` への統合・枝の削除（利用者の指示の範囲を超えて行わない）。force push はしない。
-- 署名、公証、インストール、リリースのタグ、GitHub Release、製品ページ・総合サイトの更新。リリースの道具の `--approve-sign`、`--approve-notarize`、`--approve-publish` は、利用者がその操作を明示して承認した後でだけ付ける（動作の確認のために付けない）。インストールは利用者が行う。
-- Shared の新しい版の固定、共通基盤の変更、依存（JUCE など）の版の変更。
-- 既存のタグ・Release・公開した pkg を消したり上書きしたりしない。
-
-## リリースの流れ（保守者の環境）
-
-1. 版を上げる（`CMakeLists.txt`）。README と `README.md` と `site/`（GitHub Pages。`main` の最上位を公開） の版の表記は、公開の後に直す。
-2. 枝 → CI → `main` へ統合。
-3. `scripts/kit.sh check deep`、`release build`、`release verify --items static,pluginval,tests,gui --attach-series <Deep の記録>`、`release pluginlab` の手順 → `release record pluginlab …`。ここまでが署名前のリリース候補。
-4. リリースノート（利用者に見える変更。内部の整理は書かない。日本語と英語）。
-5. 承認の後: `release package`（署名・公証）→ `release dist-check` → 利用者がインストール → `release install-check` → 必要最小限の DAW の確認 → `release publish` → 公開の後の作業。
+公開したタグ・Release・配布物を、消したり上書きしたりしない。README とサイトの版の表記は、公開の後に直す。
 
 ## 公開リポジトリーへの注意
 
-- 開発者の手元の絶対パス、開発リポジトリーの内部の文書の中身、署名・公証の情報（ID・プロファイル名）、個人の情報を、コード・文書・コミットのメッセージ・CI に書かない。
-- 一般の開発者がこのリポジトリーをビルドするのに、Private のリポジトリーを必要としない状態を保つ。
+- 手元の絶対パス、開発リポジトリーの内部の文書の中身、署名・公証の情報、個人の情報を、コード・文書・コミットのメッセージ・CI に書かない。
+- 非公開のリポジトリーがなくても、README の手順でビルドとテストができる状態を保つ。
 
-## この製品の決まり（ビルドと検証の安全を含む）
+## この製品の決まり
 
 ### 非交渉条件
-- 通常の2chステレオのみ。HRTF、バイノーラル、立体音響規格は実装しない。
-- グラニュラー合成を必須にしない。外部サービス・生成AI・外部サンプルライブラリに依存しない。
-- 音声スレッドでロック、確保、I/Oを行わない。パラメータの安定ID、モジュレーションの基底値分離、状態互換性を守る。
-- UIだけのダミーを完成扱いしない。未実装項目は明確にする。
-- 音色、Motion、Space、FXの独立プリセットとタグ検索を中核として扱う。
-- 数値上限は暫定だが、仕様変更は理由と影響を記録し、重大な変更はユーザーに提示する。
-- 自動テストと聴感確認を区別する。聴感確認していないものを確認済みと言わない。
 
-### CheebowAudioKit SDK への依存（docs/DECISIONS.md D-078、D-079）
-- パラメーターの記述子と値の変換（ParameterDescriptor）、状態の検証（StateValidation）、JSON の数値の検査（jsonHasUnsafeNumber）は CheebowAudioKit SDK の Core を使う。`CMakeLists.txt` で SDK の完全なコミットを固定し、構成のときに中身を確かめる（`<ビルド>/sonoveil-kit-source.txt` の `kind=sdk`）。SDK の側を直接直さない（直すのは CheebowAudioKit の開発リポジトリー）。ValueText・NumberText（値の入力の解釈）、状態の移行（FxMigration・ModData）、パラメーターの表は製品のもの。
-- シリーズ共通の UI（テーマと LookAndFeel、ノブ・スライダー・選択・トグル、ヘッダー、状態の行、メニューとダイアログ、キーボードフォーカスの見張り、ホイール）は SDK の `CheebowAudioKit::juce_ui` を使う（SDK 0.5.0 から。JUCE は SONOVEIL のものを Kit が使う）。`Source/UI/Common/` は、その上に SONOVEIL のもの（トークンとロゴ、モジュレーションのリング、HostKnob のドロップでの割り当て、値の文字列、ヘッダーの設定）を足す薄い層。ページ・ブラウザー・モジュレーション・FX の画面は製品のもの。共通の部品の見た目や操作を変えたいときは、Kit の側で直す（製品の中で同じ部品を作り直さない）。キーを使う部品（プリセットのリストの矢印キー）は `allowKeyboardFocus` で許す。
-- 構成では `-DSONOVEIL_COPY_PLUGIN=OFF` を別の引数で渡す（既定も OFF。2026-12-07 から。`ON` にできるのは、`SONOVEIL_DEV_IDENTITY=ON` の開発用ビルドで明示したときだけで、配布用ビルド、CI、`-DCHEEBOW_FORBID_PLUGIN_COPY=ON` の検証用ビルドでは構成が止まる。前に構成したフォルダーのキャッシュに残った `ON` は残るので、`CMakeCache.txt` の確認は毎回行う。検査の本体は CheebowAudioKit-Shared の `cmake/CheebowProductBuild.cmake`、テストは `scripts/test_cmake_guards.sh`）。検証のコマンドは `HOME`・`CFFIXED_USER_HOME`・`TMPDIR` を空のフォルダーにして実行する（`HOME` だけでは、JUCE は本来のホームを使う）。`-DFETCHCONTENT_FULLY_DISCONNECTED=ON` は使わない（SDK を取得できない）。公開前の SDK は `-DSONOVEIL_KIT_SDK_REPOSITORY=file://<ローカルの SDK のリポジトリー>`、Kit と一緒に変えるときだけ `-DFETCHCONTENT_SOURCE_DIR_CHEEBOWAUDIOKIT=<手元の CheebowAudioKit>`。配布用ビルド（`-DSONOVEIL_DISTRIBUTION_BUILD=ON`、`scripts/package.sh`）は手元の Kit を拒否し、固定した SDK だけを使う（`scripts/test_cmake_guards.sh`）。
+- 通常の 2ch ステレオのみ。HRTF、バイノーラル、立体音響規格は実装しない。
+- グラニュラー合成を必須にしない。外部サービス・生成 AI・外部サンプルライブラリに依存しない。
+- 音声スレッドでロック、確保、I/O を行わない。パラメーターの安定 ID、モジュレーションの基底値の分離、状態の互換性を守る。
+- UI だけのダミーを完成扱いしない。未実装の項目は明確にする。
+- 音色、Motion、Space、FX の独立プリセットとタグ検索を中核として扱う。
+- 数値の上限は暫定。仕様を変えたら理由と影響を記録し、重大な変更は利用者に提示する。
+- 自動テストと聴感の確認を区別する。聴感で確認していないものを、確認済みと言わない。
 
 ### 製品の最優先事項
-- VA/FMハイブリッドの音質を最初に確立する。既存DSPは検証してから再利用する。
-- 作曲時の下塗り用途を優先し、派手なデモ音色よりも小音量で使えるコードPADを作る。
-- PRESET_DESIGN.mdの聴感ゲート、Sound Family、Presence/Sparkle、タグ仕様を遵守。人による試聴未実施の音色は候補扱いとする。
+
+- VA/FM ハイブリッドの音質を最優先にする。
+- 作曲時の下塗りの用途を優先し、派手なデモ音色より、小音量で使えるコードの PAD を作る。
+- `PRESET_DESIGN.md` の聴感ゲート、Sound Family、Presence/Sparkle、タグの仕様を守る。人が試聴していない音色は候補として扱う。
+
+### 画面の部品
+
+`Source/UI/Common/` は、共通の UI（`CheebowAudioKit::juce_ui`）の上に、SONOVEIL のもの（トークンとロゴ、モジュレーションのリング、HostKnob のドロップでの割り当て、値の文字列、ヘッダーの設定）を足す薄い層。ページ・ブラウザー・モジュレーション・FX の画面は製品のもの。キーを使う部品（プリセットのリストの矢印キー）は `allowKeyboardFocus` で許す。
