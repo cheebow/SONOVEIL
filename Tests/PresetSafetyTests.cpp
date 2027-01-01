@@ -8,7 +8,8 @@
 
 #include <juce_core/juce_core.h>
 
-#include <sys/stat.h>
+#include "TestOs.h"
+
 #include <thread>
 
 namespace
@@ -298,12 +299,16 @@ public:
             expectEquals (lib.save (p), juce::String());
             const auto file = byUuid (lib, p.uuid)->file;
             const auto before = file.loadFileAsString();
-            const auto dir = lib.presetDirectory().getFullPathName();
-            expect (::chmod (dir.toRawUTF8(), 0555) == 0); // the folder cannot be written: no temporary file, no rename
             p.description = "version 2";
-            const auto error = lib.save (p);
-            const auto removeError = lib.remove (p.uuid);
-            expect (::chmod (dir.toRawUTF8(), 0755) == 0);
+            juce::String error, removeError;
+            {
+                // macOS: the folder cannot be written (no temporary file, no rename). Windows: another program has the file open
+                // and lets nobody replace or delete it
+                const testos::UnchangeableFile blocked (file);
+                expect (blocked.active());
+                error = lib.save (p);
+                removeError = lib.remove (p.uuid);
+            }
             expect (error.isNotEmpty(), "the failed save is reported");
             expect (removeError.isNotEmpty(), "the failed delete is reported");
             expectEquals (file.loadFileAsString(), before, "the old version is intact");
@@ -314,9 +319,12 @@ public:
             // favourites: a settings file that cannot be written is reported, and the list shows what is on disk
             const auto settings = root.getChildFile ("settings.json");
             expectEquals (lib.setFavourite ("fav-1", true), juce::String());
-            expect (::chmod (root.getFullPathName().toRawUTF8(), 0555) == 0);
-            const auto favError = lib.setFavourite ("fav-2", true);
-            expect (::chmod (root.getFullPathName().toRawUTF8(), 0755) == 0);
+            juce::String favError;
+            {
+                const testos::UnchangeableFile blocked (settings);
+                expect (blocked.active());
+                favError = lib.setFavourite ("fav-2", true);
+            }
             expect (favError.isNotEmpty());
             expect (lib.isFavourite ("fav-1") && ! lib.isFavourite ("fav-2"));
             expect (settings.existsAsFile());

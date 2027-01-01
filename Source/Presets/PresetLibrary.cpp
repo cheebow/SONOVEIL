@@ -472,22 +472,7 @@ juce::String writeFile (const juce::File& file, const juce::String& text, juce::
         return "too large to save (" + juce::String ((juce::int64) bytes.size()) + " bytes; the limit is " + juce::String (maxBytes) + ")";
     const auto folder = file.getParentDirectory();
     if (! folder.createDirectory() && ! folder.isDirectory()) return "cannot create " + folder.getFullPathName();
-   #if JUCE_WINDOWS
-    // The Kit's SafeFile is for POSIX. Windows keeps the writer it had (one way for all three).
-    juce::ignoreUnused (how, agreed);
-    const auto temp = folder.getChildFile (".sv-" + juce::Uuid().toString().substring (0, 16) + ".tmp");
-    if (temp.exists()) return "cannot create a temporary file in " + folder.getFullPathName();
-    {
-        juce::FileOutputStream out (temp);
-        if (! out.openedOk() || ! out.write (bytes.data(), bytes.size())) { temp.deleteFile(); return "cannot write " + temp.getFullPathName(); }
-        out.flush();
-        if (out.getStatus().failed()) { temp.deleteFile(); return "cannot write " + temp.getFullPathName(); }
-    }
-    if (! temp.moveFileTo (file)) { temp.deleteFile(); return "cannot replace " + file.getFullPathName(); }
-    if (status != nullptr) *status = files::Status::ok;
-    return {};
-   #else
-    // The temporary file is this call's own (O_EXCL, O_NOFOLLOW; the short name leaves room for long preset
+    // The temporary file is this call's own (created exclusively, no link followed; the short name leaves room for long preset
     // names); the write, the fsync and the close are all checked; no fallback to copying. On any failure
     // only that temporary file is removed.
     const files::WriterOptions options { ".sv-" };
@@ -513,7 +498,6 @@ juce::String writeFile (const juce::File& file, const juce::String& text, juce::
         case files::Stage::lockFile:        break;
     }
     return "cannot replace " + file.getFullPathName();
-   #endif
 }
 } // namespace
 
@@ -525,7 +509,12 @@ juce::String writeAtomically (const juce::File& file, const juce::String& text, 
 // ============================================================================ UserLibrary
 juce::File UserLibrary::defaultRoot()
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Application Support").getChildFile ("SONOVEIL");
+    const auto appData = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+   #if JUCE_WINDOWS
+    return appData.getChildFile ("CHEEBOW").getChildFile ("SONOVEIL"); // in the roaming AppData folder, as the other products of the series (D-107)
+   #else
+    return appData.getChildFile ("Application Support").getChildFile ("SONOVEIL");
+   #endif
 }
 
 UserLibrary::UserLibrary (juce::File rootDirectory) : root (std::move (rootDirectory))
@@ -542,7 +531,7 @@ namespace
 // write, release. The lock is an advisory lock (flock) on the file ".lock" in the folder, held only
 // for the change itself: the system releases it if the program dies, and nothing watches the folder
 // in between. flock belongs to the open file, so two instances inside one host exclude each other
-// just as two programs do.
+// just as two programs do. (On Windows it is LockFileEx on the same file, with the same properties.)
 // Without the lock nothing is changed: no lock on this volume, no lock to be had, or another SONOVEIL
 // that keeps it too long all end in an error that says which, and the folder stays as it is (reading
 // needs no lock). The file ".lock" stays in the folder for good: were it deleted or replaced while in
@@ -551,11 +540,6 @@ struct FolderLock
 {
     explicit FolderLock (const juce::File& folderRoot)
     {
-       #if JUCE_WINDOWS
-        fallback = std::make_unique<juce::InterProcessLock> ("SONOVEIL-library-" + juce::String::toHexString (folderRoot.getFullPathName().hashCode64()));
-        held = fallback->enter (waitMs);
-        if (! held) reason = busy;
-       #else
         // (two instances creating it at the same moment: one of them is told it failed, and the folder is there)
         if (! folderRoot.createDirectory() && ! folderRoot.isDirectory()) { reason = "the preset folder cannot be created; nothing was changed"; return; }
         // The same file and the same wait as before the Kit's lock was used: older versions exclude with it too.
@@ -578,15 +562,10 @@ struct FolderLock
         reason = outcome.stage == files::Stage::lockFolder ? juce::String ("the preset folder cannot be created; nothing was changed")
                : outcome.stage == files::Stage::lockFile   ? juce::String ("the preset folder cannot be written; nothing was changed")
                                                            : "the preset folder could not be locked (error " + juce::String (outcome.systemError) + "); nothing was changed";
-       #endif
     }
     ~FolderLock()
     {
-       #if JUCE_WINDOWS
-        if (held) fallback->exit();
-       #else
         lock.reset(); // releases the lock; the file ".lock" itself stays
-       #endif
     }
     FolderLock (const FolderLock&) = delete;
     FolderLock& operator= (const FolderLock&) = delete;
@@ -597,11 +576,7 @@ struct FolderLock
 private:
     static constexpr int waitMs = 3000;
     static constexpr const char* busy = "the preset folder is in use by another SONOVEIL; nothing was changed. Try again";
-   #if JUCE_WINDOWS
-    std::unique_ptr<juce::InterProcessLock> fallback;
-   #else
     std::optional<files::FolderLock> lock;
-   #endif
 };
 
 // The version of a user preset: which preset (uuid, kind) and which content. Two revisions are equal
@@ -732,6 +707,12 @@ juce::String UserLibrary::writePreset (const Preset& preset, juce::File file, Pr
         const auto suffix = preset.kind == Kind::fullSound ? juce::String() : " (" + kindId (preset.kind) + ")";
         auto base = juce::File::createLegalFileName (preset.name).substring (0, 96).trim(); // room for the suffix and a number
         if (base.isEmpty() || base.containsOnly (".")) base = "Preset";
+       #if JUCE_WINDOWS
+        // Names Windows keeps for devices (CON, NUL, COM1 ...) or cannot hold (control characters): only the file is named
+        // differently, the preset keeps its name.
+        const auto usable = [&suffix] (const juce::String& stem) { return files::fileNameIsUsableOnWindows ((stem + suffix + ".json").toStdString()); };
+        if (! usable (base)) base = usable ("_" + base) ? "_" + base : juce::String ("Preset");
+       #endif
         // A new file is created only where nothing is: a name that is taken - also by a file the scan could not
         // read, or one that appeared this moment - is somebody's, never overwritten; the next number is tried.
         for (int n = 1; n < 1000; ++n)
@@ -809,15 +790,11 @@ juce::String UserLibrary::remove (const juce::String& uuid, const juce::String* 
     if (matches == 0) return "not found (it may have been deleted in another instance)";
     if (expectedRevision == nullptr && matches > 1) return "more than one preset has this uuid; nothing was deleted";
     if (target == nullptr) return "the preset was changed in another SONOVEIL a moment ago; it was not deleted";
-   #if JUCE_WINDOWS
-    if (! target->file.deleteFile()) return "cannot delete " + target->file.getFullPathName();
-   #else
     // Only the file this scan (under the lock) read is removed: one that was changed or replaced since stays.
     const auto scanned = scannedFiles.find (target->file.getFullPathName());
     const auto removed = files::removeIfUnchanged (target->file.getFullPathName().toStdString(), scanned != scannedFiles.end() ? scanned->second : files::FileStamp {});
     if (removed.status == files::Status::targetChanged) return "the preset was changed in another SONOVEIL a moment ago; it was not deleted";
     if (! removed.ok()) return "cannot delete " + target->file.getFullPathName();
-   #endif
     rescan();
     return {};
 }

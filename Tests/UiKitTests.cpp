@@ -21,7 +21,7 @@
 #include <cheebow/audio/ui/Theme.h>
 #include <cheebow/audio/ui/Widgets.h>
 
-#include <CoreFoundation/CoreFoundation.h>
+#include "TestOs.h"
 #include <cstdio>
 #include <map>
 #include <typeinfo>
@@ -31,7 +31,7 @@ namespace
 {
 namespace kit = cheebow::audio::ui;
 
-void pump (double seconds = 0.05) { CFRunLoopRunInMode (kCFRunLoopDefaultMode, seconds, false); }
+void pump (double seconds = 0.05) { testos::runMessageLoop (seconds); }
 
 template <typename T>
 void collect (juce::Component& c, std::vector<T*>& out)

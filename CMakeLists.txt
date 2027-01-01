@@ -12,6 +12,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+if(MSVC)
+    # ソースは BOM なしの UTF-8。指定しないと、MSVC はシステムのコードページ (日本語の Windows では 932) で読む。
+    # ここより後に追加する JUCE と CheebowAudioKit-Shared のソースにも付く。
+    add_compile_options(/utf-8)
+endif()
+
 option(SONOVEIL_COPY_PLUGIN "Development builds only: copy the built AU/VST3 into ~/Library/Audio/Plug-Ins (the default is OFF)" OFF)
 # 開発用ビルドは製品版とは別のプラグイン「SONOVEIL Dev」(D-004)。
 # 製品版の識別子は予約のみで未確定 (SPEC §17)。外部製品との衝突確認前に配布しない。
@@ -36,10 +42,10 @@ option(SONOVEIL_BUILD_TESTS "Build the unit test runner" ON)
 # 配布 (-DSONOVEIL_DISTRIBUTION_BUILD=ON、scripts/package.sh): 手元の Kit を使わない (キャッシュに残ったものも)、FetchContent の
 # 切り離しを使わない、製品版の識別子、自動コピーなし。取得したあと、固定した SDK のコミットそのもので、変更・追加・欠けがないこと
 # (SDK-MANIFEST.json) を確かめる。
-# 0.15.0: not yet published (series modulation M4). Until it is, pass -DSONOVEIL_KIT_SDK_REPOSITORY=file://<a local copy>.
-set(SONOVEIL_KIT_SDK_VERSION "0.15.0")
-set(SONOVEIL_KIT_SDK_COMMIT "4e4811b3c50721e2fd7278d29d77809f69d303a1")
-set(SONOVEIL_KIT_SOURCE_COMMIT "0b906c0959a6af18363b1a586d1b90f6423b0fef")
+# 0.18.0: the file layer for Windows (SafeFile, FolderLock; since 0.17.0), and an About and update check that know Windows (D-107).
+set(SONOVEIL_KIT_SDK_VERSION "0.18.0")
+set(SONOVEIL_KIT_SDK_COMMIT "4addbaed33e6206f3584ee6d977cac66530a5f57")
+set(SONOVEIL_KIT_SOURCE_COMMIT "1a3c16af4ba7d5b632411fc843ff1104c89ba0c4")
 # The public repository was renamed from CheebowAudioKit-SDK to CheebowAudioKit-Shared (2026-12-07); the old URL
 # redirects, history, tags and commit SHAs are the same. The name inside SDK-MANIFEST.json ("CheebowAudioKit-SDK",
 # checked below) identifies the manifest and was not renamed.
@@ -150,7 +156,12 @@ add_library(sonoveil_core STATIC
 target_include_directories(sonoveil_core PUBLIC Source)
 # Core の ParameterDescriptor・StateValidation・JsonSafety は CheebowAudioKit SDK のもの (D-078)。注入口のない Core だけ
 target_link_libraries(sonoveil_core PUBLIC CheebowAudioKit::core)
-target_compile_options(sonoveil_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+if(MSVC)
+    # MSVC は GCC / Clang の形式の警告オプションを受け付けない (-Wall は /Wall になり、標準ヘッダーの警告まで出る)
+    target_compile_options(sonoveil_core PRIVATE /W4)
+else()
+    target_compile_options(sonoveil_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+endif()
 set_target_properties(sonoveil_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # ---------------------------------------------------------------------------
@@ -263,10 +274,18 @@ target_link_libraries(SONOVEIL
 # ---------------------------------------------------------------------------
 if(SONOVEIL_BUILD_TESTS)
     enable_testing()
+    # テストが使う OS の操作 (ロック、ほかのソフトが開いているファイル、コマンドライン) は、OS ごとに 1 ファイル (Tests/TestOs.h)
+    if(WIN32)
+        # ヒープの操作の検出は、Windows では CheebowAudioKit のもの (macOS は、それぞれのテストが持つ malloc_logger)
+        set(SONOVEIL_TEST_OS_SOURCES Tests/TestOsWindows.cpp "${cheebowaudiokit_SOURCE_DIR}/testing/core/src/AllocationWatch.cpp")
+    else()
+        set(SONOVEIL_TEST_OS_SOURCES Tests/TestOsPosix.cpp)
+    endif()
     juce_add_console_app(sonoveil_tests PRODUCT_NAME "sonoveil_tests")
     target_sources(sonoveil_tests PRIVATE
         ${SONOVEIL_SHARED_SOURCES}
         Tests/TestMain.cpp
+        ${SONOVEIL_TEST_OS_SOURCES}
         Tests/ParameterRegistryTests.cpp
         Tests/StateTests.cpp
         Tests/ProcessorTests.cpp
@@ -295,6 +314,7 @@ if(SONOVEIL_BUILD_TESTS)
         Tests/StateOrderTests.cpp
         Tests/PresetSafetyTests.cpp
         Tests/PresetGuardTests.cpp
+        Tests/PresetWindowsTests.cpp
         Tests/ExploreLifecycleTests.cpp
         Tests/RealtimeTests.cpp
         Tests/HostNotificationTests.cpp
@@ -321,13 +341,27 @@ if(SONOVEIL_BUILD_TESTS)
             juce::juce_audio_utils
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
+    if(MSVC)
+        # テストは、プロセッサーなどの大きなものを、1 つの関数にいくつも変数として置く。MSVC は、別々の範囲の変数にも
+        # 別々の場所を割り当てるので、1 つの関数で 10 MB を超える (メインスレッドのスタックは、Windows の既定で 1 MB、macOS で 8 MB)。
+        # テストのプログラムだけを広げる (プラグインには関係しない)
+        target_link_options(sonoveil_tests PRIVATE /STACK:67108864)
+    endif()
     add_test(NAME sonoveil_tests COMMAND sonoveil_tests)
     # 製品のバイナリーに CheebowAudioKit のテストの注入口がないこと (D-078。注入口を持つのは sonoveil_tests だけ、D-082)。
     # プラグインのターゲットもビルドしたフォルダーで実行する
-    add_test(NAME sonoveil_no_test_hooks
-        COMMAND "${CMAKE_SOURCE_DIR}/Tests/no_test_hooks.sh" "${cheebowaudiokit_SOURCE_DIR}"
-                "$<TARGET_FILE:SONOVEIL_VST3>" "$<TARGET_FILE:SONOVEIL_AU>" "$<TARGET_FILE:SONOVEIL_Standalone>"
-                "$<TARGET_FILE:sonoveil_render>")
+    if(WIN32)
+        # AU はない。同じ確認を CMake のスクリプトで行う (bash を前提にしない)。ビルドして検証する形式は VST3 だけ (D-107)
+        add_test(NAME sonoveil_no_test_hooks
+            COMMAND "${CMAKE_COMMAND}" "-DCONTROL=$<TARGET_FILE:sonoveil_tests>"
+                    "-DBINARIES=$<TARGET_FILE:SONOVEIL_VST3>|$<TARGET_FILE:sonoveil_render>"
+                    -P "${CMAKE_SOURCE_DIR}/Tests/no_test_hooks.cmake")
+    else()
+        add_test(NAME sonoveil_no_test_hooks
+            COMMAND "${CMAKE_SOURCE_DIR}/Tests/no_test_hooks.sh" "${cheebowaudiokit_SOURCE_DIR}"
+                    "$<TARGET_FILE:SONOVEIL_VST3>" "$<TARGET_FILE:SONOVEIL_AU>" "$<TARGET_FILE:SONOVEIL_Standalone>"
+                    "$<TARGET_FILE:sonoveil_render>")
+    endif()
 
     # Performance reference (SPEC §14)
     juce_add_console_app(sonoveil_bench PRODUCT_NAME "sonoveil_bench")

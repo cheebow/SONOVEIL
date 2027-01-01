@@ -15,7 +15,7 @@
 #include "UI/ModPage.h"
 #include "UI/ModRoutes.h"
 
-#include <CoreFoundation/CoreFoundation.h>
+#include "TestOs.h"
 #include <chrono>
 #include <cstring>
 #include <juce_core/juce_core.h>
@@ -24,7 +24,7 @@ namespace
 {
 namespace mod = sonoveil::mod;
 
-void pump (double seconds = 0.05) { CFRunLoopRunInMode (kCFRunLoopDefaultMode, seconds, false); }
+void pump (double seconds = 0.05) { testos::runMessageLoop (seconds); }
 
 // Runs the message loop in short steps until done() holds, for at most about limitMs on a monotonic clock, and returns at once when
 // it holds. For what a component tells asynchronously (a TextEditor posts its change to the message queue): a fixed wait can end
@@ -36,7 +36,7 @@ bool pumpUntil (Done&& done, double limitMs = 2000.0)
     while (! done())
     {
         if (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - start).count() >= limitMs) return false;
-        CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0.01, true); // returns after one source is handled, or after 10 ms
+        testos::runMessageLoop (0.01, true); // returns after one source is handled, or after 10 ms
     }
     return true;
 }
@@ -581,7 +581,9 @@ public:
                 bar.showKind (ui::modui::kindLfo);
                 if (auto* chip = bar.chipFor (mod::lfo2))
                 {
-                    const auto at = chip->getLocalBounds().toFloat().getCentre();
+                    // on the name, left of where a click is the number's: with an even width the centre is that area's first pixel
+                    const auto at = chip->getLocalBounds().toFloat().getRelativePoint (0.25f, 0.5f);
+                    expect (! bar.badgeArea (mod::lfo2).contains (at.toInt()));
                     const auto event = [chip, at] (juce::ModifierKeys mods, int clicks) {
                         const auto now = juce::Time::getCurrentTime();
                         return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods, juce::MouseInputSource::defaultPressure,

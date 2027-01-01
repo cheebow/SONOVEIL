@@ -9,6 +9,7 @@
 #include "Plugin/StateIO.h"
 #include "Presets/PresetLibrary.h"
 #include "PluginProcessor.h"
+#include "SameData.h"
 
 #include <juce_core/juce_core.h>
 #include <cheebow/audio/JsonSafety.h>
@@ -75,8 +76,8 @@ struct Whole
             sameRoutes = routes[i].source == o.routes[i].source && routes[i].destination == o.routes[i].destination && routes[i].enabled == o.routes[i].enabled
                          && std::memcmp (&routes[i].amount, &o.routes[i].amount, sizeof (float)) == 0;
         if (! sameRoutes) d.add ("routes");
-        if (std::memcmp (&shapes, &o.shapes, sizeof (shapes)) != 0) d.add ("shapes");
-        if (std::memcmp (&patterns, &o.patterns, sizeof (patterns)) != 0) d.add ("patterns");
+        if (! testdata::same (shapes, o.shapes)) d.add ("shapes");
+        if (! testdata::same (patterns, o.patterns)) d.add ("patterns");
         return d.joinIntoString (", ");
     }
 };

@@ -30,7 +30,11 @@
 #include <random>
 #include <thread>
 
-#include <pthread.h>
+#if JUCE_WINDOWS
+ #include <cheebow/testing/AllocationWatch.h>
+#else
+ #include <pthread.h>
+#endif
 
 #if JUCE_MAC
 extern "C" void (*malloc_logger) (uint32_t type, uintptr_t arg1, uintptr_t arg2, uintptr_t arg3, uintptr_t result, uint32_t numHotFramesToSkip);
@@ -203,6 +207,18 @@ int heapCallsDuring (const std::function<void()>& work)
     watching.store (false, std::memory_order_relaxed);
     malloc_logger = previous;
     return probeEvents >= 2 ? heapEvents.load() : -1;
+}
+#elif JUCE_WINDOWS
+// CheebowAudioKit's watch (see Tests/RealtimeTests.cpp)
+int heapCallsDuring (const std::function<void()>& work)
+{
+    using cheebow::audio::test::AllocationWatch;
+    if (! AllocationWatch::seesDirectHeapCalls()) return -1;
+    {
+        const AllocationWatch watch;
+        work();
+    }
+    return AllocationWatch::count();
 }
 #endif
 
@@ -477,7 +493,7 @@ public:
             }
         }
 
-       #if JUCE_MAC
+       #if JUCE_MAC || JUCE_WINDOWS
         beginTest ("Limiter: process makes no heap call");
         {
             auto unit = fxunits::makeUnit (Type::limiter);

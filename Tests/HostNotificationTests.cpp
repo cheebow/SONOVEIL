@@ -16,14 +16,13 @@
 #include "Presets/PresetLibrary.h"
 #include "PluginProcessor.h"
 
-#include <CoreFoundation/CoreFoundation.h>
+#include "TestOs.h"
 
 #include <atomic>
 #include <cstdio>
 #include <functional>
 #include <mutex>
 #include <thread>
-#include <unistd.h>
 
 namespace
 {
@@ -195,7 +194,7 @@ void restoreAsHost (SonoveilAudioProcessor& p, MockHost& host, const juce::Memor
     host.inSetState = false;
 }
 
-void pumpRunLoop (double seconds) { CFRunLoopRunInMode (kCFRunLoopDefaultMode, seconds, false); }
+void pumpRunLoop (double seconds) { testos::runMessageLoop (seconds); }
 
 juce::String factoryName (int index) { return presets::factory()[(size_t) index].name; }
 

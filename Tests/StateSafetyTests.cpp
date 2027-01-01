@@ -4,6 +4,7 @@
 #include "Plugin/StateIO.h"
 #include "Presets/PresetLibrary.h"
 #include "PluginProcessor.h"
+#include "SameData.h"
 
 #include <juce_core/juce_core.h>
 
@@ -58,7 +59,7 @@ struct Fingerprint
                 || routes[i].enabled != o.routes[i].enabled)
                 return false;
         return name == o.name && space == o.space && motion == o.motion && fx == o.fx && macroName == o.macroName && generation == o.generation
-               && std::memcmp (&shapes, &o.shapes, sizeof (shapes)) == 0 && std::memcmp (&patterns, &o.patterns, sizeof (patterns)) == 0;
+               && testdata::same (shapes, o.shapes) && testdata::same (patterns, o.patterns);
     }
 };
 
@@ -249,8 +250,8 @@ public:
             expectEquals (q.getCurrentPresetName(), before.name);
             expectEquals (q.getCurrentSound().macroNames[0], juce::String ("Glow"));
             expectEquals ((int) q.getModRoutes().size(), (int) before.routes.size());
-            expect (std::memcmp (&q.getModData(), &before.shapes, sizeof (before.shapes)) == 0, "shapes");
-            expect (std::memcmp (&q.getFxData(), &before.patterns, sizeof (before.patterns)) == 0, "patterns");
+            expect (testdata::same (q.getModData(), before.shapes), "shapes");
+            expect (testdata::same (q.getFxData(), before.patterns), "patterns");
         }
 
         beginTest ("accepted with a note: an empty PARAMS (all defaults), a route with a broken number, unreadable sound metadata");
@@ -355,8 +356,8 @@ public:
             expectEquals (p.getCurrentPresetName(), wanted.name);
             expectEquals (p.getCurrentSound().macroNames[0], juce::String ("Glow"));
             expectEquals ((int) p.getModRoutes().size(), (int) wanted.routes.size());
-            expect (std::memcmp (&p.getModData(), &wanted.shapes, sizeof (wanted.shapes)) == 0, "shapes");
-            expect (std::memcmp (&p.getFxData(), &wanted.patterns, sizeof (wanted.patterns)) == 0, "patterns");
+            expect (testdata::same (p.getModData(), wanted.shapes), "shapes");
+            expect (testdata::same (p.getFxData(), wanted.patterns), "patterns");
             SonoveilAudioProcessor check;
             check.setStateInformation (afterCommit.getData(), (int) afterCommit.getSize());
             expectEquals (check.getCurrentPresetName(), wanted.name);

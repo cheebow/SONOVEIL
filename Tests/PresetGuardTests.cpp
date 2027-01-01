@@ -10,12 +10,10 @@
 
 #include <cheebow/testing/FileFaults.h>
 
+#include "TestOs.h"
+
 #include <cerrno>
-#include <fcntl.h>
-#include <sys/file.h>
-#include <sys/stat.h>
 #include <thread>
-#include <unistd.h>
 
 namespace
 {
@@ -55,11 +53,8 @@ std::map<juce::String, juce::MemoryBlock> folderBytes (const juce::File& root)
 
 juce::int64 fileSizeOf (const presets::Preset& p) { return (juce::int64) presets::toJson (p).replace ("\r\n", "\n").getNumBytesAsUTF8(); }
 
-ino_t inodeOf (const juce::File& f)
-{
-    struct stat info {};
-    return ::stat (f.getFullPathName().toRawUTF8(), &info) == 0 ? info.st_ino : 0;
-}
+// Which file a name stands for (0: none): the same number before and after means the file was not replaced.
+std::uint64_t inodeOf (const juce::File& f) { return cheebow::audio::files::FileStamp::of (f.getFullPathName().toStdString()).inode; }
 
 // The folder is written with CheebowAudioKit's SafeFile; the test program compiles it with its test hooks
 // (CMakeLists.txt). The plug-in has none (CTest sonoveil_no_test_hooks).
@@ -139,16 +134,16 @@ public:
             const FaultReset reset;
             const auto root = freshRoot();
             presets::UserLibrary lib (root);
-            // a name that is taken by something the scan does not see as a file (a link that leads nowhere): not replaced
+            // a name that is taken by something the scan does not see as a file (a link that leads nowhere; on Windows, where
+            // making a link needs a privilege, a folder): not replaced
             lib.presetDirectory().createDirectory();
             const auto taken = lib.presetDirectory().getChildFile ("Pad.json");
-            expect (::symlink ("/nonexistent/sonoveil-6f7", taken.getFullPathName().toRawUTF8()) == 0);
+            expect (testos::createObstacle (taken));
             auto p = preset ("Pad", "version 1");
             expectEquals (lib.save (p), juce::String());
             expectEquals (find (lib, p.uuid)->file.getFileName(), juce::String ("Pad 2.json"), "the next free name");
-            struct stat link {};
-            expect (::lstat (taken.getFullPathName().toRawUTF8(), &link) == 0 && S_ISLNK (link.st_mode), "the link was replaced");
-            expect (::unlink (taken.getFullPathName().toRawUTF8()) == 0);
+            expect (testos::obstacleIsIntact (taken), "the link was replaced");
+            expect (testos::removeObstacle (taken));
 
             // another program (one that takes no lock) rewrites the preset's file after the scan, before the rename
             const auto file = find (lib, p.uuid)->file;
@@ -252,7 +247,7 @@ public:
                                                              { ENOLCK, "no file lock to spare" }, { EIO, "could not be locked" }, { EWOULDBLOCK, "in use by another SONOVEIL" } };
             for (const auto& [code, reason] : failures)
             {
-                kitFaults().lockError = code;
+                kitFaults().lockError = testos::nativeError (code);
                 auto changed = p;
                 changed.description = "version 2";
                 for (const auto& error : { lib.save (changed), lib.save (preset ("New", "x")), lib.remove (p.uuid), lib.importFile (importable), lib.setFavourite (p.uuid, false),
@@ -657,8 +652,7 @@ int sonoveilPresetOp (const juce::StringArray& a)
     if (a.size() >= 4 && a[0] == "hold-lock")
     {
         const juce::File root (a[1]);
-        const int handle = ::open (root.getChildFile (".lock").getFullPathName().toRawUTF8(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-        if (handle < 0 || ::flock (handle, LOCK_EX) != 0) return 10;
+        if (! testos::lockAndKeep (root.getChildFile (".lock"))) return 10;
         juce::File (a[2]).create();
         juce::Thread::sleep (a[3].getIntValue());
         std::_Exit (0); // no close, no unlock, no destructors: as a program that simply ends

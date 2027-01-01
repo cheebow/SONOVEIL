@@ -278,7 +278,9 @@ int runRegression (const juce::File& baselineFile, bool update)
                 if (juce::String (prog.id) == cases[i].fixture)
                 {
                     int steadyFrom = 0, steadyTo = 0;
-                    results[i] = measure (renderProgression (proc, prog, steadyFrom, steadyTo), steadyFrom, steadyTo);
+                    // rendered first, in a statement of its own: it writes the region that measure reads (the order of arguments is not fixed)
+                    const auto buffer = renderProgression (proc, prog, steadyFrom, steadyTo);
+                    results[i] = measure (buffer, steadyFrom, steadyTo);
                 }
         }
     };

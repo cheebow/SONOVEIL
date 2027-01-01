@@ -1,0 +1,7 @@
+# 改行は LF (Windows で取り出しても同じ: 組み込むプリセットと、比較に使うファイルの中身が、取り出し方で変わらないように)
+* text=auto eol=lf
+# CRLF のまま保存してあるもの (JUCE の JSON の書き出し)。中身を変えない
+Tests/baselines/render_metrics.json -text
+*.png binary
+*.icns binary
+*.ico binary

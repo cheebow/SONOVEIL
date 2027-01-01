@@ -695,7 +695,7 @@ void FxViz::paintResonant (juce::Graphics& g, juce::Rectangle<float> r)
     else // Formant
     {
         constexpr float formants[5][3] = { { 800, 1150, 2900 }, { 400, 1600, 2700 }, { 300, 2100, 2950 }, { 450, 800, 2830 }, { 325, 700, 2530 } };
-        constexpr float gains[3] = { 1.0f, 0.56f, 0.32f };
+        static constexpr float gains[3] = { 1.0f, 0.56f, 0.32f };
         const int kV = key ("vowel"), kS = key ("shift");
         const float vowel = get (kV);
         const float pos = juce::jlimit (0.0f, 1.0f, vowel / 100.0f) * 4.0f;

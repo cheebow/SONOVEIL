@@ -8,6 +8,7 @@
 #include "UI/FxPage.h"
 #include "Core/FxTypes.h"
 #include "Core/ParameterRegistry.h"
+#include "TestOs.h"
 
 // --snapshot <dir> [scale]: renders the editor (Simple, Simple expanded, Advanced) to PNG files
 // for visual review without a host. Not a test; used for docs/UI_COMPATIBILITY.md screenshots.
@@ -528,17 +529,31 @@ int sonoveilHostNotifyChild (const juce::String& which); // Tests/HostNotificati
 
 int sonoveilUiKitDialogsChild(); // Tests/UiKitTests.cpp
 
+#if JUCE_WINDOWS
+// JUCE's log goes to the debugger only on Windows: the names of the tests and the failures go to stderr, as on macOS.
+struct StderrLogger final : juce::Logger
+{
+    StderrLogger() { juce::Logger::setCurrentLogger (this); }
+    ~StderrLogger() override { juce::Logger::setCurrentLogger (nullptr); }
+    void logMessage (const juce::String& message) override { std::fprintf (stderr, "%s\n", message.toRawUTF8()); std::fflush (stderr); }
+};
+#endif
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui; // editor tests need a MessageManager
+   #if JUCE_WINDOWS
+    const StderrLogger logger;
+   #endif
+    const auto utf8Arguments = testos::commandLineArguments (argc, argv); // (Windows: argv is in the system's code page)
     if (argc > 2 && juce::String (argv[1]) == "--preset-op")
     {
         juce::StringArray arguments;
-        for (int i = 2; i < argc; ++i) arguments.add (juce::String::fromUTF8 (argv[i]));
+        for (int i = 2; i < argc; ++i) arguments.add (utf8Arguments[i]);
         return sonoveilPresetOp (arguments);
     }
     if (argc > 5 && juce::String (argv[1]) == "--preset-worker")
-        return sonoveilPresetWorker (juce::File (juce::String::fromUTF8 (argv[2])), std::atoi (argv[3]), std::atoi (argv[4]), juce::String::fromUTF8 (argv[5]));
+        return sonoveilPresetWorker (juce::File (utf8Arguments[2]), std::atoi (argv[3]), std::atoi (argv[4]), utf8Arguments[5]);
     if (argc > 2 && juce::String (argv[1]) == "--hostnotify-child") return sonoveilHostNotifyChild (juce::String (argv[2]));
     if (argc > 1 && juce::String (argv[1]) == "--uikit-dialogs-child") return sonoveilUiKitDialogsChild();
     if (argc > 1 && juce::String (argv[1]) == "--dump-params") return dumpParams();
@@ -547,6 +562,12 @@ int main (int argc, char** argv)
         return writePalettes (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc > 2 && juce::String (argv[1]) == "--snapshot")
         return writeSnapshots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? (float) std::atof (argv[3]) : 1.0f);
+
+    if (argc > 1 && juce::String (argv[1]) == "--list-categories") // for a run of each category in a process of its own
+    {
+        for (const auto& category : juce::UnitTest::getAllCategories()) std::printf ("%s\n", category.toRawUTF8());
+        return 0;
+    }
 
     juce::UnitTestRunner runner;
     runner.setAssertOnFailure (false);

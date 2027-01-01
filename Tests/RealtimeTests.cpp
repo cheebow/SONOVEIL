@@ -7,6 +7,8 @@
 // for messages longer than 8 bytes). What this does not see: locks, system calls, memory mapped
 // directly with mmap / vm_allocate. Under AddressSanitizer / ThreadSanitizer the hook is not called;
 // the test notices that and says so instead of passing blindly.
+// Windows has no such hook: CheebowAudioKit's AllocationWatch counts there (operator new / delete, the program's own calls of
+// the C runtime's allocation functions, and every HeapAlloc / HeapReAlloc / HeapFree of the C runtime, whoever called it).
 #include "Core/ParameterRegistry.h"
 #include "PluginProcessor.h"
 
@@ -14,7 +16,12 @@
 
 #include <atomic>
 
-#include <pthread.h>
+#if JUCE_WINDOWS
+ #include <cheebow/testing/AllocationWatch.h>
+ #include <optional>
+#else
+ #include <pthread.h>
+#endif
 
 #if JUCE_MAC
 extern "C" void (*malloc_logger) (uint32_t type, uintptr_t arg1, uintptr_t arg2, uintptr_t arg3, uintptr_t result, uint32_t numHotFramesToSkip);
@@ -67,6 +74,22 @@ struct HeapWatch
     bool active = false;
 };
 
+#endif
+
+#if JUCE_WINDOWS
+struct HeapWatch
+{
+    HeapWatch() { watch.emplace(); }
+    int stop()
+    {
+        watch.reset();
+        return cheebow::audio::test::AllocationWatch::count();
+    }
+    std::optional<cheebow::audio::test::AllocationWatch> watch;
+};
+#endif
+
+#if JUCE_MAC || JUCE_WINDOWS
 // Does the hook see operator new and a direct malloc here? (Not under the sanitizers.)
 bool heapWatchWorks()
 {
@@ -160,7 +183,11 @@ public:
             expect (same, "the output differs when long messages are present");
         }
 
-       #if JUCE_MAC
+       #if JUCE_WINDOWS
+        beginTest ("Windows: the heap watch sees operator new and direct calls of malloc");
+        expect (cheebow::audio::test::AllocationWatch::seesDirectHeapCalls() && heapWatchWorks(), "the heap calls would not be seen: the tests below prove nothing");
+       #endif
+       #if JUCE_MAC || JUCE_WINDOWS
         beginTest ("processBlock makes no heap call: every factory sound, long SysEx, block sizes from 0 to beyond the prepared size");
         if (! heapWatchWorks())
         {

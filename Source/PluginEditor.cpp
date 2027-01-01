@@ -27,11 +27,13 @@ ui::kit::ProductInfo SonoveilAudioProcessorEditor::productInfo (juce::AudioProce
     info.copyright = juce::String (juce::CharPointer_UTF8 ("\xc2\xa9")) + " 2026 CHEEBOW";
     info.productUrl = "https://cheebow.info/AudioPlugins/sonoveil/";
     info.guideUrl = "https://github.com/cheebow/SONOVEIL/blob/main/docs/USER_GUIDE.md";
-    // as THIRD_PARTY_NOTICES.md
+    // as THIRD_PARTY_NOTICES.md (Audio Unit is a format of macOS only: not in a build for another system)
     info.thirdParty = { { "JUCE 9", "AGPL-3.0" },
                         { "CheebowAudioKit-Shared", "AGPL-3.0+" },
-                        { "VST3 SDK (Steinberg)", "MIT, in JUCE" },
-                        { "Audio Unit SDK (Apple)", "in JUCE" } };
+                        { "VST3 SDK (Steinberg)", "MIT, in JUCE" } };
+   #if JUCE_MAC
+    info.thirdParty.push_back ({ "Audio Unit SDK (Apple)", "in JUCE" });
+   #endif
     return info;
 }
 

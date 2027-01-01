@@ -116,7 +116,8 @@ juce::String modulationSummary (const Preset& p);
 // "Cold / Airy / Glassy" — the highest-weighted tags, for the info line.
 juce::String tagSummary (const Preset& p, int maxTags = 4);
 
-// User presets and browser settings under <root> (default: ~/Library/Application Support/SONOVEIL).
+// User presets and browser settings under <root> (default: ~/Library/Application Support/SONOVEIL;
+// on Windows %APPDATA%\CHEEBOW\SONOVEIL).
 //   Presets/User/*.json   user Full Sound presets (written with an atomic rename, SPEC §12)
 //   settings.json         favourites (preset uuids)
 // Message thread only.
@@ -194,6 +195,6 @@ inline constexpr juce::int64 maxPresetFileBytes = 8 * 1024 * 1024; // a real pre
 //   a preset that is there    replaced only if the file is still the one the scan under the lock read
 //   settings.json             replaced under the lock, after reading it again
 //   delete                    removed only if the file is still the one the scan under the lock read
-// On macOS all of these are CheebowAudioKit's SafeFile (cheebow/audio/SafeFile.h); the messages are SONOVEIL's.
+// All of these are CheebowAudioKit's SafeFile (cheebow/audio/SafeFile.h); the messages are SONOVEIL's.
 juce::String writeAtomically (const juce::File& file, const juce::String& text, juce::int64 maxBytes = 0);
 } // namespace sonoveil::presets
