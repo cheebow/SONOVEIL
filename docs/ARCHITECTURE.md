@@ -19,7 +19,7 @@ Source/
     Space/SpaceDsp.h        Spaceの部品：TPT SVF、LR4クロスオーバー＋All-pass補償（4帯域、和が平坦）、RBJシェルフ、デコリレーター、初期反射
     Space/SpaceDesigner.h   LayerSpace（Depth / Elevation / Diffusion、Hallへの送り）とGlobalSpace（Pan、Depth、Elevation、Diffusion、Size、Motion、4帯域M/Sイメージャー、Low Mono）。D-031
     Space/StereoMeter.h     相関、L/Rピーク、ベクトルスコープ用の点（ロックフリーでUIへ）
-  Presets/PresetLibrary.*   ファクトリー（埋め込み）とユーザー（Application Support。変更はフォルダーのロックの中で、排他的な一時ファイル＋renameで行う。ロックを取れなければ変更しない。D-071）、お気に入り、プリセットの種類（Full / Sound-only / Motion / Space）
+  Presets/PresetLibrary.*   ファクトリー（埋め込み）とユーザー（macOS は Application Support、Windows は `%APPDATA%\CHEEBOW\SONOVEIL`。変更はフォルダーのロックの中で、排他的な一時ファイル＋renameで行う。ロックを取れなければ変更しない。D-071）、お気に入り、プリセットの種類（Full / Sound-only / Motion / Space）
   Presets/Search.*          ブラウザの検索（タグ、AND / OR / 除外、近似、似た音色、Family）
   Plugin/StateIO.*      host blob（XML） ⇔ (id, value) の変換（JUCE）
   Plugin/CheckedParameter.h  値にならない文字列を受け付けないfloatパラメーター（UIは現在値を保ち、ホストへは現在値を返す）

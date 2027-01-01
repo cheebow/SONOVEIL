@@ -90,6 +90,22 @@ ctest --test-dir build/out --output-on-failure
 
 CheebowAudioKit-Shared は、CHEEBOW のプラグインシリーズの共有ライブラリーです（旧名 CheebowAudioKit-SDK。前の URL は新しい URL へ転送されます）。ライセンスは [`LICENSE`](LICENSE)、使っているソフトウェアの表記は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) にあります。
 
+### Windows でのビルド（開発者向け。試験段階）
+
+**Windows 版は公開していません。** ここは、ソースから Windows（x64）の VST3 をビルドして試す開発者のための手順です。確かめた環境は、Windows 11、Visual Studio Build Tools 2022（MSVC）、CMake 4、Ninja、PowerShell 7、Git for Windows です。
+
+```powershell
+pwsh -NoProfile -File scripts\build-win.ps1 -Tests
+```
+
+```powershell
+pwsh -NoProfile -File scripts\verify-win.ps1 -Strict
+```
+
+- 1 つ目は、開発版（`SONOVEIL Dev`）の VST3 とテストを `build\w` に作ります。プラグインのフォルダーへはコピーしません。Windows のパスの長さの制限を避けるため、リポジトリーは短いパスに置いてください。
+- 2 つ目は、識別子、テスト、音の回帰（macOS で作った基準との比較）、pluginval を実行します。[pluginval](https://github.com/Tracktion/pluginval) は別に用意し、`-PluginvalPath` で場所を渡します。
+- 自分で保存したプリセットは `%APPDATA%\CHEEBOW\SONOVEIL` に入ります。macOS 版のプリセットのファイル（`.json`）は、ブラウザーの Import で読み込めます。
+
 ### 開発用のスクリプト
 
 ```sh
