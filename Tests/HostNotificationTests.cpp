@@ -23,6 +23,9 @@
 #include <functional>
 #include <mutex>
 #include <thread>
+#if ! JUCE_WINDOWS
+ #include <unistd.h> // _exit
+#endif
 
 namespace
 {
