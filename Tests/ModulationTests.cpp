@@ -28,6 +28,21 @@ void setParam (SonoveilAudioProcessor& p, const char* id, float v)
     param->setValueNotifyingHost (param->convertTo0to1 (v));
 }
 
+// M10-RT-3A: renders of 60 blocks x 256 samples compared sample by sample from `from` on (`settled`: the last 20 blocks)
+constexpr size_t settled = 40 * 256;
+float maxDifference (const std::vector<float>& a, const std::vector<float>& b, size_t from)
+{
+    float d = 0.0f;
+    for (size_t k = from; k < a.size(); ++k) d = std::max (d, std::abs (a[k] - b[k]));
+    return d;
+}
+double rms (const std::vector<float>& x)
+{
+    double sum = 0.0;
+    for (const float v : x) sum += (double) v * (double) v;
+    return std::sqrt (sum / (double) x.size());
+}
+
 // Renders `blocks` x 256 samples with one held note; returns per-block RMS.
 std::vector<double> renderBlocks (SonoveilAudioProcessor& p, int blocks)
 {
@@ -211,6 +226,126 @@ public:
             expect (b.getModRoutes()[1].enabled && juce::String (b.getModRoutes()[1].source) == "lfo2");
             expectWithinAbsoluteError (b.apvts.getRawParameterValue ("layer.a.level")->load(), -9.0f, 1.0e-4f);
             expect (b.getLastStateMessage().contains ("left out"), b.getLastStateMessage());
+        }
+
+        beginTest ("M10-RT-3A: a note in the block that takes a new sound starts the new sound's layers (engine)");
+        {
+            // Before the fix, events at the start of the first block after snapBaseValues() were handled before the first
+            // control tick refreshed the engine's values: that one note started the old sound's layers, engine and unison.
+            constexpr int block = 256, before = 20, after = 60;
+            const auto i = [] (const char* id) { return *params::indexOf (id); };
+            auto oldSound = std::vector<float>();
+            for (const auto& d : params::all()) oldSound.push_back (d.defaultValue);
+            for (const char* id : { "layer.b.enabled", "layer.c.enabled", "layer.d.enabled" }) oldSound[i (id)] = 0.0f;
+            oldSound[i ("layer.a.enabled")] = 1.0f;
+            // (0 = the new sound was there from the start, 1 = note in the block that takes it, 2 = note one block later)
+            const auto run = [&] (const std::vector<float>& newSound, int mode)
+            {
+                dsp::Engine e;
+                e.prepare (48000.0, block);
+                std::vector<float> out ((size_t) (after * block)), right ((size_t) block);
+                const auto& first = mode == 0 ? newSound : oldSound;
+                for (int k = 0; k < before; ++k) { e.setBaseValues (first); e.process (out.data(), right.data(), block, {}); }
+                if (mode != 0) e.snapBaseValues();
+                if (mode == 2) { e.setBaseValues (newSound); e.process (out.data(), right.data(), block, {}); }
+                const dsp::MidiEvent on { 0, dsp::MidiEvent::Type::noteOn, 60, 0.8f };
+                for (int k = 0; k < after; ++k)
+                {
+                    e.setBaseValues (newSound);
+                    e.process (out.data() + (size_t) (k * block), right.data(), block, k == 0 ? std::span<const dsp::MidiEvent> (&on, 1) : std::span<const dsp::MidiEvent>());
+                }
+                return out;
+            };
+            struct Case { const char* name; std::vector<float> sound; };
+            std::vector<Case> cases;
+            {
+                auto s = oldSound; // another layer, another engine
+                s[i ("layer.a.enabled")] = 0.0f;
+                s[i ("layer.b.enabled")] = 1.0f;
+                s[i ("layer.b.engine")] = 1.0f; // FM
+                cases.push_back ({ "layer A (VA) -> layer B (FM)", s });
+                s = oldSound; // the same layer with another engine
+                s[i ("layer.a.engine")] = 4.0f; // Additive
+                cases.push_back ({ "layer A: VA -> Additive", s });
+                s = oldSound; // a second layer on top
+                s[i ("layer.c.enabled")] = 1.0f;
+                s[i ("layer.c.engine")] = 2.0f; // Wavetable
+                s[i ("layer.c.transpose")] = 12.0f;
+                cases.push_back ({ "layer A -> layers A + C", s });
+                s = oldSound; // the old sound's only layer does not play this key in the new one
+                s[i ("layer.a.keyHigh")] = 48.0f;
+                s[i ("layer.b.enabled")] = 1.0f;
+                s[i ("layer.b.keyLow")] = 49.0f;
+                cases.push_back ({ "key split", s });
+            }
+            for (const auto& c : cases)
+            {
+                const auto fresh = run (c.sound, 0), same = run (c.sound, 1), next = run (c.sound, 2);
+                const auto info = juce::String (c.name) + ": same block - next block " + juce::String (maxDifference (same, next, 0), 6)
+                                  + ", settled: same block - from the start " + juce::String (maxDifference (same, fresh, settled), 6);
+                expect (rms (fresh) > 0.05, info);
+                // the note one block later is the engine's behaviour so far (a layer that was off fades in at the mix)
+                expect (maxDifference (next, fresh, settled) < 1.0e-4f, info);
+                // the note in the block of the switch: the same layers as one block later, and the new sound once settled
+                // (before the fix: 0.18 .. 0.25 for both, with a sound of peak 0.2 .. 0.25)
+                expect (maxDifference (same, next, 0) < 0.05f, info);
+                expect (maxDifference (same, fresh, settled) < 1.0e-4f, info);
+                if (maxDifference (next, fresh, 0) == 0.0f) expect (maxDifference (same, fresh, 0) == 0.0f, info + " (no fade involved: the same samples)");
+            }
+        }
+
+        beginTest ("M10-RT-3A: a note in the block that takes a loaded state plays the loaded sound (processor)");
+        {
+            constexpr int block = 256, before = 20, after = 60;
+            juce::MemoryBlock state; // layer B (FM) only; the sound before it is layer A (VA) only
+            const auto makeOld = [] (SonoveilAudioProcessor& p)
+            {
+                for (const char* id : { "layer.b.enabled", "layer.c.enabled", "layer.d.enabled" }) setParam (p, id, 0.0f);
+                setParam (p, "layer.a.enabled", 1.0f);
+                setParam (p, "fx.bypassAll", 1.0f);
+            };
+            {
+                SonoveilAudioProcessor source;
+                makeOld (source);
+                setParam (source, "layer.a.enabled", 0.0f);
+                setParam (source, "layer.b.enabled", 1.0f);
+                setParam (source, "layer.b.engine", 1.0f);
+                source.getStateInformation (state);
+            }
+            // (0 = the state was there before prepareToPlay, 1 = note in the block that takes it, 2 = note one block later,
+            //  3 = the state, then prepareToPlay again, then the note in the first block)
+            const auto run = [&] (int mode)
+            {
+                SonoveilAudioProcessor p;
+                if (mode == 0) p.setStateInformation (state.getData(), (int) state.getSize()); else makeOld (p);
+                p.setPlayConfigDetails (0, 2, 48000.0, block);
+                p.prepareToPlay (48000.0, block);
+                std::vector<float> out;
+                juce::AudioBuffer<float> b (2, block);
+                juce::MidiBuffer midi;
+                for (int k = 0; k < before; ++k) { b.clear(); p.processBlock (b, midi); }
+                if (mode != 0) p.setStateInformation (state.getData(), (int) state.getSize());
+                if (mode == 2) { b.clear(); p.processBlock (b, midi); }
+                if (mode == 3) p.prepareToPlay (48000.0, block);
+                for (int k = 0; k < after; ++k)
+                {
+                    midi.clear();
+                    if (k == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
+                    b.clear();
+                    p.processBlock (b, midi);
+                    out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + block);
+                }
+                return out;
+            };
+            const auto fresh = run (0), same = run (1), next = run (2);
+            const auto info = "same block - next block " + juce::String (maxDifference (same, next, 0), 6)
+                              + ", settled: same block - before prepare " + juce::String (maxDifference (same, fresh, settled), 6);
+            expect (rms (fresh) > 0.05, info);
+            expect (maxDifference (next, fresh, settled) < 1.0e-4f, info);
+            expect (maxDifference (same, next, 0) < 0.05f, info);
+            expect (maxDifference (same, fresh, settled) < 1.0e-4f, info);
+            const auto prepared = run (3);
+            expect (maxDifference (prepared, fresh, settled) < 1.0e-4f, "after prepareToPlay: settled difference " + juce::String (maxDifference (prepared, fresh, settled), 6));
         }
     }
 };

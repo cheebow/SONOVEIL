@@ -76,7 +76,7 @@ public:
     // Base values in registry order (physical units), evaluated with the modulation graph at every
     // control tick (SPEC §9.1). The span must have the registry size.
     void setBaseValues (std::span<const float> values) noexcept;
-    void snapBaseValues() noexcept { baseSnap = true; } // the next values are taken at once (a preset / state load)
+    void snapBaseValues() noexcept { baseSnap = true; snapRefill = true; } // the next values are taken at once (a preset / state load)
     void setGraph (const mod::CompiledGraph& g) noexcept;
     void setModData (const mod::ModData& d) noexcept { modData = d; }
     void setFxData (const fx::FxData& d) noexcept { fxData = d; }
@@ -298,6 +298,7 @@ private:
     // control rate (1 = follow at once: discrete parameters) and the distance below which a glide ends
     std::vector<float> targetValues, baseCoef, baseEpsilon;
     bool baseSnap = true;
+    bool snapRefill = false; // after snapBaseValues(): a note before the next control tick must see the new sound (D-110)
     std::vector<std::uint8_t> touched;
     mod::CompiledGraph graph;
     mod::ModData modData = mod::defaultModData();   // MSEG points / step values (audio-thread copy)

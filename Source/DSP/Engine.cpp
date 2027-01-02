@@ -974,6 +974,7 @@ void Engine::startLayer (Voice& v, int l) noexcept
 // ============================================================================ control rate
 void Engine::controlTick() noexcept
 {
+    snapRefill = false; // from here on `params` are this tick's values
     if (useValues)
     {
         ppqTick = ppqBlockStart + (double) samplesIntoBlock / sampleRate * bpm / 60.0;
@@ -1233,7 +1234,17 @@ void Engine::process (float* outL, float* outR, int numSamples, std::span<const 
     int pos = 0;
     while (pos < numSamples)
     {
-        while (ev < events.size() && events[ev].sampleOffset <= pos) handleEvent (events[ev++]);
+        while (ev < events.size() && events[ev].sampleOffset <= pos)
+        {
+            if (snapRefill && events[ev].type == MidiEvent::Type::noteOn)
+            {
+                // a preset / state was taken at once and a note comes before the first control tick with it: the note
+                // must start the new sound's layers (enable, engine, unison, ranges), not the old one's (D-110)
+                snapRefill = false;
+                if (useValues) mapper.fill (baseValues, params);
+            }
+            handleEvent (events[ev++]);
+        }
         if (chordOpen && sampleCounter >= chordEnd) closeChord();
         const int toTick = controlInterval - (int) (sampleCounter % (std::uint64_t) controlInterval);
         if (toTick == controlInterval) controlTick();
