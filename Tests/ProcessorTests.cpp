@@ -235,8 +235,32 @@ public:
             // closing the editor clears the lit keys; notes received while it is closed are not shown by the next one
             play ({ juce::MidiMessage::noteOn (1, 48, (juce::uint8) 90) });
             expect (keys.isNoteOn (1, 48));
-            ed.reset();
-            play ({ juce::MidiMessage::noteOn (1, 49, (juce::uint8) 90) });
+            ed.reset(); // `sed` and `keys` are gone from here on
+            {
+                // a note while no editor is open: the processor alone gets the block
+                juce::MidiBuffer m;
+                m.addEvent (juce::MidiMessage::noteOn (1, 49, (juce::uint8) 90), 0);
+                buffer.clear();
+                p.processBlock (buffer, m);
+            }
+            std::unique_ptr<juce::AudioProcessorEditor> next (p.createEditor());
+            auto* nextEditor = dynamic_cast<SonoveilAudioProcessorEditor*> (next.get());
+            expect (nextEditor != nullptr && nextEditor->isKeyboardShown());
+            if (nextEditor == nullptr) return;
+            auto& nextKeys = nextEditor->getKeyboardState();
+            nextEditor->showMidiOnKeyboard(); // what its timer does
+            expect (! nextKeys.isNoteOn (1, 48), "the note lit in the closed editor is not shown by the next one");
+            expect (! nextKeys.isNoteOn (1, 49), "a note received while no editor was open is not shown by the next one");
+            {
+                // the next editor shows what comes from now on
+                juce::MidiBuffer m;
+                m.addEvent (juce::MidiMessage::noteOn (1, 50, (juce::uint8) 90), 0);
+                buffer.clear();
+                p.processBlock (buffer, m);
+                nextEditor->showMidiOnKeyboard();
+                expect (nextKeys.isNoteOn (1, 50));
+                expect (! nextKeys.isNoteOn (1, 48) && ! nextKeys.isNoteOn (1, 49));
+            }
         }
 
         beginTest ("plug-in: no keyboard strip, so MIDI notes are not queued for a display");
