@@ -1202,6 +1202,8 @@ void SonoveilAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     const auto* d = sonoveil::params::find (sonoveil::params::masterOutputGain);
     outputGain.reset (sampleRate, (double) d->smoothingMs * 0.001);
     outputGain.setCurrentAndTargetValue (outputGainTarget());
+    outputRampSteps = juce::jmax (1, (int) std::floor ((double) d->smoothingMs * 0.001 * sampleRate));
+    outputSilenceRamp = {};
     loadMeasurer.reset (sampleRate, samplesPerBlock);
     engineBlock = juce::jlimit (64, 1024, samplesPerBlock); // <= 1024: the envelope followers' fixed look-back (D-043)
     // what this function tells the host (parameter values it moves) goes out when it has done all of its work
@@ -1442,10 +1444,38 @@ void SonoveilAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     // smoothed gain) -> non-finite guard and hard ceiling -> meters -> MONO listening. The Preset Level therefore
     // scales the finished sound: it changes neither the balance of the layers nor what any effect receives, and
     // the meter and LIMIT show what the host gets.
-    outputGain.setTargetValue (outputGainTarget());
+    const float gainTarget = outputGainTarget();
     float peak[2] = { 0.0f, 0.0f };
     const int channels = juce::jmin (2, out.getNumChannels());
-    if (outputGain.isSmoothing())
+    auto& ramp = outputSilenceRamp;
+    if (ramp.active || ((gainTarget == 0.0f) != (outputGain.getCurrentValue() == 0.0f)))
+    {
+        // To or from silence: a linear ramp (see SilenceRamp). A new target during the ramp restarts it from the
+        // value reached, as the smoother does. When it ends, the smoother takes over at the value reached.
+        if (! ramp.active || ! juce::exactlyEqual (gainTarget, ramp.target))
+        {
+            if (! ramp.active) ramp.value = outputGain.getCurrentValue();
+            ramp.active = true;
+            ramp.target = gainTarget;
+            ramp.stepsLeft = outputRampSteps;
+            ramp.step = (ramp.target - ramp.value) / (float) ramp.stepsLeft;
+        }
+        for (int i = 0; i < numSamples; ++i)
+        {
+            if (ramp.stepsLeft > 0)
+            {
+                ramp.value += ramp.step;
+                if (--ramp.stepsLeft == 0) ramp.value = ramp.target;
+            }
+            for (int ch = 0; ch < channels; ++ch) out.getWritePointer (ch)[i] *= ramp.value;
+        }
+        if (ramp.stepsLeft == 0)
+        {
+            ramp.active = false;
+            outputGain.setCurrentAndTargetValue (ramp.target);
+        }
+    }
+    else if (outputGain.setTargetValue (gainTarget); outputGain.isSmoothing())
     {
         for (int i = 0; i < numSamples; ++i)
         {

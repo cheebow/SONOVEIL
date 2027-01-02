@@ -261,6 +261,16 @@ private:
     float outputMinDb = -60.0f;                  // OUT's lower end, shown as -inf dB: silence
     float outputGainTarget() const noexcept;     // OUT (its minimum = silence) x Preset Level; at 0 dB exactly OUT alone
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> outputGain { 1.0f };
+    // A change to or from silence (gain exactly 0) cannot go through the multiplicative smoother: its step is then
+    // log (0), so a fade-in from -inf dB was silence followed by a jump, and a move to -inf dB an instant cut.
+    // Those changes, and only those, use a linear ramp of the same length. Audio thread only.
+    struct SilenceRamp
+    {
+        bool active = false;
+        float value = 0.0f, target = 0.0f, step = 0.0f;
+        int stepsLeft = 0;
+    } outputSilenceRamp;
+    int outputRampSteps = 1;
 
     juce::AudioProcessLoadMeasurer loadMeasurer;
 

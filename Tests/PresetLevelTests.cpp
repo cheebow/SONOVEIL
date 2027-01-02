@@ -285,6 +285,99 @@ public:
             expect (measured > 50 && monotonic && ! jumped, "the gain glides over the smoothing time");
         }
 
+        beginTest ("M10-RT: OUT to and from -inf dB glides (no silent stretch followed by a jump, no instant cut)");
+        {
+            // Before the fix, OUT leaving its minimum gave non-finite gains (the multiplicative smoother from 0), which the
+            // output guard turned into silence: a fade-in stayed silent for as long as OUT kept moving, then jumped.
+            const int blocks = 320, changeAt = 100;
+            const float minDb = sonoveil::params::find (sonoveil::params::masterOutputGain)->minValue;
+            SonoveilAudioProcessor reference;
+            reference.loadFactoryPreset (5);
+            set (reference, "fx.bypassAll", 1.0f);
+            prepare (reference);
+            const auto ref = render (reference, blocks);
+            const int at = changeAt * blockSize;
+
+            // the gain of `out` against the reference, where the reference is loud enough to measure it
+            struct Gains { int measured = 0; float first = -1.0f, largestStep = 0.0f, lowest = 1.0e9f, highest = -1.0e9f; bool finite = true; };
+            const auto gains = [&] (const juce::AudioBuffer<float>& out, int from, int to)
+            {
+                Gains g;
+                float previous = 0.0f;
+                for (int i = from; i < to; ++i)
+                {
+                    g.finite = g.finite && std::isfinite (out.getSample (0, i));
+                    const float x = ref.getSample (0, i);
+                    if (std::abs (x) < 0.02f) continue;
+                    const float now = out.getSample (0, i) / x;
+                    if (g.measured == 0) g.first = now; else g.largestStep = juce::jmax (g.largestStep, std::abs (now - previous));
+                    g.lowest = juce::jmin (g.lowest, now);
+                    g.highest = juce::jmax (g.highest, now);
+                    previous = now;
+                    ++g.measured;
+                }
+                return g;
+            };
+            const auto startAt = [&] (SonoveilAudioProcessor& p, float outDb)
+            {
+                p.loadFactoryPreset (5);
+                set (p, "fx.bypassAll", 1.0f);
+                set (p, outId, outDb);
+                prepare (p);
+            };
+
+            {
+                // one step from -inf dB to 0 dB: rises over the smoothing time (20 ms = 960 samples), then is the reference
+                SonoveilAudioProcessor p;
+                startAt (p, minDb);
+                const auto out = render (p, blocks, [&] (int b) { if (b == changeAt) set (p, outId, 0.0f); });
+                expectEquals (out.getMagnitude (0, at), 0.0f, "silent before the change");
+                const auto g = gains (out, at, at + 960);
+                expect (g.finite && g.measured > 50, "the glide can be measured");
+                expect (g.first >= 0.0f && g.first < 0.2f, "starts from silence, first gain " + juce::String (g.first));
+                expect (g.highest > 0.8f, "has risen within the smoothing time, highest gain " + juce::String (g.highest));
+                expect (g.largestStep < 0.1f, "no jump, largest step " + juce::String (g.largestStep));
+                expect (scaledDifference (out, ref, 1.0f, at + 4800) < 1.0e-5f, "100 ms after the change: the 0 dB gain");
+            }
+            {
+                // a fade-in automated block by block (5.3 ms blocks, shorter than the smoothing time), over 100 blocks
+                SonoveilAudioProcessor p;
+                startAt (p, minDb);
+                const int fadeBlocks = 100;
+                const auto out = render (p, blocks, [&] (int b)
+                {
+                    if (b >= changeAt && b <= changeAt + fadeBlocks)
+                        set (p, outId, minDb + (0.0f - minDb) * (float) (b - changeAt) / (float) fadeBlocks);
+                });
+                const auto early = gains (out, at + 10 * blockSize, at + 50 * blockSize);
+                const auto whole = gains (out, at, at + (fadeBlocks + 10) * blockSize);
+                expect (whole.finite && early.measured > 50, "the fade can be measured");
+                expect (early.highest > 0.0f, "the fade is audible while OUT is still moving");
+                expect (whole.largestStep < 0.1f, "no jump at the end of the fade, largest step " + juce::String (whole.largestStep));
+                expect (scaledDifference (out, ref, 1.0f, at + (fadeBlocks + 20) * blockSize) < 1.0e-5f, "after the fade: the 0 dB gain");
+            }
+            {
+                // 0 dB to -inf dB: falls over the smoothing time, then is exactly silent
+                SonoveilAudioProcessor p;
+                startAt (p, 0.0f);
+                const auto out = render (p, blocks, [&] (int b) { if (b == changeAt) set (p, outId, minDb); });
+                const auto g = gains (out, at, at + 960);
+                expect (g.finite && g.measured > 50, "the glide can be measured");
+                expect (g.first > 0.8f, "no instant cut, first gain " + juce::String (g.first));
+                expect (g.largestStep < 0.1f, "no jump, largest step " + juce::String (g.largestStep));
+                expectEquals (out.getMagnitude (at + 4800, blocks * blockSize - at - 4800), 0.0f, "100 ms after the change: silent");
+            }
+            {
+                // -inf dB -> 0 dB -> -inf dB again before the first glide has ended: stays continuous, ends silent
+                SonoveilAudioProcessor p;
+                startAt (p, minDb);
+                const auto out = render (p, blocks, [&] (int b) { if (b == changeAt) set (p, outId, 0.0f); if (b == changeAt + 1) set (p, outId, minDb); });
+                const auto g = gains (out, at, at + 4 * 960);
+                expect (g.finite && g.highest > 0.0f && g.highest < 0.9f && g.largestStep < 0.1f, "turned round inside the glide");
+                expectEquals (out.getMagnitude (at + 4800, blocks * blockSize - at - 4800), 0.0f, "ends silent");
+            }
+        }
+
         beginTest ("host state: saved and restored; a state without the parameter (an older project) reads as 0 dB without a message");
         {
             SonoveilAudioProcessor a, b;
